@@ -1,0 +1,335 @@
+# Docs Tool: Implementation Plan
+
+Revision 2. A local-first tool, kept in its own git repo, for viewing, authoring and exporting technical documentation (Markdown, AsciiDoc, HTML) held in any number of docs repos.
+
+`docs` and `docs-tool` are placeholder names.
+
+## 1. Approach
+
+Build a **local Node.js/TypeScript web app**. Each user clones the tool repo once and runs an install script, which puts a `docs` command on their PATH. Running it starts a server bound to `127.0.0.1` and opens the UI in their browser.
+
+```
+cd ~/work/platform-docs
+docs                          # open this repo, plus configured repos
+docs --repo ../other-docs     # add a repo for this session only
+docs export guide.adoc -o guide.pdf
+docs check                    # broken links and includes
+docs doctor                   # verify prerequisites and install
+```
+
+**Distribution:** docs repos contain documentation only, plus an optional small `.docs.yaml`. The tool's history stays out of them. Updating is `git pull` in the tool repo followed by the install script.
+
+**Git model:** the tool never changes a repo or touches the network through git. Users clone, fetch, switch branches, commit and push themselves. The tool reads the files on disk, so it shows whatever the user has checked out.
+
+**Prerequisites:** Git and a current Node.js LTS. The installer fetches everything else.
+
+| Option | Verdict | Reason |
+|---|---|---|
+| **Local server + browser UI** | **Chosen** | Cross-platform, simple to develop, and shares one render path with PDF export. |
+| Electron or Tauri | Rejected | Adds packaging and per-platform release work with little benefit, now that a pinned PDF engine is separate from the UI. |
+| Static site generator | Rejected as the base | None covers mixed formats, per-user repos, authoring and PDF provenance together. |
+
+## 2. Requirements as agreed
+
+| Area | Decision |
+|---|---|
+| HTML docs | Shown as authored, in a sandbox with scripts off. Not themed or reflowed. |
+| Markdown and AsciiDoc | Fully themed. Themes are easy for each author to change. |
+| PDF style | One official style, with no option in the UI, CLI or config to change it. It changes only through a commit to the tool repo. |
+| PDF metadata | Minimum needed for an audit trail: repo, path, commit hash, branch, tag, draft status. |
+| Git operations | User's job. The tool only reads state. |
+| Tool location | Its own repo. |
+| Platforms | Linux first, with Windows 11 and macOS supported. |
+| Formats | Mermaid and KaTeX. No interactive HTML. |
+| Git hosting | Local only for now, GitLab expected later. Nothing may depend on a remote or CI. |
+| PDF audience | Some go outside the company, so metadata must not expose names, emails or internal URLs. |
+
+### Read-only git
+
+PDF metadata and a status display can't work without reading git state, so "no git commands" is implemented as "no commands that change anything or use the network". The complete list:
+
+| Purpose | Command |
+|---|---|
+| Find the repo root | `git rev-parse --show-toplevel` |
+| Commit hash | `git rev-parse HEAD` |
+| Branch | `git symbolic-ref --short HEAD` |
+| Tags at this commit | `git tag --points-at HEAD` |
+| Status display, draft detection | `git status --porcelain` |
+
+These run with hooks and `core.fsmonitor` disabled, because a repo's local config can otherwise trigger code execution. A test asserts that no other git subcommand is ever called.
+
+The UI shows branch, tag, and modified and untracked files. It offers no git actions.
+
+## 3. PDF engine
+
+**Why not the user's browser:** Chrome versions differ between machines, which is what causes output to vary.
+
+| Engine | Same output everywhere | Mermaid | KaTeX | HTML as authored | Install | Verdict |
+|---|---|---|---|---|---|---|
+| **Pinned headless Chromium** | Very close | Yes | Yes | Yes | About 280 MB on disk, automatic | **Chosen** |
+| Same, in a Docker/Podman image | Effectively identical | Yes | Yes | Yes | Needs a container runtime | Fallback |
+| Typst | Yes | Needs a browser anyway | Needs LaTeX conversion | No | Small | Rejected |
+| WeasyPrint | Good | Needs pre-rendering | Needs pre-rendering | Partly | Python and Pango, awkward on Windows | Rejected |
+| Prince | Excellent | Needs pre-rendering | Needs pre-rendering | Yes | Paid licence | Rejected unless budget allows |
+
+**Chosen design:** the installer downloads one exact `chrome-headless-shell` build, pinned in the tool repo, into the tool's own cache directory. It's used only for PDFs and doesn't depend on any installed browser. Upgrading the engine is a deliberate commit to the tool repo. Fonts are bundled, not taken from the OS.
+
+Typst is the only option that is truly deterministic, but it can't render HTML as authored, and Mermaid still needs a browser. It would mean maintaining a second renderer as well.
+
+**Expectation:** same engine and same fonts, so the same look and normally the same pagination, but not byte-identical files, because PDFs contain dates and IDs. Phase 0 found no layout difference between two Linux systems for Markdown and AsciiDoc. Windows 11 and macOS are still to be measured. If page breaks differ materially there, move to the container fallback.
+
+**Limits:** Chrome for Testing builds aren't published for Linux on ARM. The download needs access to Google's storage host, or an internal mirror set through an installer option.
+
+## 4. Other risks
+
+**Untrusted content on a local server.** Docs from other repos are rendered by a server that can write files. Treat this as a first-phase requirement:
+
+- Bind to `127.0.0.1` only, with a random session token and strict `Host`/`Origin` checks to block DNS rebinding.
+- Sanitise Markdown and AsciiDoc output.
+- Show HTML in a sandboxed iframe without `allow-same-origin` or scripts. Disable JavaScript when exporting HTML to PDF.
+- Run Asciidoctor in `safe` mode with the base directory at the repo root, so `include::` is confined to the repo. Leave `allow-uri-read` off.
+- Resolve symlinks and reject paths that escape the repo root.
+- Never run code from a docs repo: no MDX, plugins or extensions. `.docs.yaml` can't set themes or PDF options.
+- Block remote resources by default, in the UI and in PDFs. An HTML doc that depends on a remote stylesheet needs its host allowed in team config, or a local copy.
+- Render Mermaid with `securityLevel: strict`.
+
+**Dark themes hide some images.** Give transparent images a themeable light backing panel. Render Mermaid per target, so PDFs always get the light variant.
+
+**Audit lookups need the commit to exist somewhere shared.** A hash from an unpushed commit can only be resolved on the author's machine. This matters most until GitLab is available. The tool can't check it without a remote, so it's a process rule: PDFs for release come from a tagged commit in the shared repo.
+
+**No real-time collaboration.** Git is the collaboration model, and merge conflicts are resolved in git as usual.
+
+## 5. Architecture
+
+```
+Browser UI (React, CodeMirror)
+   │  HTTP + WebSocket, 127.0.0.1, session token
+Local server (Node, Hono)
+   ├─ Repo service      registry, file tree, read-only git state
+   ├─ Render pipeline   Markdown and AsciiDoc → shared HTML tree → target output
+   ├─ Theme service     resolves layered screen themes
+   ├─ Search service    per-repo index, cached by content hash
+   ├─ Watcher           file and HEAD changes → WebSocket → UI refresh
+   └─ PDF service       fixed style → pinned Chromium → metadata stamping
+```
+
+Markdown and AsciiDoc converge on one tree, so features work the same in both. HTML takes a separate, shorter path.
+
+```
+Markdown → unified/remark ─┐
+                           ├→ HTML tree → sanitise → rewrite links and assets → TOC
+AsciiDoc → Asciidoctor.js ─┘      → Shiki, KaTeX, Mermaid
+                                        ├─ target: screen → user theme
+                                        └─ target: pdf    → official style
+
+HTML → link rewrite for local assets only → sandboxed iframe, or PDF with audit footer
+```
+
+Render results are cached by content hash, pipeline version and target.
+
+| Concern | Choice |
+|---|---|
+| Language | TypeScript throughout |
+| Server | Node LTS, Hono |
+| Frontend | React, Vite |
+| Editor | CodeMirror 6 |
+| Markdown | unified (remark/rehype) with GFM |
+| AsciiDoc | Asciidoctor.js |
+| Code, maths, diagrams | Shiki, KaTeX, Mermaid |
+| Search | MiniSearch |
+| PDF | puppeteer-core with pinned `chrome-headless-shell`, native page-margin boxes, two-pass TOC, pdf-lib for metadata |
+| Tests | Vitest, Playwright |
+
+**Tool repo layout:**
+
+```
+install.sh, install.ps1   installers
+bin/                      docs launcher
+config/team.yaml          team defaults
+themes/                   screen themes, default "modern-dark"
+pdf-style/                official PDF style
+fonts/                    bundled open-licence fonts
+src/{server,client,pipeline,pdf,cli}/
+```
+
+### Installer
+
+`install.sh` covers Linux and macOS, and `install.ps1` covers Windows 11. Both can be re-run safely, and updating uses the same command. They:
+
+1. Check Git and Node versions, and print per-OS install instructions if either is missing.
+2. Run `npm ci` and build the app.
+3. Download the pinned PDF engine.
+4. Link `docs` onto the PATH (`~/.local/bin`, or a user-level PATH entry on Windows).
+5. Run `docs doctor` to confirm, including a test PDF export. On minimal Linux installs this may report missing engine libraries such as `libnss3`.
+
+They don't install Node or Git themselves, because that needs admin rights and varies by machine. `docs` warns if the install is older than the tool repo's current commit.
+
+## 6. Key designs
+
+### Repos
+
+All repos are local folders. Later tiers add to earlier ones.
+
+| Tier | Stored in | Lifetime | Contains |
+|---|---|---|---|
+| Current | The directory `docs` is run from | That run | The enclosing git repo |
+| Team | `config/team.yaml` in the tool repo | Committed | Repo IDs, clone URLs, default theme, PDF organisation details |
+| User | `~/.config/docs-tool/config.yaml` (`%APPDATA%` on Windows) | Persistent | Repo paths, a workspace folder to scan, personal theme |
+| Session | `--repo` flag or the UI's "Temporary" option | In memory, until exit | Repo paths |
+
+A team repo that isn't cloned locally appears as "Not cloned" with a `git clone` command to copy. The tool doesn't run it. Setting a workspace folder such as `~/work/docs` means any repo cloned there appears automatically. A session repo can be promoted to the user tier from the UI.
+
+An optional `.docs.yaml` in a docs repo gives it a stable identity and scope:
+
+```yaml
+id: platform-docs
+paths: ["docs/**"]
+```
+
+The ID is used for cross-repo links (`repo://platform-docs/guide.md`) and in PDF metadata. Without it, the tool falls back to the folder name, which can differ between machines. `docs doctor` and PDF export warn about this, because the audit trail relies on it.
+
+```yaml
+# config/team.yaml
+theme:
+  default: modern-dark
+repos:
+  - id: platform-docs
+    url: git@gitlab.example.com:acme/platform-docs.git
+pdf:
+  organisation: Acme Ltd
+  logo: assets/logo.svg
+network:
+  allowedHosts: []
+```
+
+### Theming (Markdown and AsciiDoc, on screen)
+
+A theme is a small file of design tokens that become CSS custom properties: colours, typography, spacing, code, admonitions and tables, plus an optional `customCss` escape hatch. Syntax highlighting and Mermaid derive from the same tokens.
+
+```
+built-in modern-dark → team default → user theme → session override
+```
+
+Changing a theme takes no git or file editing: pick one in the UI, or adjust tokens with a live preview. A contrast check warns about unreadable combinations. Personal themes are saved in the user config directory and can be exported as files to share.
+
+Themes belong to a person, not a document, so a doc can't impose its look on readers. Sanitised content renders in a Shadow DOM, which isolates styles and simplifies scroll sync.
+
+### Live preview
+
+The editor sends changes (debounced by about 150 ms) to the same pipeline used for viewing, so the preview matches final output. The DOM is patched with morphdom to keep scroll position. Scroll sync uses source-line data from remark and Asciidoctor's sourcemap option.
+
+Saves from any external editor also refresh the preview, through the file watcher. Switching branches outside the tool refreshes the open doc and git status. If the open file changes on disk while it has unsaved edits, the user is prompted. Pasted images are saved to a configured assets folder.
+
+## 7. PDF export
+
+**Official style:** clean light design, cover page, TOC with page numbers, running header and footer, page numbers, PDF bookmarks, tagged structure for accessibility, bundled fonts, A4.
+
+**Fixed by construction:** the PDF path reads only the document, its repo's git state, `pdf-style/` and the `pdf:` block of team config. It never reads user config, screen themes or docs repo config. A test confirms that the same doc under different user themes gives the same output, ignoring timestamps.
+
+**HTML documents** keep their authored styling, with JavaScript off. They get the audit footer and embedded metadata, but no cover or generated TOC. Fonts they name come from the machine, so their output can differ between systems. Export warns when that happens.
+
+**Flow:**
+
+1. Read git state.
+2. Render for the `pdf` target.
+3. Print in the pinned engine, with network access limited to local assets.
+4. Stamp metadata with pdf-lib.
+5. Write the file and report warnings, such as blocked resources.
+
+### Audit metadata
+
+Shown as a small footer line on every page, and embedded in the PDF's metadata fields:
+
+```
+platform-docs · docs/guide.adoc · main · v2.1 · 3f9a1c2e7b4d
+```
+
+| Field | Source | Notes |
+|---|---|---|
+| Repo | `.docs.yaml` ID | Name only, never a URL |
+| Path | Relative to repo root | Needed to identify which document |
+| Commit | `git rev-parse HEAD` | 12 characters in the footer, full hash embedded |
+| Branch | `git symbolic-ref` | "detached" if none |
+| Tag | `git tag --points-at HEAD` | Exact matches only, otherwise blank |
+| Status | `git status --porcelain` | Clean or draft |
+
+To trace a PDF back to its source: `git show <hash>:<path>` in the named repo.
+
+| Situation | Behaviour |
+|---|---|
+| The doc, its includes or its images have uncommitted changes | DRAFT watermark, draft status recorded |
+| Unsaved edits in the editor | Same, or prompt to save first |
+| Untracked file | Same, because no commit contains it |
+| Folder isn't a git repo | Export refused, because the source can't be identified |
+| `docs export --strict` | Fails on any draft condition |
+
+The draft marker is what keeps the trail truthful: without it, a PDF could carry a hash that doesn't match its content. Unrelated changes elsewhere in the repo don't trigger it, because the render knows exactly which files the doc used.
+
+## 8. Implementation phases
+
+Each phase ends with something usable. Sizes are relative.
+
+**Phase 0: Spikes (S).** Linux complete, Windows 11 and macOS outstanding. See `spikes/phase0/FINDINGS.md`.
+- Export the same sample docs on Linux, Windows 11 and macOS through pinned Chromium, then compare page counts and line breaks.
+- Cover, TOC page numbers, running footer, bookmarks and tagging work together. Decided: native page-margin boxes and a two-pass TOC, not Paged.js.
+- Prototype the installer on all three platforms.
+- *Exit:* a sample doc containing Mermaid and KaTeX gives an acceptable PDF (done), and the cross-platform difference is measured (Linux only so far).
+
+**Phase 1: Secure viewer (M).**
+- Installer, `docs` command, `docs doctor`, server, session auth, file tree.
+- Pipeline for all three formats, with `modern-dark`, TOC, deep links, Shiki, KaTeX, Mermaid.
+- Read-only git status display. Security test fixtures.
+- *Exit:* a team member installs the tool, runs `docs` in a docs repo and reads all three formats. Malicious fixtures have no effect.
+
+**Phase 2: Theming (S).**
+- Token schema, layered resolution, picker, live token editor, contrast check, image backing panel.
+- *Exit:* a team default and a user theme both apply without touching any repo.
+
+**Phase 3: Multi-repo (S).**
+- All tiers, workspace scan, "Not cloned" hints, `.docs.yaml`, cross-repo links.
+- *Exit:* team, personal and temporary repos all work, and temporary repos disappear on exit.
+
+**Phase 4: PDF export (M).**
+- Official style, audit metadata, draft handling, HTML path, non-bundled font warning, UI button, `docs export`.
+- Tests covering text, metadata, visual snapshots and independence from user themes.
+- *Exit:* any accessible document exports correctly, for every case in section 7.
+
+**Phase 5: Authoring (M).**
+- CodeMirror editor for Markdown and AsciiDoc, split live preview, scroll sync, watcher, save and conflict prompts, image paste.
+- *Exit:* an author edits a doc with live preview, in the app or their own editor.
+
+**Phase 6: Search and release (S).**
+- Search index and UI, `docs check`, user and contributor docs, first tagged release.
+- *Exit:* the team uses it day to day.
+
+**Later, once GitLab is available:**
+- CI for tests on all platforms.
+- Official PDF export on tags, from one pinned environment. This gives the most consistent output and resolves the unpushed-commit risk for release PDFs.
+- Clone URLs in team config.
+- CODEOWNERS on `pdf-style/`.
+
+**Optional later:** static site output, multi-document "book" PDFs, PDF signing.
+
+## 9. Testing
+
+| Layer | Approach |
+|---|---|
+| Pipeline | Vitest snapshots per format, covering edge cases |
+| Security | XSS payloads, `include::` traversal, symlink escapes, forged `Origin`/`Host`, hostile repo config |
+| Config | Precedence across tiers, and that no tier affects PDFs |
+| Git | Generated repos: clean, dirty, detached, tagged, multi-tagged, no remote, not a repo. Allowlist check on git subcommands. |
+| PDF | Extracted text, metadata assertions, visual snapshots |
+| Cross-platform | Golden PDFs compared between OSes. Run manually until CI exists, with Linux as the reference. |
+| End to end | Playwright flows, Linux first |
+| Installer | Clean-machine runs on all three platforms, plus re-run and update |
+
+## 10. Confirmed decisions
+
+| Question | Decision |
+|---|---|
+| Does "HTML as is" also apply to PDFs? | Yes: authored styling plus audit footer, with no cover or generated TOC |
+| Is read-only git acceptable? | Yes: the five commands in section 2 |
+| Include document path and draft status in PDF metadata? | Yes |
+| How do team members get the repos before GitLab? | A shared bare repo over SSH or a network share, or `git bundle` files. Release PDFs come from a tagged commit in the shared repo. |
+
+The tool repo's name and location are still to be decided.
