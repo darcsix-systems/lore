@@ -2,7 +2,7 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import type { DocResponse, FileStatus, GitState, RepoInfo, ThemeResponse } from '../shared/api.ts';
+import type { DocResponse, FileStatus, GitState, RepoInfo } from '../shared/api.ts';
 import { gitState } from './git.ts';
 import { ASSET_TYPES, HTML_TYPE, RAW_EXTRA_TYPES, assetType, docKind } from './kinds.ts';
 import { PathError, resolveSafe } from './paths.ts';
@@ -10,12 +10,14 @@ import { renderDocument, newContext } from './render/index.ts';
 import { buildTree, type Repo } from './repos.ts';
 import { COOKIE, RAW_CSP, cookieValue, hostAndOrigin, newSecret, noStore, sameSecret, securityHeaders } from './security.ts';
 import { clientFile } from './static.ts';
+import { mountThemeRoutes } from './themeRoutes.ts';
+import { ThemeError, type ThemeService } from './themes.ts';
 
 const MAX_DOC_BYTES = 2_000_000;
 
 export interface AppOptions {
   repos: Repo[];
-  theme: ThemeResponse;
+  themes: ThemeService;
   clientDir: URL;
   /** Port the server listens on; set before the first request. */
   port: () => number;
@@ -57,7 +59,7 @@ export function createApp(opts: AppOptions) {
   app.use('*', securityHeaders);
 
   app.onError((err, c) => {
-    if (err instanceof PathError) return c.json({ error: err.message }, err.status);
+    if (err instanceof PathError || err instanceof ThemeError) return c.json({ error: err.message }, err.status);
     console.error(err);
     return c.json({ error: 'Internal error' }, 500);
   });
@@ -87,7 +89,7 @@ export function createApp(opts: AppOptions) {
     })));
     return c.json(infos);
   });
-  app.get('/api/theme', c => c.json(opts.theme));
+  mountThemeRoutes(app, opts.themes);
   app.get('/api/git/:repo', async c => {
     const repo = repoById(c.req.param('repo'));
     return c.json(repo.isGit ? await gitFor(repo, true) : null);

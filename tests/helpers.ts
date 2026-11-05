@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createApp } from '../src/server/app.ts';
 import { openRepos } from '../src/server/repos.ts';
-import { loadDefaultTheme } from '../src/server/theme.ts';
+import { createThemeService } from '../src/server/themeSetup.ts';
 
 export const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...args],
@@ -36,9 +36,9 @@ export const commitAll = (repo: string) => { git(repo, 'add', '-A'); git(repo, '
 export const PORT = 4321;
 export const HOST = `127.0.0.1:${PORT}`;
 
-export async function makeApp(repoDir: string, extra: string[] = []) {
+export async function makeApp(repoDir: string, extra: string[] = [], themeOpts: Parameters<typeof createThemeService>[0] = {}) {
   const repos = await openRepos([repoDir, ...extra]);
-  const { app, token, session } = createApp({ repos, theme: await loadDefaultTheme(), clientDir: new URL('../dist/client/', import.meta.url), port: () => PORT, token: 'test-login-token', session: 'test-session-secret' });
+  const { app, token, session } = createApp({ repos, themes: await createThemeService({ configDir: mkdtempSync(path.join(tmpdir(), 'docs-tool-cfg-')), ...themeOpts }), clientDir: new URL('../dist/client/', import.meta.url), port: () => PORT, token: 'test-login-token', session: 'test-session-secret' });
   const headers = (more: Record<string, string> = {}) => ({ Host: HOST, Cookie: `docs_session=${session}`, ...more });
   const get = (url: string, more: Record<string, string> = {}) => app.request(`http://${HOST}${url}`, { headers: headers(more) });
   return { app, token, session, repos, headers, get };

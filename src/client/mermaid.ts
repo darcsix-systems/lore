@@ -3,7 +3,7 @@ import { token } from './theme.ts';
 let counter = 0;
 
 /** Draws the Mermaid blocks in a document. Mermaid runs in strict mode, which sanitises its output. */
-export async function drawDiagrams(root: ShadowRoot, stillCurrent: () => boolean) {
+export async function drawDiagrams(root: ShadowRoot, stillCurrent: () => boolean, redraw = false) {
   const blocks = [...root.querySelectorAll<HTMLElement>('pre.mermaid')];
   if (blocks.length === 0) return;
   const { default: mermaid } = await import('mermaid');
@@ -13,7 +13,7 @@ export async function drawDiagrams(root: ShadowRoot, stillCurrent: () => boolean
     theme: 'base',
     fontFamily: token('font-body'),
     themeVariables: {
-      darkMode: true,
+      darkMode: document.documentElement.dataset.mode !== 'light',
       background: token('surface'),
       primaryColor: token('surface-2'),
       primaryTextColor: token('text'),
@@ -28,7 +28,11 @@ export async function drawDiagrams(root: ShadowRoot, stillCurrent: () => boolean
     },
   });
   for (const block of blocks) {
-    const code = block.textContent ?? '';
+    // Keep the source so the diagram can be drawn again when the theme changes.
+    const code = block.dataset.source ?? block.textContent ?? '';
+    block.dataset.source = code;
+    if (redraw) { block.classList.remove('rendered', 'failed'); block.textContent = code; }
+    if (block.previousElementSibling?.classList.contains('diagram-error')) block.previousElementSibling.remove();
     try {
       const { svg } = await mermaid.render(`diagram-${counter++}`, code);
       if (!stillCurrent()) return;

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { DocResponse, GitState, RepoInfo, TreeNode } from '../shared/api.ts';
+import type { DocResponse, GitState, RepoInfo, ThemeState, TreeNode } from '../shared/api.ts';
 import { ApiError, api, parseLocation, viewUrl } from './api.ts';
 import { DocView } from './DocView.tsx';
 import { GitChip } from './GitChip.tsx';
-import { MenuIcon, RefreshIcon } from './icons.tsx';
+import { MenuIcon, PaletteIcon, RefreshIcon } from './icons.tsx';
 import { Sidebar } from './Sidebar.tsx';
+import { ThemePanel, type Preview } from './ThemePanel.tsx';
 import { applyTheme } from './theme.ts';
 
 type RepoRow = RepoInfo & { git: GitState | null };
@@ -35,6 +36,10 @@ export function App() {
   const [menu, setMenu] = useState(false);
   const [active, setActive] = useState<string | null>(null);
   const treeRepo = useRef<string>('');
+  const [themeState, setThemeState] = useState<ThemeState | null>(null);
+  const [preview, setPreview] = useState<Preview | null>(null);   // unsaved edits from the theme panel
+  const [themePanel, setThemePanel] = useState(false);
+  const [themeKey, setThemeKey] = useState('');
 
   const fail = useCallback((e: unknown) => {
     if (e instanceof ApiError && e.status === 401) setSignedOut(true); else setError((e as Error).message);
@@ -53,8 +58,18 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    Promise.all([api.theme(), api.repos()]).then(([theme, rows]) => { applyTheme(theme); setRepos(rows); setReady(true); }).catch(fail);
+    Promise.all([api.theme(), api.repos()]).then(([theme, rows]) => { setThemeState(theme); setRepos(rows); setReady(true); }).catch(fail);
   }, [fail]);
+
+  // What is on screen: the chosen theme, with any unsaved edits laid over it.
+  const shown = useMemo(() => !themeState ? null : preview ? { ...themeState.current, tokens: preview.tokens, customCss: preview.customCss } : themeState.current, [themeState, preview]);
+  useEffect(() => { if (shown) applyTheme(shown); }, [shown]);
+  useEffect(() => {
+    if (!shown) return;
+    const key = JSON.stringify([shown.mode, shown.tokens]);
+    const timer = setTimeout(() => setThemeKey(key), 250);    // diagrams redraw once editing settles
+    return () => clearTimeout(timer);
+  }, [shown]);
 
   const repoId = loc.repo ?? repos[0]?.id;
   const repoInfo = repos.find(r => r.id === repoId);
@@ -141,6 +156,7 @@ export function App() {
             <span className="chip warn" title="Uncommitted changes: a PDF exported now would be marked DRAFT">{doc.fileStatus}</span>}
           <GitChip git={git} />
           <button className="icon" onClick={() => void refresh()} aria-label="Reload" title="Reload"><RefreshIcon /></button>
+          <button className={`icon${themePanel ? ' on' : ''}`} onClick={() => setThemePanel(o => !o)} aria-label="Theme settings" aria-expanded={themePanel} title="Theme"><PaletteIcon /></button>
         </header>
 
         <div className="scroll">
@@ -154,13 +170,15 @@ export function App() {
           {doc && doc.kind !== 'html' && (
             <div className="page">
               {doc.blocked.length > 0 && <div className="notice info">{doc.blocked.length} remote {doc.blocked.length === 1 ? 'image was' : 'images were'} not loaded.</div>}
-              <DocView doc={doc} hash={loc.hash} onNavigate={navigate} onAnchor={onAnchor} onActiveHeading={setActive} />
+              <DocView doc={doc} hash={loc.hash} onNavigate={navigate} onAnchor={onAnchor} onActiveHeading={setActive} customCss={shown?.customCss ?? ''} themeKey={themeKey} />
             </div>
           )}
           {!doc && !error && loc.path && <p className="empty pad">Loading…</p>}
           {!loc.path && !error && tree.length === 0 && <p className="empty pad">No documents found in this repository.</p>}
         </div>
       </div>
+
+      {themePanel && themeState && <ThemePanel state={themeState} onState={setThemeState} onPreview={setPreview} onClose={() => { setPreview(null); setThemePanel(false); }} />}
 
       {toc.length > 1 && (
         <nav className="toc" aria-label="On this page">

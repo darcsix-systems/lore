@@ -1,4 +1,5 @@
 // Types shared by the server and the browser client.
+import type { ResolvedTheme } from './theme.ts';
 export type DocKind = 'markdown' | 'asciidoc' | 'html';
 
 export interface GitChange { path: string; code: string }
@@ -31,9 +32,17 @@ export interface RenderedDoc extends DocBase {
 export interface HtmlDoc extends DocBase { kind: 'html'; rawUrl: string }
 export type DocResponse = RenderedDoc | HtmlDoc;
 
-export interface ThemeResponse {
-  id: string;
-  name: string;
-  mode: 'dark' | 'light';
-  tokens: Record<string, string>;
+export interface ThemeSummary { id: string; name: string; mode: 'dark' | 'light'; source: 'built-in' | 'user' }
+export interface ThemeState {
+  /** The theme to show right now, fully resolved. */
+  current: ResolvedTheme;
+  /** Which layer chose it. */
+  source: 'session' | 'user' | 'team' | 'built-in';
+  /** The person's own choice, if they made one. */
+  selected: string | null;
+  teamDefault: string | null;
+  /** A theme chosen with --theme for this run only. */
+  session: string | null;
+  themes: ThemeSummary[];
+  problems: string[];
 }

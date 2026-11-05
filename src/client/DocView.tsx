@@ -10,6 +10,10 @@ interface Props {
   onNavigate: (url: string) => void;
   onAnchor: (hash: string) => void;
   onActiveHeading: (id: string | null) => void;
+  /** The theme's extra CSS, applied to the document only. */
+  customCss: string;
+  /** Changes when the theme's colours change, so diagrams can be drawn again. */
+  themeKey: string;
 }
 
 const find = (root: ShadowRoot, id: string) => {
@@ -20,7 +24,7 @@ const find = (root: ShadowRoot, id: string) => {
  * Shows server-sanitised HTML in a shadow root, so document styles and app
  * styles cannot affect each other. Links are handled here, not by the browser.
  */
-export function DocView({ doc, hash, onNavigate, onAnchor, onActiveHeading }: Props) {
+export function DocView({ doc, hash, onNavigate, onAnchor, onActiveHeading, customCss, themeKey }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const version = useRef(0);
 
@@ -28,7 +32,7 @@ export function DocView({ doc, hash, onNavigate, onAnchor, onActiveHeading }: Pr
     const el = host.current!;
     const root = el.shadowRoot ?? el.attachShadow({ mode: 'open' });
     const mine = ++version.current;
-    root.innerHTML = `<style>${katexCss}\n${contentCss}</style><article class="doc">${doc.html}</article>`;
+    root.innerHTML = `<style>${katexCss}\n${contentCss}</style><style id="user-css"></style><article class="doc">${doc.html}</article>`;
     if (hash.length > 1) find(root, hash.slice(1))?.scrollIntoView(); else el.closest('.scroll')?.scrollTo(0, 0);
     void drawDiagrams(root, () => version.current === mine).then(() => {
       if (version.current === mine && hash.length > 1) find(root, hash.slice(1))?.scrollIntoView();
@@ -41,6 +45,21 @@ export function DocView({ doc, hash, onNavigate, onAnchor, onActiveHeading }: Pr
     const root = host.current!.shadowRoot!;
     if (hash.length > 1) find(root, hash.slice(1))?.scrollIntoView();
   }, [hash]);
+
+  // The theme's own CSS goes in after the document styles, so it can override them.
+  useEffect(() => {
+    const style = host.current!.shadowRoot!.getElementById('user-css');
+    if (style) style.textContent = customCss;
+  }, [customCss, doc]);
+
+  // Diagrams bake colours into their SVG, so they are drawn again when the theme changes.
+  const firstTheme = useRef(true);
+  useEffect(() => {
+    if (firstTheme.current) { firstTheme.current = false; return; }
+    const root = host.current!.shadowRoot!;
+    const mine = version.current;
+    void drawDiagrams(root, () => version.current === mine, true);
+  }, [themeKey]);
 
   useEffect(() => {
     const root = host.current!.shadowRoot!;

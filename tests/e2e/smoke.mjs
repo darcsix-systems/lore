@@ -1,7 +1,7 @@
 // End-to-end check: starts the real server on a copy of the sample docs and drives it in the pinned browser.
 // Run with: npm run build && npm run e2e
 import { spawn, execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,15 +22,27 @@ git(repo, 'init', '-q', '-b', 'main'); git(repo, 'add', '-A'); git(repo, 'commit
 let failures = 0;
 const check = (name, ok, detail = '') => { if (!ok) failures++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? `: ${detail}` : ''}`); };
 
-const server = spawn('node', [path.join(root, 'bin/docs.mjs'), repo, '--no-open'], { stdio: ['ignore', 'pipe', 'inherit'] });
-const url = await new Promise((resolve, reject) => {
-  let out = '';
-  server.stdout.on('data', d => { out += d; const m = out.match(/http:\/\/127\.0\.0\.1:\d+\/\?t=\S+/); if (m) resolve(m[0]); });
-  server.on('exit', c => reject(new Error(`server exited with ${c}`)));
-  setTimeout(() => reject(new Error('server did not start')), 20000);
-});
+const cfgDir = path.join(dir, 'config');            // the person's settings, kept apart from the docs repo
+const teamFile = path.join(dir, 'team.yaml');
+writeFileSync(teamFile, 'theme:\n  default: modern-dark\n');
+const servers = [];
+async function startServer(extraArgs = [], env = {}) {
+  const server = spawn('node', [path.join(root, 'bin/docs.mjs'), repo, '--no-open', ...extraArgs], {
+    stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, DOCS_TOOL_CONFIG_DIR: cfgDir, DOCS_TOOL_TEAM_FILE: teamFile, ...env } });
+  servers.push(server);
+  const url = await new Promise((resolve, reject) => {
+    let out = '';
+    server.stdout.on('data', d => { out += d; const m = out.match(/http:\/\/127\.0\.0\.1:\d+\/\?t=\S+/); if (m) resolve(m[0]); });
+    server.on('exit', c => reject(new Error(`server exited with ${c}`)));
+    setTimeout(() => reject(new Error('server did not start')), 20000);
+  });
+  return { url, stop: () => server.kill() };
+}
+const main = await startServer();
+const url = main.url;
 const origin = new URL(url).origin;
 
+process.on('unhandledRejection', e => { console.error('unhandled:', e); for (const sv of servers) sv.kill(); process.exit(2); });
 const browser = await puppeteer.launch({ executablePath: enginePath(), headless: 'shell', defaultViewport: { width: 1440, height: 900 } });
 try {
   const page = await browser.newPage();
@@ -43,7 +55,11 @@ try {
   });
   page.on('pageerror', e => problems.push(`page error: ${e.message}`));
   page.on('requestfailed', r => (r.url().includes('tracker.png') ? expected : problems).push(`request failed: ${r.url()} ${r.failure()?.errorText}`));
-  page.on('dialog', d => { problems.push(`dialog: ${d.message()}`); d.dismiss(); });
+  let acceptDialog = null;      // set by a step that expects a confirm() and wants to accept it
+  page.on('dialog', d => {
+    if (acceptDialog && d.message().includes(acceptDialog)) { acceptDialog = null; void d.accept(); return; }
+    problems.push(`dialog: ${d.message()}`); void d.dismiss();
+  });
   await page.evaluateOnNewDocument(() => {
     window.__csp = [];
     document.addEventListener('securitypolicyviolation', e => window.__csp.push(`${e.violatedDirective} ${e.blockedURI}`));
@@ -141,14 +157,107 @@ try {
 
   check('the sandbox blocked the page script and the CSP blocked the remote image', expected.some(e => /sandboxed/.test(e)) && expected.some(e => /tracker\.png/.test(e)), expected.join('\n   '));
 
+  // 8b. Theming: choose, customise, preview, save, import, and the layers.
+  const setField = async (sel, value) => { await page.$eval(sel, e => { e.focus(); e.select(); }); await page.keyboard.type(value); };
+  const css = name => page.evaluate(n => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
+  const bodyBg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.goto(`${origin}/view/sample-docs/guide/architecture.adoc`, { waitUntil: 'networkidle0' });
+  await page.waitForFunction(() => document.querySelector('.doc-host')?.shadowRoot?.querySelector('pre.mermaid.rendered svg'), { timeout: 30000 });
+  check('the default theme is the modern dark one', (await bodyBg()) === 'rgb(14, 17, 22)' && (await css('--t-accent')) === '#6cb6ff', await bodyBg());
+  const diagramBefore = await shadow(r => r.querySelector('pre.mermaid.rendered').innerHTML);
+  await page.click('button[aria-label="Theme settings"]');
+  await page.waitForSelector('.theme-panel select');
+  check('the panel names the team default', await page.$eval('.theme-panel select', s => s.selectedOptions[0].textContent.includes('Team default (Modern Dark)')));
+  await page.select('.theme-panel select', 'modern-light');
+  await page.waitForFunction(() => getComputedStyle(document.body).backgroundColor === 'rgb(255, 255, 255)');
+  check('choosing a built-in theme restyles the page and document', await shadow(r => getComputedStyle(r.querySelector('.doc')).color === 'rgb(31, 41, 55)'));
+  await page.waitForFunction(b => { const d = document.querySelector('.doc-host').shadowRoot.querySelector('pre.mermaid.rendered svg'); return d && d.parentElement.innerHTML !== b; }, { timeout: 15000 }, diagramBefore).catch(() => {});
+  check('diagrams are drawn again in the new theme', await shadow(r => r.querySelector('pre.mermaid.rendered svg') !== null) && (await shadow(r => r.querySelector('pre.mermaid.rendered').innerHTML)) !== diagramBefore);
+  await shot('05-light');
+  check('the choice is saved in the person\'s settings, not the repo', readFileSync(path.join(cfgDir, 'config.yaml'), 'utf8').includes('theme: modern-light'));
+  await page.reload({ waitUntil: 'networkidle0' });
+  check('the choice survives a reload', (await bodyBg()) === 'rgb(255, 255, 255)');
+
+  await page.click('button[aria-label="Theme settings"]');
+  await page.waitForSelector('.theme-panel .box');
+  await page.type('.theme-panel .box input[type=text]', 'Team Blue');
+  await page.click('.theme-panel .box button.primary');
+  await page.waitForSelector('.theme-panel .editor');
+  await page.evaluate(() => document.querySelectorAll('.theme-panel .editor details').forEach(d => { d.open = true; }));
+  check('a built-in theme is copied rather than edited', await page.$eval('.theme-panel select', s => s.selectedOptions[0].textContent === 'Team Blue'));
+  await shot('06a-theme-panel');
+  const accentField = '#tok-accent';
+  await setField(accentField, '#cc0000');
+  await new Promise(r => setTimeout(r, 200));
+  check('edits preview live', (await css('--t-accent')) === '#cc0000');
+  check('the panel shows unsaved changes', await page.$eval('.theme-panel footer .status', e => e.textContent === 'Unsaved changes'));
+  await setField(accentField, 'red; }');
+  check('an invalid value is flagged and not applied', (await css('--t-accent')) === '#cc0000' && (await page.$('.field .error')) !== null);
+  await setField(accentField, '#cc0000');
+  // Unreadable body text raises the contrast warning.
+  await setField('#tok-text', '#f4f4f4');
+  await new Promise(r => setTimeout(r, 200));
+  check('low contrast is reported', await page.$eval('.theme-panel .contrast summary', e => /below 4\.5:1/.test(e.textContent)));
+  await page.click('.theme-panel footer button:not(.primary)');   // Revert
+  await new Promise(r => setTimeout(r, 200));
+  check('revert restores the saved values', (await css('--t-accent')) === '#0b63c5' && (await css('--t-text')) === '#1f2937', await css('--t-accent'));
+  await setField(accentField, '#cc0000');
+  await page.type('.theme-panel textarea', 'h1 { color: rgb(204, 0, 0); } @import "x";');
+  check('unsafe custom CSS is refused and not applied', (await page.$('.theme-panel textarea[aria-invalid="true"]')) !== null && await shadow(r => getComputedStyle(r.querySelector('h1')).color !== 'rgb(204, 0, 0)'));
+  await setField('.theme-panel textarea', 'h1 { color: rgb(204, 0, 0); }');
+  await new Promise(r => setTimeout(r, 200));
+  check('custom CSS applies to the document but not the app', await shadow(r => getComputedStyle(r.querySelector('h1')).color === 'rgb(204, 0, 0)') && await page.$eval('.brand', e => getComputedStyle(e).color !== 'rgb(204, 0, 0)'));
+  await page.click('.theme-panel footer button.primary');
+  await page.waitForFunction(() => document.querySelector('.theme-panel footer .status')?.textContent === 'Saved');
+  const saved = JSON.parse(readFileSync(path.join(cfgDir, 'themes', 'team-blue.json'), 'utf8'));
+  check('saving writes only the changes, as a theme file in the settings folder', saved.extends === 'modern-light' && saved.tokens.accent === '#cc0000' && Object.keys(saved.tokens).length === 1 && saved.customCss.includes('204, 0, 0'), JSON.stringify(saved));
+  await shot('06-custom-theme');
+
+  const importFile = path.join(dir, 'imported.json');
+  writeFileSync(importFile, JSON.stringify({ id: 'ocean', name: 'Ocean', mode: 'dark', tokens: { bg: '#06202e', surface: '#0a2c3f', text: '#dcecf5' } }));
+  await (await page.$('.theme-panel input[type=file]')).uploadFile(importFile);
+  await page.waitForFunction(() => document.querySelector('.theme-panel select')?.selectedOptions[0]?.textContent === 'Ocean', { timeout: 10000 });
+  check('an imported theme is added and applied', (await bodyBg()) === 'rgb(6, 32, 46)', await bodyBg());
+  const badFile = path.join(dir, 'bad.json');
+  writeFileSync(badFile, JSON.stringify({ id: 'evil', name: 'Evil', mode: 'dark', tokens: { bg: 'url(https://evil.example/x)' } }));
+  await (await page.$('.theme-panel input[type=file]')).uploadFile(badFile);
+  await page.waitForSelector('.theme-panel .note.error');
+  check('an invalid import is refused with a reason', await page.$eval('.theme-panel .note.error', e => e.textContent.includes('Not a valid theme')));
+  acceptDialog = 'Delete';
+  await page.click('.theme-panel button.danger');
+  await page.waitForFunction(() => ![...document.querySelectorAll('.theme-panel select option')].some(o => o.textContent === 'Ocean'));
+  check('a personal theme can be deleted', true);
+  await page.select('.theme-panel select', '__team__');
+  await page.waitForFunction(() => getComputedStyle(document.body).backgroundColor === 'rgb(14, 17, 22)');
+  check('choosing the team default goes back to it', !readFileSync(path.join(cfgDir, 'config.yaml'), 'utf8').includes('theme:'));
+  const repoStatus = execFileSync('git', ['status', '--porcelain'], { cwd: repo, encoding: 'utf8' });
+  check('the docs repo is untouched by theming', repoStatus.trim() === '?? xss.md'.replace('?? xss.md', '').trim() || repoStatus.trim() === '', repoStatus);
+
+  // The layers: team default, person, session.
+  const light = path.join(dir, 'light-team.yaml');
+  writeFileSync(light, 'theme:\n  default: modern-light\n');
+  const fresh = path.join(dir, 'config2');
+  const themeOf = async (u) => {
+    const ctx = await browser.createBrowserContext(); const p = await ctx.newPage();
+    await p.goto(u, { waitUntil: 'networkidle0' }); await p.waitForSelector('.doc-host');
+    const mode = await p.evaluate(() => document.documentElement.dataset.mode); await ctx.close(); return mode;
+  };
+  const teamRun = await startServer([], { DOCS_TOOL_TEAM_FILE: light, DOCS_TOOL_CONFIG_DIR: fresh });
+  check('the team default applies when the person has no choice', (await themeOf(teamRun.url)) === 'light');
+  teamRun.stop();
+  const sessionRun = await startServer(['--theme', 'modern-dark'], { DOCS_TOOL_TEAM_FILE: light, DOCS_TOOL_CONFIG_DIR: fresh });
+  check('--theme overrides it for one run', (await themeOf(sessionRun.url)) === 'dark');
+  sessionRun.stop();
+
   // 9. Nothing was blocked by the page's own security policy, and nothing logged errors.
   const csp = await page.evaluate(() => window.__csp);
   check('no CSP violations during the run', csp.length === 0, csp.join('; '));
   check('no console errors or failed requests', problems.length === 0, problems.join('\n   '));
 } finally {
   await browser.close();
-  server.kill();
+  for (const sv of servers) sv.kill();
   rmSync(dir, { recursive: true, force: true });
 }
 console.log(failures ? `\n${failures} check(s) failed. Screenshots: ${shots}` : `\nAll checks passed. Screenshots: ${shots}`);
 process.exitCode = failures ? 1 : 0;
+process.exit();

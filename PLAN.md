@@ -292,9 +292,20 @@ Decisions made while building it:
 - **No render cache yet.** Output depends on whether linked files exist, so a content-hash key would go stale. Revisit with the watcher in Phase 5.
 - **Known gaps:** relative links inside a standalone HTML page can only reach other HTML, CSS, fonts and images, so a link to a Markdown file shows an error (accepted). Asciidoctor's warnings are discarded, so `docs check` (Phase 6) will need a per-render logger.
 
-**Phase 2: Theming (S).**
+**Phase 2: Theming (S).** Complete on Linux. Windows 11 and macOS are untested.
 - Token schema, layered resolution, picker, live token editor, contrast check, image backing panel.
 - *Exit:* a team default and a user theme both apply without touching any repo.
+- *Result:* met on Linux. 164 unit and security tests and 55 browser checks pass, including a run that proves a docs repo is never changed by theming.
+
+Decisions made while building it:
+- **One token list** (`src/shared/theme.ts`) drives validation, the editor and the contrast report, and is shared by server and browser. Unknown tokens are refused, and every value is validated by type, because values become CSS.
+- **Themes are files.** Built-in and team themes live in the tool repo's `themes/`; a person's own are `themes/<id>.json` in their settings folder, so they can be copied, shared or imported. A personal theme may `extends` another and store only what it changes, so it keeps following improvements to its parent.
+- **Layers:** `--theme` (this run only) beats the person's saved choice, which beats `config/team.yaml`, which beats the built-in `modern-dark`. Choosing a theme in the app clears a `--theme` override.
+- **The app now writes files**, but only theme settings, only in the person's own settings folder, and only for requests with the session cookie and a same-origin `Origin` header.
+- **Custom CSS** is allowed (document content only, 20 KB, no `@import`, no `url()` except small data images). The page CSP also blocks remote loads, so it can't be used to phone home.
+- **Light theme added** (`modern-light`) so light mode is exercised rather than assumed. Both built-in themes must meet 4.5:1 on every checked pair. The dark theme's code comments failed at 4.25:1 and were lightened.
+- **Diagrams** bake colours into their SVG, so they are redrawn when the theme changes, after editing settles.
+- **Not done:** per-document themes (themes belong to a person, not a document), and fonts beyond what is installed or bundled.
 
 **Phase 3: Multi-repo (S).**
 - All tiers, workspace scan, "Not cloned" hints, `.docs.yaml`, cross-repo links.

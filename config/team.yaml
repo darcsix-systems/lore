@@ -1,0 +1,3 @@
+# Team defaults, shared through the tool's git repo. Changes go through a normal review.
+theme:
+  default: modern-dark

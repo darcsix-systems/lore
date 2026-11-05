@@ -4,7 +4,7 @@ import { serve } from '@hono/node-server';
 import { USAGE, parseArgs } from './args.ts';
 import { createApp } from './app.ts';
 import { openRepos } from './repos.ts';
-import { loadDefaultTheme } from './theme.ts';
+import { createThemeService } from './themeSetup.ts';
 
 function openBrowser(url: string) {
   const [cmd, args] = process.platform === 'darwin' ? ['open', [url]]
@@ -16,11 +16,11 @@ function openBrowser(url: string) {
 }
 
 export async function main(argv: string[]) {
-  const { dirs, port, open } = parseArgs(argv);
+  const { dirs, port, open, theme } = parseArgs(argv);
   const repos = await openRepos(dirs);
   let listening = port;
   const { app, token } = createApp({
-    repos, theme: await loadDefaultTheme(), clientDir: new URL('../client/', import.meta.url), port: () => listening,
+    repos, themes: await createThemeService({ session: theme }), clientDir: new URL('../client/', import.meta.url), port: () => listening,
   });
   // Hono's lightweight global Response breaks libraries that use the real one (Shiki's WASM loader).
   const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port, overrideGlobalObjects: false }, info => {
