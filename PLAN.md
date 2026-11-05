@@ -85,6 +85,7 @@ Typst is the only option that is truly deterministic, but it can't render HTML a
 **Untrusted content on a local server.** Docs from other repos are rendered by a server that can write files. Treat this as a first-phase requirement:
 
 - Bind to `127.0.0.1` only, with a random session token and strict `Host`/`Origin` checks to block DNS rebinding.
+- The printed login link works once and expires after 30 minutes unused. The browser then holds a separate session secret, so the link (visible to other users of a shared machine in the process list) can't be replayed. A snooper would have to use it before the real browser does, and the user would see "link already used".
 - Sanitise Markdown and AsciiDoc output.
 - Show HTML in a sandboxed iframe without `allow-same-origin` or scripts. Disable JavaScript when exporting HTML to PDF.
 - Run Asciidoctor in `safe` mode with the base directory at the repo root, so `include::` is confined to the repo. Leave `allow-uri-read` off.
@@ -149,7 +150,7 @@ config/team.yaml          team defaults
 themes/                   screen themes, default "modern-dark"
 pdf-style/                official PDF style
 fonts/                    bundled open-licence fonts
-src/{server,client,pipeline,pdf,cli}/
+src/{server,server/render,client,shared}/   (pdf and cli code arrives in Phase 4)
 ```
 
 ### Installer
@@ -275,11 +276,21 @@ Each phase ends with something usable. Sizes are relative.
 - Prototype the installer on all three platforms.
 - *Exit:* a sample doc containing Mermaid and KaTeX gives an acceptable PDF (done), and the cross-platform difference is measured (Linux only so far).
 
-**Phase 1: Secure viewer (M).**
+**Phase 1: Secure viewer (M).** Complete on Linux. Windows 11 and macOS are untested.
 - Installer, `docs` command, `docs doctor`, server, session auth, file tree.
 - Pipeline for all three formats, with `modern-dark`, TOC, deep links, Shiki, KaTeX, Mermaid.
 - Read-only git status display. Security test fixtures.
 - *Exit:* a team member installs the tool, runs `docs` in a docs repo and reads all three formats. Malicious fixtures have no effect.
+- *Result:* met on Linux. `npm test` (124 unit and security tests), `npm run e2e` (33 browser checks) and a clean Debian container install all pass.
+
+Decisions made while building it:
+- **Includes:** Asciidoctor's own include handling is replaced. Its jail doesn't follow symlinks, and `base_dir` also changes where relative includes start. Our processor resolves real paths inside the repo, supports `lines=`, `tag=` and `tags=`, and caps depth at 8 and size at 1 MB. `indent=` is not supported.
+- **Locked attributes:** `data-uri`, `allow-uri-read` and `source-highlighter` are locked off with `null`. Passing `false` does not lock them.
+- **Two layers against script injection:** the sanitiser allow-list, plus a page CSP with no inline script. Math and highlighted code are generated after sanitising, by trusted code.
+- **HTML documents** are served from a separate route with a capability token in the URL, a sandbox CSP and no cookie, because a sandboxed frame can't send the session cookie.
+- **Only images and PDFs** are served as assets, and no file type besides documents, CSS and fonts is served to HTML frames.
+- **No render cache yet.** Output depends on whether linked files exist, so a content-hash key would go stale. Revisit with the watcher in Phase 5.
+- **Known gaps:** relative links inside a standalone HTML page can only reach other HTML, CSS, fonts and images, so a link to a Markdown file shows an error (accepted). Asciidoctor's warnings are discarded, so `docs check` (Phase 6) will need a per-render logger.
 
 **Phase 2: Theming (S).**
 - Token schema, layered resolution, picker, live token editor, contrast check, image backing panel.

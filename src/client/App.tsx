@@ -1,0 +1,177 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { DocResponse, GitState, RepoInfo, TreeNode } from '../shared/api.ts';
+import { ApiError, api, parseLocation, viewUrl } from './api.ts';
+import { DocView } from './DocView.tsx';
+import { GitChip } from './GitChip.tsx';
+import { MenuIcon, RefreshIcon } from './icons.tsx';
+import { Sidebar } from './Sidebar.tsx';
+import { applyTheme } from './theme.ts';
+
+type RepoRow = RepoInfo & { git: GitState | null };
+
+const firstDoc = (nodes: TreeNode[]): string | undefined => {
+  const readme = nodes.find(n => n.type === 'file' && /^(readme|index)\./i.test(n.name));
+  if (readme) return readme.path;
+  for (const n of nodes) {
+    if (n.type === 'file') return n.path;
+    const inner = firstDoc(n.children ?? []);
+    if (inner) return inner;
+  }
+};
+const count = (nodes: TreeNode[]): number => nodes.reduce((n, x) => n + (x.type === 'file' ? 1 : count(x.children ?? [])), 0);
+const ancestors = (p: string) => p.split('/').slice(0, -1).map((_, i, a) => a.slice(0, i + 1).join('/'));
+
+export function App() {
+  const [repos, setRepos] = useState<RepoRow[]>([]);
+  const [loc, setLoc] = useState(() => parseLocation());
+  const [tree, setTree] = useState<TreeNode[]>([]);
+  const [git, setGit] = useState<GitState | null>(null);
+  const [doc, setDoc] = useState<DocResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [signedOut, setSignedOut] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const [filter, setFilter] = useState('');
+  const [menu, setMenu] = useState(false);
+  const [active, setActive] = useState<string | null>(null);
+  const treeRepo = useRef<string>('');
+
+  const fail = useCallback((e: unknown) => {
+    if (e instanceof ApiError && e.status === 401) setSignedOut(true); else setError((e as Error).message);
+  }, []);
+
+  const navigate = useCallback((url: string, replace = false) => {
+    if (url !== location.pathname + location.search + location.hash) history[replace ? 'replaceState' : 'pushState'](null, '', url);
+    setLoc(parseLocation()); setMenu(false); setError(null);
+  }, []);
+  const onAnchor = useCallback((hash: string) => { history.pushState(null, '', location.pathname + hash); setLoc(parseLocation()); }, []);
+
+  useEffect(() => {
+    const pop = () => setLoc(parseLocation());
+    addEventListener('popstate', pop);
+    return () => removeEventListener('popstate', pop);
+  }, []);
+
+  useEffect(() => {
+    Promise.all([api.theme(), api.repos()]).then(([theme, rows]) => { applyTheme(theme); setRepos(rows); setReady(true); }).catch(fail);
+  }, [fail]);
+
+  const repoId = loc.repo ?? repos[0]?.id;
+  const repoInfo = repos.find(r => r.id === repoId);
+
+  const loadTree = useCallback(async (id: string) => {
+    const [nodes, state] = await Promise.all([api.tree(id), api.git(id)]);
+    setTree(nodes); setGit(state);
+    return nodes;
+  }, []);
+
+  // Load the tree when the repository changes, and choose a first document if none is chosen.
+  useEffect(() => {
+    if (!repoId || !ready) return;
+    let stale = false;
+    loadTree(repoId).then(nodes => {
+      if (stale) return;
+      if (treeRepo.current !== repoId) {
+        treeRepo.current = repoId;
+        setOpen(new Set(count(nodes) < 40 ? nodes.flatMap(function all(n): string[] { return n.type === 'dir' ? [n.path, ...(n.children ?? []).flatMap(all)] : []; }) : []));
+        setFilter('');
+      }
+      if (!loc.path) { const first = firstDoc(nodes); if (first) navigate(viewUrl(repoId, first), true); }
+    }).catch(fail);
+    return () => { stale = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [repoId, ready]);
+
+  const loadDoc = useCallback(async (id: string, path: string) => {
+    try { setDoc(await api.doc(id, path)); setError(null); }
+    catch (e) { setDoc(null); fail(e); }
+  }, [fail]);
+
+  useEffect(() => { if (repoId && loc.path && ready) void loadDoc(repoId, loc.path); }, [repoId, loc.path, ready, loadDoc]);
+
+  useEffect(() => { if (loc.path) setOpen(o => new Set([...o, ...ancestors(loc.path!)])); }, [loc.path]);
+  useEffect(() => { document.title = doc ? `${doc.title} · Docs` : 'Docs'; }, [doc]);
+
+  const refresh = useCallback(async () => {
+    if (!repoId) return;
+    try {
+      await loadTree(repoId);
+      if (loc.path) setDoc(await api.doc(repoId, loc.path));
+      setError(null);
+    } catch (e) { fail(e); }
+  }, [repoId, loc.path, loadTree, fail]);
+
+  // Pick up edits and branch switches made in another window.
+  useEffect(() => {
+    const onFocus = () => { void refresh(); };
+    addEventListener('focus', onFocus);
+    return () => removeEventListener('focus', onFocus);
+  }, [refresh]);
+
+  const toc = useMemo(() => {
+    if (!doc || doc.kind === 'html') return [];
+    const deep = doc.headings.filter(h => h.level >= 2);
+    return deep.length ? deep : doc.headings;
+  }, [doc]);
+
+  if (signedOut) return <div className="splash"><h1>Session ended</h1><p>This page needs the link printed by the <code>docs</code> command. Run it again to get a fresh link.</p></div>;
+  if (!ready) return <div className="splash"><p>Loading…</p></div>;
+
+  const crumbs = loc.path?.split('/') ?? [];
+  return (
+    <div className={`app${menu ? ' menu-open' : ''}`}>
+      <aside className="sidebar">
+        <div className="brand">
+          {repos.length > 1
+            ? <select value={repoId} onChange={e => navigate(`/view/${encodeURIComponent(e.target.value)}`)} aria-label="Repository">
+                {repos.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+              </select>
+            : <strong>{repoInfo?.name}</strong>}
+        </div>
+        {repoId && <Sidebar repo={repoId} tree={tree} current={loc.path} open={open} filter={filter} onFilter={setFilter}
+          onToggle={p => setOpen(o => { const n = new Set(o); n.has(p) ? n.delete(p) : n.add(p); return n; })} onNavigate={navigate} />}
+      </aside>
+      {menu && <div className="scrim" onClick={() => setMenu(false)} />}
+
+      <div className="main">
+        <header className="topbar">
+          <button className="icon menu-button" onClick={() => setMenu(m => !m)} aria-label="Toggle file list"><MenuIcon /></button>
+          <div className="crumbs" title={loc.path}>{crumbs.map((c, i) => <span key={i} className={i === crumbs.length - 1 ? 'last' : ''}>{c}</span>)}</div>
+          {doc && doc.fileStatus !== 'clean' && doc.fileStatus !== 'unknown' &&
+            <span className="chip warn" title="Uncommitted changes: a PDF exported now would be marked DRAFT">{doc.fileStatus}</span>}
+          <GitChip git={git} />
+          <button className="icon" onClick={() => void refresh()} aria-label="Reload" title="Reload"><RefreshIcon /></button>
+        </header>
+
+        <div className="scroll">
+          {error && <div className="notice error" role="alert">{error}</div>}
+          {doc?.kind === 'html' && (
+            <div className="html-frame">
+              <div className="notice info">Standalone HTML, shown as authored. Scripts and remote resources are disabled.</div>
+              <iframe key={doc.rawUrl} title={doc.title} src={doc.rawUrl} sandbox="" referrerPolicy="no-referrer" />
+            </div>
+          )}
+          {doc && doc.kind !== 'html' && (
+            <div className="page">
+              {doc.blocked.length > 0 && <div className="notice info">{doc.blocked.length} remote {doc.blocked.length === 1 ? 'image was' : 'images were'} not loaded.</div>}
+              <DocView doc={doc} hash={loc.hash} onNavigate={navigate} onAnchor={onAnchor} onActiveHeading={setActive} />
+            </div>
+          )}
+          {!doc && !error && loc.path && <p className="empty pad">Loading…</p>}
+          {!loc.path && !error && tree.length === 0 && <p className="empty pad">No documents found in this repository.</p>}
+        </div>
+      </div>
+
+      {toc.length > 1 && (
+        <nav className="toc" aria-label="On this page">
+          <h2>On this page</h2>
+          <ul>{toc.map(h => (
+            <li key={h.id} className={`l${h.level}${active === h.id ? ' active' : ''}`}>
+              <a href={`#${h.id}`} onClick={e => { e.preventDefault(); onAnchor(`#${h.id}`); }}>{h.text}</a>
+            </li>))}
+          </ul>
+        </nav>
+      )}
+    </div>
+  );
+}

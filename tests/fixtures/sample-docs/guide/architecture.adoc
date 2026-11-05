@@ -1,0 +1,61 @@
+= Architecture Overview
+:toc!:
+
+The platform is split into a stateless *gateway* and a replicated *store*.
+
+== Components
+
+[cols="1,2,1",options="header"]
+|===
+|Component |Responsibility |Scales by
+
+|Gateway
+|Authentication, routing, rate limiting
+|Replicas
+
+|Store
+|Durable storage with quorum writes
+|Partitions
+|===
+
+NOTE: The gateway never talks to a partition directly; it always goes through the store coordinator.
+
+TIP: Run `docs` from any folder in this repository to open these pages.
+
+=== Request flow
+
+[source,mermaid]
+----
+flowchart LR
+  C[Client] --> G{Gateway}
+  G -->|read| R[(Replica)]
+  G -->|write| P[(Primary)]
+  P --> R
+----
+
+== Capacity
+
+include::../shared/limits.adoc[leveloffset=+2]
+
+The latency budget follows stem:[L = \sum_{k=1}^{n} \frac{w_k}{\mu_k - \lambda_k}] for each stage, and the arrival process
+is bounded by:
+
+[stem]
+++++
+A(t) = \int_{0}^{t} \rho(s)\,e^{-\gamma (t-s)}\,ds
+++++
+
+== Failure Handling
+
+WARNING: Retrying a non-idempotent request without an idempotency key can duplicate work.
+
+[source,python]
+----
+def shed(depth: int, limit: int = 128) -> bool:
+    """Reject once the queue passes its limit."""
+    return depth > limit
+----
+
+CAUTION: Dropping the quorum setting below two risks data loss.
+
+See also the xref:api.md[API guide].

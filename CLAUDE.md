@@ -6,23 +6,41 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 docs-tool is a local-first app for viewing, authoring and exporting Markdown, AsciiDoc and HTML docs held in other git repos. `PLAN.md` is the design and phase plan. Phase 0 results are in `spikes/phase0/FINDINGS.md`.
 
-Only Phase 0 exists so far. `spikes/phase0/` is throwaway code, not the production PDF service.
+Phases 0 and 1 exist: the PDF spike (`spikes/phase0/`, throwaway) and the secure viewer. Authoring, theming layers, multi-repo, the PDF button and search are later phases.
 
 ## Commands
 
 ```
-./install.sh                                      # install or update; links docs to ~/.local/bin
-node bin/docs.mjs doctor                          # check prerequisites and the PDF engine
-node bin/docs.mjs export <file> [-o out.pdf] [--strict]
-node spikes/phase0/fingerprint.mjs <name>         # export samples, record layout
-node spikes/phase0/compare.mjs a.json b.json      # compare two machines' layouts
+./install.sh                    # install or update: npm ci, build, PDF engine, link `docs` into ~/.local/bin
+npm run build                   # esbuild (server) + vite (client) into dist/
+npm test                        # vitest: unit and security tests
+npm run e2e                     # browser checks against a copy of tests/fixtures/sample-docs (needs a build)
+npm run typecheck
+npx vitest run tests/render.test.ts -t "includes"     # one file or test
+node bin/docs.mjs [dir] [--repo <dir>]... [--port n] [--no-open]   # the viewer
+node bin/docs.mjs doctor
+node bin/docs.mjs export <file> [-o out.pdf] [--strict]            # Phase 0 spike exporter
 ```
 
-Set `DOCS_TOOL_BIN_DIR` to link somewhere else. Set `DOCS_NO_SANDBOX=1` when running as root in a container.
+`DOCS_TOOL_BIN_DIR` changes where `docs` is linked. `DOCS_NO_SANDBOX=1` is needed to run the PDF engine as root (containers).
+
+## Architecture
+
+- `src/server/app.ts` is the Hono app: host/origin guard, single-use login link exchanged for a session cookie, read-only JSON API under `/api`, sandboxed HTML under `/raw/<capability>/`, and the built client for everything else (`/view/*` is a client route whatever its extension). `cli.ts` starts it on 127.0.0.1; `args.ts` parses arguments.
+- `src/server/render/` is the pipeline. Markdown (remark) and AsciiDoc (Asciidoctor.js, with our own include processor) both become hast, go through `sanitize.ts`, then trusted steps: heading ids, link and image rewriting (`links.ts`), KaTeX, Shiki, Mermaid marking. Order matters: nothing that emits markup may run before `rehype-sanitize`.
+- `src/server/paths.ts` (`resolveSafe`) is the only way to turn a user-supplied path into a file. It follows symlinks and rejects anything outside the repo or inside `.git`.
+- `src/server/git.ts` is the only place git runs; see the rules below.
+- `src/client/` is React. Documents render into a shadow root (`DocView.tsx`) using `content.css`; app styles are `app.css`. Both read `--t-*` CSS variables built from `themes/*.json` tokens (`/api/theme`).
+- `src/shared/api.ts` holds the types both sides use.
 
 ## Rules that aren't obvious
 
-- The tool only reads git state. The allowed commands are listed in `PLAN.md` section 2; never add one that changes a repo or uses the network.
+- The tool only reads git state. The allowed commands are in `ALLOWED` in `src/server/git.ts` and `PLAN.md` section 2; a test enforces it. Never add one that changes a repo or uses the network.
 - The PDF style lives in `pdf-style/` and must never gain a UI, CLI or config override.
 - Docs repos are untrusted: never run their code, and don't let them set themes or PDF options.
+- Serve nothing outside `resolveSafe`, and no file types beyond those in `src/server/kinds.ts`.
+- The page CSP forbids inline script. Don't add inline `<script>` or `eval`-style code to the client.
+- `@hono/node-server` must keep `overrideGlobalObjects: false`, or Shiki's WASM loader breaks.
+- Asciidoctor attributes are locked off with `null`, not `false`.
 - `engine.json` pins the PDF engine. PDF fonts must be static (not variable) and bundled.
+- Node's type stripping is not used: avoid TypeScript parameter properties and enums so files stay loadable either way.

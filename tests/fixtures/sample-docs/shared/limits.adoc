@@ -1,0 +1,7 @@
+= Limits
+
+Defaults apply per node unless an operator overrides them.
+
+* Connections: 500
+* Queue depth: 128
+* Retry budget: 2% of successful requests

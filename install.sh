@@ -20,6 +20,8 @@ major=$(node -p 'process.versions.node.split(".")[0]')
 
 echo 'Installing dependencies...'
 npm ci --no-audit --no-fund --loglevel=error
+echo 'Building the app...'
+npm run build --silent >/dev/null
 
 build=$(node -p 'require("./engine.json").buildId')
 browser=$(node -p 'require("./engine.json").browser')

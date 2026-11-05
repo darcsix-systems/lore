@@ -1,0 +1,44 @@
+import type { Element, Root, RootContent } from 'hast';
+import { visit } from 'unist-util-visit';
+import { toString } from 'hast-util-to-string';
+import { bundledLanguages, createCssVariablesTheme, createHighlighter } from 'shiki';
+
+// The highlighter colours code with CSS variables, so the active theme decides the palette.
+const theme = createCssVariablesTheme({ name: 'docs', variablePrefix: '--shiki-', fontStyle: true });
+let highlighter: ReturnType<typeof createHighlighter> | null = null;
+const getHighlighter = () => (highlighter ??= createHighlighter({ themes: [theme], langs: [] }));
+
+const langOf = (code: Element): string | null => {
+  const cls = Array.isArray(code.properties.className) ? code.properties.className : [];
+  const found = cls.find(c => typeof c === 'string' && c.startsWith('language-'));
+  return typeof found === 'string' ? found.slice(9).toLowerCase() : null;
+};
+
+/** Highlights code blocks and marks Mermaid diagrams for the client to draw. */
+export function highlightCode() {
+  return async (tree: Root) => {
+    const jobs: Array<() => Promise<void>> = [];
+    visit(tree, 'element', (pre: Element, index, parent) => {
+      if (pre.tagName !== 'pre' || !parent || index === undefined) return;
+      const code = pre.children.find((c): c is Element => c.type === 'element' && c.tagName === 'code');
+      if (!code) return;
+      const lang = langOf(code);
+      if (!lang) return;
+      if (lang === 'mermaid') {
+        parent.children[index] = { type: 'element', tagName: 'pre', properties: { className: ['mermaid'] },
+          children: [{ type: 'text', value: toString(code) }] };
+        return;
+      }
+      if (!Object.hasOwn(bundledLanguages, lang)) return;
+      jobs.push(async () => {
+        const hl = await getHighlighter();
+        await hl.loadLanguage(lang as keyof typeof bundledLanguages);
+        const out = hl.codeToHast(toString(code).replace(/\n$/, ''), { lang, theme: 'docs' });
+        const shikiPre = out.children[0] as Element;
+        shikiPre.properties = { className: ['shiki'], dataLang: lang };
+        parent.children[index] = shikiPre as RootContent as Element;
+      });
+    });
+    await Promise.all(jobs.map(j => j()));
+  };
+}

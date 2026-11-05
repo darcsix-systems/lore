@@ -1,0 +1,90 @@
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import katexCss from 'katex/dist/katex.min.css?inline';
+import contentCss from './content.css?inline';
+import type { RenderedDoc } from '../shared/api.ts';
+import { drawDiagrams } from './mermaid.ts';
+
+interface Props {
+  doc: RenderedDoc;
+  hash: string;
+  onNavigate: (url: string) => void;
+  onAnchor: (hash: string) => void;
+  onActiveHeading: (id: string | null) => void;
+}
+
+const find = (root: ShadowRoot, id: string) => {
+  try { return root.getElementById(decodeURIComponent(id)); } catch { return null; }
+};
+
+/**
+ * Shows server-sanitised HTML in a shadow root, so document styles and app
+ * styles cannot affect each other. Links are handled here, not by the browser.
+ */
+export function DocView({ doc, hash, onNavigate, onAnchor, onActiveHeading }: Props) {
+  const host = useRef<HTMLDivElement>(null);
+  const version = useRef(0);
+
+  useLayoutEffect(() => {
+    const el = host.current!;
+    const root = el.shadowRoot ?? el.attachShadow({ mode: 'open' });
+    const mine = ++version.current;
+    root.innerHTML = `<style>${katexCss}\n${contentCss}</style><article class="doc">${doc.html}</article>`;
+    if (hash.length > 1) find(root, hash.slice(1))?.scrollIntoView(); else el.closest('.scroll')?.scrollTo(0, 0);
+    void drawDiagrams(root, () => version.current === mine).then(() => {
+      if (version.current === mine && hash.length > 1) find(root, hash.slice(1))?.scrollIntoView();
+    });
+    // Only re-render when the content changes, not when the URL hash does.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc]);
+
+  useEffect(() => {
+    const root = host.current!.shadowRoot!;
+    if (hash.length > 1) find(root, hash.slice(1))?.scrollIntoView();
+  }, [hash]);
+
+  useEffect(() => {
+    const root = host.current!.shadowRoot!;
+    const click = (e: Event) => {
+      const a = (e.composedPath()[0] as Element | undefined)?.closest?.('a');
+      if (!a || (e as MouseEvent).defaultPrevented) return;
+      const href = a.getAttribute('href') ?? '';
+      const plain = (e as MouseEvent).button === 0 && !(e as MouseEvent).metaKey && !(e as MouseEvent).ctrlKey && !(e as MouseEvent).shiftKey;
+      if (a.hasAttribute('data-anchor')) {
+        e.preventDefault();
+        find(root, href.slice(1))?.scrollIntoView();
+        onAnchor(href);
+      } else if (a.hasAttribute('data-doc') && plain) {
+        e.preventDefault();
+        onNavigate(href);
+      }
+    };
+    root.addEventListener('click', click);
+    return () => root.removeEventListener('click', click);
+  }, [onAnchor, onNavigate]);
+
+  // Tracks which heading is at the top of the pane, for the contents list.
+  useEffect(() => {
+    const scroller = host.current!.closest('.scroll') as HTMLElement | null;
+    const root = host.current!.shadowRoot!;
+    if (!scroller) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const limit = scroller.getBoundingClientRect().top + 96;
+      let active: string | null = null;
+      const headings = [...root.querySelectorAll<HTMLElement>('h1[id],h2[id],h3[id],h4[id]')];
+      for (const h of headings) {
+        if (h.getBoundingClientRect().top <= limit) active = h.id; else break;
+      }
+      // The last headings of a short page can never reach the top, so at the bottom the last one counts.
+      if (headings.length && scroller.scrollTop > 0 && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2) active = headings.at(-1)!.id;
+      onActiveHeading(active);
+    };
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(update); };
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    update();
+    return () => { scroller.removeEventListener('scroll', onScroll); if (frame) cancelAnimationFrame(frame); };
+  }, [doc, onActiveHeading]);
+
+  return <div ref={host} className="doc-host" />;
+}

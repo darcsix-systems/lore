@@ -11,6 +11,9 @@ if ($major -lt 22) { throw "Node.js 22 or newer is required (found $(node -v))."
 Write-Host 'Installing dependencies...'
 npm ci --no-audit --no-fund --loglevel=error
 if ($LASTEXITCODE) { throw 'npm ci failed.' }
+Write-Host 'Building the app...'
+npm run build --silent | Out-Null
+if ($LASTEXITCODE) { throw 'npm run build failed.' }
 
 $engine = Get-Content engine.json -Raw | ConvertFrom-Json
 Write-Host "Installing PDF engine $($engine.browser) $($engine.buildId)..."
