@@ -6,9 +6,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
-import { enginePath } from '../../spikes/phase0/export.mjs';
+import { computeExecutablePath } from '@puppeteer/browsers';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const enginePath = () => { const { browser, buildId } = JSON.parse(readFileSync(path.join(root, 'engine.json'), 'utf8')); return computeExecutablePath({ browser, buildId, cacheDir: path.join(root, '.engine') }); };
 const shots = path.join(root, 'out', 'e2e');
 mkdirSync(shots, { recursive: true });
 const git = (cwd, ...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...a], { cwd, stdio: 'pipe' });
@@ -248,6 +249,40 @@ try {
   const sessionRun = await startServer(['--theme', 'modern-dark'], { DOCS_TOOL_TEAM_FILE: light, DOCS_TOOL_CONFIG_DIR: fresh });
   check('--theme overrides it for one run', (await themeOf(sessionRun.url)) === 'dark');
   sessionRun.stop();
+
+  // PDF export from the browser: a clean document, then the same one with an uncommitted edit.
+  const dl = path.join(dir, 'downloads'); mkdirSync(dl);
+  const cdp = await page.createCDPSession();
+  await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dl });
+  const downloaded = async (name, ms = 30000) => {
+    const file = path.join(dl, name);
+    for (const t = Date.now(); Date.now() - t < ms;) {
+      try { const b = readFileSync(file); if (b.length > 1000 && b.subarray(-6).toString().includes('EOF')) return b; } catch { /* not yet */ }
+      await new Promise(r => setTimeout(r, 200));
+    }
+    return null;
+  };
+  await page.goto(`${origin}/view/sample-docs/README.md`, { waitUntil: 'networkidle0' });
+  await page.waitForSelector('.doc-host');
+  check('the PDF button is offered for a document in a git repo', await page.$eval('.pdf-button', b => !b.disabled));
+  await page.click('.pdf-button');
+  const pdf1 = await downloaded('README.pdf');
+  check('the PDF button downloads a PDF', pdf1 !== null && pdf1.subarray(0, 5).toString() === '%PDF-');
+  await page.waitForSelector('[data-testid=pdf-note]');
+  const note1 = await page.$eval('[data-testid=pdf-note]', n => n.textContent);
+  check('a clean export is reported as made, not as a draft', note1.includes('README.pdf was made.') && !note1.includes('DRAFT'), note1);
+  check('the button is usable again afterwards', await page.$eval('.pdf-button', b => !b.disabled));
+  rmSync(path.join(dl, 'README.pdf'));
+  const readme = path.join(repo, 'README.md');
+  const original = readFileSync(readme, 'utf8');
+  writeFileSync(readme, original + '\nAn uncommitted line.\n');
+  await page.reload({ waitUntil: 'networkidle0' }); await page.waitForSelector('.doc-host');
+  await page.click('.pdf-button');
+  check('an uncommitted edit still exports, and is marked DRAFT', await downloaded('README.pdf') !== null
+    && (await page.waitForSelector('[data-testid=pdf-note]').then(() => page.$eval('[data-testid=pdf-note]', n => n.textContent))).includes('marked DRAFT'));
+  writeFileSync(readme, original);
+  check('exporting left the docs repo as it was', execFileSync('git', ['-C', repo, 'status', '--porcelain']).toString().trim() === '');
+  await cdp.detach();
 
   // Multi-repo: temporary, kept, and team repos; not-cloned hints; links between repos.
   const mk = (name, files) => {

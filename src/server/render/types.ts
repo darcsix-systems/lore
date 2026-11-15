@@ -15,5 +15,11 @@ export interface RenderContext {
   docPath: string;
   /** Filled in while rendering: remote resources that were not loaded. */
   blocked: string[];
+  /** `screen` (the default) links into the app; `pdf` leaves nothing clickable that a PDF can't follow. */
+  target?: 'screen' | 'pdf';
+  /** Filled in while rendering: repo-relative files the document read (includes and images). */
+  files?: Set<string>;
+  /** Filled in while rendering: problems worth telling the person about. */
+  warnings?: string[];
 }
 export interface RenderResult { title: string; html: string; headings: Heading[]; blocked: string[] }

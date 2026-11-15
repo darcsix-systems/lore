@@ -322,10 +322,23 @@ Decisions made while building it:
 - **Running `docs` bare** from a folder that isn't a git repo skips that folder when the person has saved repos or a workspace, instead of walking their home folder.
 - **Not done:** the `docs doctor` check for repos without an id (the UI shows a "No id" badge now), and promoting a temporary repo's folder to the team tier (that is a commit to `config/team.yaml`).
 
-**Phase 4: PDF export (M).**
+**Phase 4: PDF export (M).** Complete on Linux. Windows 11 and macOS are untested.
 - Official style, audit metadata, draft handling, HTML path, non-bundled font warning, UI button, `docs export`.
 - Tests covering text, metadata, visual snapshots and independence from user themes.
 - *Exit:* any accessible document exports correctly, for every case in section 7.
+- *Result:* met on Linux. 228 unit and security tests (38 of them print real PDFs) and the browser checks pass. An export takes about 2 to 3 seconds.
+
+Decisions made while building it:
+- **One pipeline.** PDFs use the same render pipeline as the screen, with a `pdf` target (`RenderContext.target`), so the two can't drift. In PDF mode links to other documents become plain text, images load from a local route, and `repo://` links are not followed. The spike's own renderer is gone, and so is `pagedjs`.
+- **Exact draft detection.** The render records every include and image it reads (`ctx.files`). Those files plus the document are checked with `git status --porcelain --ignored`, so modified, staged, untracked and ignored files all mark the PDF DRAFT, and unrelated changes don't. The page can only load files the render listed, so the check can't miss one. For HTML documents, files are known only after the page loads, so the page loads, then the draft mark and footer are added, then it prints. The spike got this wrong: it decided the watermark before it knew which files the page used.
+- **A DRAFT PDF still exports** from the UI, with a banner saying why. `--strict` refuses. The footer line and cover also say DRAFT.
+- **PDF code never sees screen settings.** `src/server/pdf/` imports nothing from themes, user config or repo config, and a test fails if it starts to. The only inputs are the document, its git state, `pdf-style/`, and the `pdf:` block of `config/team.yaml` (organisation, and a logo that must be an SVG, PNG or JPEG inside the tool folder). The repo name comes from `.docs.yaml`, falling back to the folder name with a warning.
+- **Untrusted text inside CSS.** Titles, file names and branch names are printed in the page margins through CSS strings inside a `<style>` element, so `<`, `>`, `&`, quotes and backslashes are escaped. A test covers a title containing `</style><script>`.
+- **No network and no escape.** The engine can reach only its own bundled fonts, KaTeX, Mermaid and `pdf-style/`, plus files in the document's repo (through `resolveSafe`, so `../` and symlinks out of the repo fail). Anything else is blocked and reported. HTML documents run with JavaScript off.
+- **HTML font warning.** After loading, the engine is asked which fonts each element really used. Fonts that are neither bundled nor loaded from the repo are reported, because they vary by machine.
+- **Output location.** The PDF goes to the browser's download, or for `docs export` to `-o` or the current folder, never next to the source. A warning is printed if the target is inside the repo. Exports run one at a time, because each starts a browser.
+- **Layout reference.** `tests/golden/` holds the text and position of every item in the sample docs' PDFs, captured on Linux. A layout change fails the test until it is regenerated (`UPDATE_GOLDEN=1`). Positions are compared to within 0.6 pt. These are text-layout snapshots, not pixel images, because pixel comparison would be brittle across font rasterisers.
+- **Not done:** the editor's "unsaved edits" case (Phase 5, it needs an editor), and Windows 11 and macOS runs, which `spikes/phase0/fingerprint.mjs` now does through `docs export`.
 
 **Phase 5: Authoring (M).**
 - CodeMirror editor for Markdown and AsciiDoc, split live preview, scroll sync, watcher, save and conflict prompts, image paste.

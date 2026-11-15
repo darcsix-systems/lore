@@ -74,12 +74,15 @@ function selectLines(lines: string[], attrs: Record<string, string>): { lines: s
  * Replaces Asciidoctor's include handling. Includes are resolved from the real
  * path of the including file and must stay inside the repo, symlinks included.
  */
-function makeRegistry(rootReal: string, docDir: string) {
+function makeRegistry(rootReal: string, docDir: string, files?: Set<string>, warnings?: string[]) {
   return adoc.Extensions.create('docs-includes', function (this: any) {
     this.includeProcessor(function (this: any) {
       this.handles(() => true);
       this.process(async (_doc: unknown, reader: any, target: string, attrs: Record<string, string>) => {
-        const unresolved = (why: string) => reader.pushInclude([`Unresolved include (${why}): ${target}`], null, null, 1, {});
+        const unresolved = (why: string) => {
+          warnings?.push(`Include not resolved (${why}): ${target}`);
+          reader.pushInclude([`Unresolved include (${why}): ${target}`], null, null, 1, {});
+        };
         if (reader.includeStack.length >= MAX_INCLUDE_DEPTH) return unresolved('too deep');
         if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(target)) return unresolved('remote includes are disabled');
         const fromDir: string = reader.file ? path.dirname(String(reader.file)) : docDir;
@@ -94,6 +97,7 @@ function makeRegistry(rootReal: string, docDir: string) {
           const { lines, first } = selectLines(text.split(/\r?\n/), attrs);
           const pushAttrs = { ...attrs };
           if (attrs.lines || attrs.tag || attrs.tags) pushAttrs['partial-option'] = '';
+          files?.add(safeRel);
           reader.pushInclude(lines, abs, safeRel, first, pushAttrs);
         } catch (e) {
           unresolved(e instanceof PathError ? e.message.toLowerCase() : 'unreadable');
@@ -109,7 +113,7 @@ export async function renderAsciidoc(source: string, ctx: RenderContext): Promis
     safe: 'safe',
     base_dir: ctx.rootReal,
     standalone: false,
-    extension_registry: makeRegistry(ctx.rootReal, docDir),
+    extension_registry: makeRegistry(ctx.rootReal, docDir, ctx.files, ctx.warnings),
     attributes: {
       showtitle: '', sectlinks: '', experimental: '', stem: 'latexmath',
       // null both unsets and locks, so a document can't switch these back on.

@@ -6,6 +6,7 @@ import { USAGE, parseArgs } from './args.ts';
 import { createApp } from './app.ts';
 import { findGitRoot } from './git.ts';
 import { RepoRegistry } from './repos.ts';
+import { loadPdfTeam } from './pdf/team.ts';
 import { loadTeamRepos } from './team.ts';
 import { UserConfigStore, userConfigDir } from './userconfig.ts';
 import { createThemeService } from './themeSetup.ts';
@@ -24,7 +25,9 @@ export async function main(argv: string[]) {
   const { port, open, theme } = args;
   const here = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
   const store = new UserConfigStore(userConfigDir());
-  const team = await loadTeamRepos(process.env.DOCS_TOOL_TEAM_FILE ?? here('../../config/team.yaml'));
+  const teamFile = process.env.DOCS_TOOL_TEAM_FILE ?? here('../../config/team.yaml');
+  const team = await loadTeamRepos(teamFile);
+  const pdfTeam = await loadPdfTeam(teamFile);
   const settings = async () => { const c = await store.read(); return { repos: c.repos ?? [], workspace: c.workspace ?? null }; };
   // Run bare from a folder that is not a repo (a home folder, say), and the person's own repos are what they want to see.
   let current = args.current ?? process.cwd();
@@ -32,12 +35,12 @@ export async function main(argv: string[]) {
     const s = await settings();
     if (s.repos.length || s.workspace || args.session.length) current = '';
   }
-  const registry = new RepoRegistry({ current: current || undefined, session: args.session, settings, team: team.repos, teamProblems: team.problems });
+  const registry = new RepoRegistry({ current: current || undefined, session: args.session, settings, team: team.repos, teamProblems: [...team.problems, ...pdfTeam.problems] });
   await registry.refresh();
   if (registry.repos.length === 0) throw new Error('no repositories found. Run docs inside a docs repo, or give a directory.');
   let listening = port;
   const { app, token } = createApp({
-    registry, store, themes: await createThemeService({ session: theme, store }), clientDir: new URL('../client/', import.meta.url), port: () => listening,
+    registry, store, pdf: pdfTeam, themes: await createThemeService({ session: theme, store }), clientDir: new URL('../client/', import.meta.url), port: () => listening,
   });
   // Hono's lightweight global Response breaks libraries that use the real one (Shiki's WASM loader).
   const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port, overrideGlobalObjects: false }, info => {

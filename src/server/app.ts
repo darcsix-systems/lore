@@ -6,6 +6,9 @@ import type { DocResponse, FileStatus, GitState, RepoInfo, RepoOverview } from '
 import { gitState } from './git.ts';
 import { ASSET_TYPES, HTML_TYPE, RAW_EXTRA_TYPES, assetType, docKind } from './kinds.ts';
 import { PathError, resolveSafe } from './paths.ts';
+import { PdfError } from './pdf/errors.ts';
+import { exportDocument } from './pdf/export.ts';
+import type { PdfTeam } from './pdf/team.ts';
 import { renderDocument, newContext } from './render/index.ts';
 import { RepoError, buildTree, expandHome, type Repo, type RepoRegistry } from './repos.ts';
 import { COOKIE, RAW_CSP, cookieValue, hostAndOrigin, newSecret, noStore, sameSecret, securityHeaders } from './security.ts';
@@ -18,6 +21,8 @@ const MAX_DOC_BYTES = 2_000_000;
 
 export interface AppOptions {
   registry: RepoRegistry;
+  /** Cover details for PDFs, from the team config. */
+  pdf?: Pick<PdfTeam, 'organisation' | 'logo'>;
   /** The person's settings file, shared with the theme service so writes don't race. */
   store: UserConfigStore;
   themes: ThemeService;
@@ -62,7 +67,7 @@ export function createApp(opts: AppOptions) {
   app.use('*', securityHeaders);
 
   app.onError((err, c) => {
-    if (err instanceof PathError || err instanceof ThemeError || err instanceof RepoError) return c.json({ error: err.message }, err.status);
+    if (err instanceof PathError || err instanceof ThemeError || err instanceof RepoError || err instanceof PdfError) return c.json({ error: err.message }, err.status);
     console.error(err);
     return c.json({ error: 'Internal error' }, 500);
   });
@@ -188,6 +193,24 @@ export function createApp(opts: AppOptions) {
     const result = await renderDocument(kind, source, newContext(repo.id, repo.root, safeRel, repoLookup));
     const body: DocResponse = { ...base, kind, title: result.title, html: result.html, headings: result.headings, blocked: result.blocked };
     return c.json(body);
+  });
+
+
+  // ---- PDF export. Reads the document and its git state; writes nothing: the PDF goes to the browser. ----
+  app.post('/api/pdf/*', async c => {
+    const { repo, rel } = splitPath(c, '/api/pdf/');
+    const result = await exportDocument({ name: repo.name, root: repo.root, hasId: repo.hasId }, rel, { team: opts.pdf ?? { organisation: null, logo: null } });
+    // Warnings travel in a header, which has a size limit, so keep what fits.
+    const warnings = [...result.warnings];
+    const encode = () => encodeURIComponent(JSON.stringify(warnings.map(w => w.slice(0, 240))));
+    while (warnings.length > 1 && encode().length > 6000) warnings.pop();
+    return new Response(new Uint8Array(result.bytes), { headers: {
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="${result.filename}"`,
+      'X-Docs-Status': result.prov.status,
+      'X-Docs-Warnings': encode(),
+      'Cache-Control': 'no-store',
+    } });
   });
 
   // Images and PDFs referenced from documents. Nothing else is served.

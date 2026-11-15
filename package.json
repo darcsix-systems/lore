@@ -19,7 +19,6 @@
     "hono": "4.13.16",
     "katex": "0.19.1",
     "mermaid": "12.3.0",
-    "pagedjs": "0.4.3",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.5.438",
     "puppeteer-core": "25.16.0",
@@ -59,7 +58,7 @@
   },
   "scripts": {
     "build": "npm run build:server && npm run build:client",
-    "build:server": "esbuild src/server/cli.ts --bundle --platform=node --format=esm --packages=external --target=node22 --outfile=dist/server/cli.mjs",
+    "build:server": "esbuild src/server/cli.ts src/server/exportCli.ts --bundle --platform=node --format=esm --packages=external --target=node22 --outdir=dist/server --out-extension:.js=.mjs",
     "build:client": "vite build",
     "typecheck": "tsc -p .",
     "test": "vitest run",

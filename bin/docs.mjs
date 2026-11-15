@@ -2,9 +2,19 @@
 // docs [dir] opens the viewer. docs doctor | docs export are described in PLAN.md.
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const app = fileURLToPath(new URL('../dist/server/cli.mjs', import.meta.url));
+const root = new URL('../', import.meta.url);
+const app = fileURLToPath(new URL('dist/server/cli.mjs', root));
+const exporter = fileURLToPath(new URL('dist/server/exportCli.mjs', root));
+
+/** The pinned PDF engine, as installed by install.sh. */
+async function enginePath() {
+  const { computeExecutablePath } = await import('@puppeteer/browsers');
+  const { browser, buildId } = JSON.parse(readFileSync(new URL('engine.json', root), 'utf8'));
+  return computeExecutablePath({ browser, buildId, cacheDir: fileURLToPath(new URL('.engine', root)) });
+}
 
 const [cmd, ...args] = process.argv.slice(2);
 
@@ -17,8 +27,7 @@ async function doctor() {
   try { gitVersion = execFileSync('git', ['--version'], { encoding: 'utf8' }).trim(); } catch {}
   check('Git', !!gitVersion, gitVersion);
   check('App is built', existsSync(app), existsSync(app) ? '' : 'run npm run build, or ./install.sh');
-  const { enginePath } = await import('../spikes/phase0/export.mjs');
-  const engine = enginePath();
+  const engine = await enginePath();
   check('PDF engine installed', existsSync(engine), engine);
   if (existsSync(engine)) {
     try {
@@ -39,14 +48,9 @@ async function doctor() {
 
 if (cmd === 'doctor') await doctor();
 else if (cmd === 'export') {
-  const { exportPdf } = await import('../spikes/phase0/export.mjs');
-  const strict = args.includes('--strict');
-  const rest = args.filter(a => a !== '--strict');
-  const o = rest.indexOf('-o');
-  const output = o >= 0 ? rest.splice(o, 2)[1] : rest[0]?.replace(/\.[^.]+$/, '.pdf');
-  if (!rest[0]) { console.error('usage: docs export <file> [-o out.pdf] [--strict]'); process.exit(2); }
-  try { const r = await exportPdf(rest[0], output, { strict }); console.log(`${r.output} (${r.prov.status})`); }
-  catch (e) { console.error(`error: ${e.message}`); process.exitCode = 1; }
+  if (!existsSync(exporter)) { console.error('The app is not built. Run ./install.sh (or npm run build in the tool folder).'); process.exit(1); }
+  process.argv.splice(2, 1);          // the exporter reads its own arguments
+  await import(exporter);
 } else if (cmd === undefined || cmd === '-h' || cmd === '--help' || cmd.startsWith('-') || existsSync(cmd) || cmd === '.') {
   if (!existsSync(app)) { console.error('The app is not built. Run ./install.sh (or npm run build in the tool folder).'); process.exit(1); }
   await import(app);

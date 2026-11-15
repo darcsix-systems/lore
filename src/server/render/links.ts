@@ -2,7 +2,7 @@ import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { Element, Root } from 'hast';
 import { visit } from 'unist-util-visit';
-import { PathError, resolveSafe } from '../paths.ts';
+import { resolveSafe } from '../paths.ts';
 import { assetType, docKind } from '../kinds.ts';
 import type { RenderContext } from './types.ts';
 
@@ -10,10 +10,15 @@ const SCHEME = /^([a-zA-Z][a-zA-Z0-9+.-]*):/;
 const DATA_IMAGE = /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/;
 const enc = (p: string) => p.split('/').map(encodeURIComponent).join('/');
 
-async function exists(rootReal: string, rel: string): Promise<boolean> {
-  try { const { abs } = await resolveSafe(rootReal, rel); return (await stat(abs)).isFile(); }
-  catch (e) { if (e instanceof PathError) return false; return false; }
+/** The real repo-relative path of a file that exists, or null. */
+async function locate(rootReal: string, rel: string): Promise<string | null> {
+  try { const { abs, rel: real } = await resolveSafe(rootReal, rel); return (await stat(abs)).isFile() ? real : null; }
+  catch { return null; }
 }
+const exists = async (rootReal: string, rel: string) => (await locate(rootReal, rel)) !== null;
+
+/** In a PDF a link to another document or file goes nowhere, so it becomes plain text. */
+function unlink(el: Element) { delete el.properties.href; }
 
 type Target = { rel: string; fragment: string } | 'outside';
 
@@ -45,6 +50,7 @@ async function crossRepo(ctx: RenderContext, el: Element, href: string) {
   try { id = decodeURIComponent(m[1]!); rel = path.posix.normalize(decodeURIComponent(m[2] ?? '')); } catch { return broken(el, 'Not a valid repo:// link'); }
   if (rel === '..' || rel.startsWith('../') || path.posix.isAbsolute(rel)) return broken(el, 'Link leaves the repository');
   if (rel === '.') rel = '';
+  if (ctx.target === 'pdf') return unlink(el);
   const target = ctx.repos?.find(id);
   if (!target) {
     const clone = ctx.repos?.missing(id);
@@ -75,6 +81,10 @@ export function rewriteLinks(ctx: RenderContext) {
           }
           const t = resolveLink(ctx, href);
           if (t === 'outside') return broken(el, 'Link leaves the repository');
+          if (ctx.target === 'pdf') {
+            if (!(await exists(ctx.rootReal, t.rel))) { ctx.warnings?.push(`A link points to a file that does not exist: ${t.rel}`); }
+            return unlink(el);
+          }
           if (docKind(t.rel)) {
             if (!(await exists(ctx.rootReal, t.rel))) return broken(el, `Not found: ${t.rel}`);
             el.properties.href = `/view/${encodeURIComponent(ctx.repoId)}/${enc(t.rel)}${t.fragment}`;
@@ -106,9 +116,12 @@ export function rewriteLinks(ctx: RenderContext) {
             return replace(`[remote image blocked: ${host}]`, src);
           }
           const t = resolveLink(ctx, src);
-          if (t === 'outside' || !assetType(t.rel) || !(await exists(ctx.rootReal, t.rel))) {
+          const real = t === 'outside' || !assetType(t.rel) ? null : await locate(ctx.rootReal, t.rel);
+          if (t === 'outside' || real === null) {
+            ctx.warnings?.push(`Image not found: ${src}`);
             return replace(`[image not found: ${src}]`, src);
           }
+          if (ctx.target === 'pdf') { ctx.files?.add(real); el.properties.src = `/doc/${enc(real)}`; return; }
           el.properties.src = `/api/asset/${encodeURIComponent(ctx.repoId)}/${enc(t.rel)}`;
           el.properties.loading = 'lazy';
           el.properties.decoding = 'async';

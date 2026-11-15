@@ -41,6 +41,22 @@ export const api = {
   doc: (repo: string, path: string) => get<DocResponse>(`/api/doc/${encodeURIComponent(repo)}/${enc(path)}`),
 };
 
+export interface PdfResult { blob: Blob; filename: string; status: 'clean' | 'draft'; warnings: string[] }
+
+/** Asks the server to make a PDF of one document. */
+export async function exportPdf(repo: string, path: string): Promise<PdfResult> {
+  const res = await fetch(`/api/pdf/${encodeURIComponent(repo)}/${enc(path)}`, { method: 'POST', credentials: 'same-origin', cache: 'no-store' });
+  if (!res.ok) {
+    let message = res.statusText;
+    try { message = ((await res.json()) as { error?: string }).error ?? message; } catch { /* not JSON */ }
+    throw new ApiError(message, res.status);
+  }
+  let warnings: string[] = [];
+  try { warnings = JSON.parse(decodeURIComponent(res.headers.get('X-Docs-Warnings') ?? '[]')) as string[]; } catch { /* none */ }
+  const filename = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'document.pdf';
+  return { blob: await res.blob(), filename, status: res.headers.get('X-Docs-Status') === 'draft' ? 'draft' : 'clean', warnings };
+}
+
 export const viewUrl = (repo: string, path: string, hash = '') =>
   `/view/${encodeURIComponent(repo)}/${enc(path)}${hash}`;
 

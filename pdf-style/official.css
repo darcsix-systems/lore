@@ -46,3 +46,52 @@ img, svg { max-width: 100%; }
 .toc .p { font-variant-numeric: tabular-nums; }
 
 .draft-mark { position: fixed; top: 110mm; left: 0; right: 0; text-align: center; font: 700 96pt Inter, sans-serif; letter-spacing: .08em; color: rgba(190, 30, 30, .11); transform: rotate(-32deg); pointer-events: none; }
+
+/* Code colours. Shiki paints with these variables, so the PDF palette lives here and not in any screen theme. */
+main { --shiki-foreground: #1a2230; --shiki-background: transparent; --shiki-token-constant: #1f5fbf; --shiki-token-string: #1d7a4b;
+  --shiki-token-comment: #5d6878; --shiki-token-keyword: #a0342f; --shiki-token-parameter: #8a5a00; --shiki-token-function: #6a3fb0;
+  --shiki-token-string-expression: #1d7a4b; --shiki-token-punctuation: #3b4658; --shiki-token-link: #1f5fbf; }
+pre.shiki { color: var(--shiki-foreground); }
+pre.shiki code { background: none; }
+
+/* Prose */
+ul, ol { margin: 0 0 8pt; padding-left: 18pt; }
+li { margin: 2pt 0; }
+li > p { margin: 0 0 3pt; }
+.contains-task-list { list-style: none; padding-left: 4pt; }
+blockquote { margin: 0 0 8pt; padding: 2pt 12pt; color: var(--muted); border-left: 2.5pt solid var(--rule); break-inside: avoid; }
+blockquote > :last-child { margin-bottom: 0; }
+hr { border: 0; border-top: 1px solid var(--rule); margin: 14pt 0; }
+main h4 { font-size: 10.5pt; margin: 12pt 0 4pt; }
+kbd { font: 8.5pt "JetBrains Mono", monospace; padding: 0 3pt; border: 1px solid var(--rule); border-radius: 3px; background: var(--tint); }
+figure { margin: 0 0 8pt; break-inside: avoid; }
+img { break-inside: avoid; }
+.footnotes { margin-top: 18pt; padding-top: 6pt; border-top: 1px solid var(--rule); color: var(--muted); font-size: 9pt; }
+.footnotes h2 { display: none; }
+sup { line-height: 0; font-size: 70%; }
+
+/* AsciiDoc blocks */
+.paragraph, .listingblock, .literalblock, .exampleblock, .sidebarblock, .quoteblock, .imageblock, .admonitionblock, .tableblock, .dlist, .olist, .ulist, .stemblock { margin: 0 0 8pt; }
+.title { font-weight: 600; font-size: 9pt; color: var(--muted); margin: 0 0 3pt; }
+.imageblock { text-align: center; break-inside: avoid; }
+.imageblock .title { text-align: center; margin: 3pt 0 0; }
+.exampleblock > .content, .sidebarblock > .content { border: 1px solid var(--rule); border-radius: 5px; padding: 6pt 10pt; background: var(--tint); }
+.quoteblock blockquote { margin: 0; }
+.quoteblock .attribution { color: var(--muted); font-size: 9pt; }
+.admonitionblock { break-inside: avoid; }
+.admonitionblock > table { margin: 0; border: 0; }
+.admonitionblock td { border: 0; padding: 0; vertical-align: top; }
+.admonitionblock > table > tbody > tr { border-left: 2.5pt solid var(--accent); background: var(--tint); }
+.admonitionblock td.icon { width: 1%; padding: 6pt 10pt; white-space: nowrap; }
+.admonitionblock td.icon .title { margin: 0; text-transform: uppercase; letter-spacing: .08em; font-size: 8pt; color: var(--accent); }
+.admonitionblock td.content { padding: 6pt 10pt 6pt 0; }
+.admonitionblock td.content > :last-child { margin-bottom: 0; }
+.admonitionblock.warning > table > tbody > tr, .admonitionblock.important > table > tbody > tr { border-color: #b45f06; }
+.admonitionblock.warning .icon .title, .admonitionblock.important .icon .title { color: #b45f06; }
+.admonitionblock.caution > table > tbody > tr { border-color: #b3261e; }
+.admonitionblock.caution .icon .title { color: #b3261e; }
+.admonitionblock.tip > table > tbody > tr { border-color: #1d7a4b; }
+.admonitionblock.tip .icon .title { color: #1d7a4b; }
+
+/* Cover */
+.cover .logo { max-height: 18mm; max-width: 60mm; align-self: flex-start; margin-bottom: 12pt; }

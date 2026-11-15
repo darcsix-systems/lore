@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DocResponse, GitState, ThemeState, TreeNode } from '../shared/api.ts';
-import { ApiError, api, parseLocation, viewUrl, type RepoRow } from './api.ts';
+import { ApiError, api, exportPdf, parseLocation, viewUrl, type PdfResult, type RepoRow } from './api.ts';
 import { DocView } from './DocView.tsx';
 import { GitChip } from './GitChip.tsx';
-import { FolderIcon, MenuIcon, PaletteIcon, RefreshIcon } from './icons.tsx';
+import { FolderIcon, MenuIcon, PaletteIcon, PdfIcon, RefreshIcon } from './icons.tsx';
 import { RepoPanel } from './RepoPanel.tsx';
 import { Sidebar } from './Sidebar.tsx';
 import { ThemePanel, type Preview } from './ThemePanel.tsx';
@@ -39,6 +39,8 @@ export function App() {
   const [preview, setPreview] = useState<Preview | null>(null);   // unsaved edits from the theme panel
   const [themePanel, setThemePanel] = useState(false);
   const [repoPanel, setRepoPanel] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exported, setExported] = useState<Pick<PdfResult, 'status' | 'warnings' | 'filename'> | null>(null);
   const [themeKey, setThemeKey] = useState('');
 
   const fail = useCallback((e: unknown) => {
@@ -123,6 +125,23 @@ export function App() {
     return () => removeEventListener('focus', onFocus);
   }, [refresh]);
 
+  // A note about an export belongs to the document it was made from.
+  useEffect(() => { setExported(null); }, [repoId, loc.path]);
+
+  const makePdf = useCallback(async () => {
+    if (!repoId || !loc.path || exporting) return;
+    setExporting(true); setExported(null); setError(null);
+    try {
+      const r = await exportPdf(repoId, loc.path);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(r.blob); a.download = r.filename;
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+      setExported({ status: r.status, warnings: r.warnings, filename: r.filename });
+    } catch (e) { fail(e); }
+    finally { setExporting(false); }
+  }, [repoId, loc.path, exporting, fail]);
+
   const toc = useMemo(() => {
     if (!doc || doc.kind === 'html') return [];
     const deep = doc.headings.filter(h => h.level >= 2);
@@ -163,12 +182,22 @@ export function App() {
           {doc && doc.fileStatus !== 'clean' && doc.fileStatus !== 'unknown' &&
             <span className="chip warn" title="Uncommitted changes: a PDF exported now would be marked DRAFT">{doc.fileStatus}</span>}
           <GitChip git={git} />
+          <button className="chip button pdf-button" onClick={() => void makePdf()} disabled={!doc || exporting || !repoInfo?.isGit}
+            title={!repoInfo?.isGit ? 'This folder is not a git repository, so a PDF could not be traced to its source' : 'Make a PDF in the official style. Uncommitted changes mark it DRAFT.'}>
+            <PdfIcon />{exporting ? 'Making PDF…' : 'PDF'}
+          </button>
           <button className="icon" onClick={() => void refresh()} aria-label="Reload" title="Reload"><RefreshIcon /></button>
           <button className={`icon${themePanel ? ' on' : ''}`} onClick={() => setThemePanel(o => !o)} aria-label="Theme settings" aria-expanded={themePanel} title="Theme"><PaletteIcon /></button>
         </header>
 
         <div className="scroll">
           {error && <div className="notice error" role="alert">{error}</div>}
+          {exported && (
+            <div className={`notice ${exported.status === 'draft' ? 'warn' : 'info'}`} role="status" data-testid="pdf-note">
+              <strong>{exported.filename}</strong> was made{exported.status === 'draft' ? ' and marked DRAFT, because it uses uncommitted changes.' : '.'}
+              {exported.warnings.length > 0 && <ul>{exported.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>}
+            </div>
+          )}
           {doc?.kind === 'html' && (
             <div className="html-frame">
               <div className="notice info">Standalone HTML, shown as authored. Scripts and remote resources are disabled.</div>

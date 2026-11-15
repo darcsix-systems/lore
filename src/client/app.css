@@ -66,6 +66,8 @@ a { color: var(--t-link); }
 .notice { margin: 16px auto 0; max-width: var(--t-content-width); padding: 9px 14px; border-radius: 8px; font-size: 13px; }
 .page .notice { margin: 0 0 22px; }
 .notice.info { background: var(--t-note-bg); color: var(--t-text-muted); border: 1px solid var(--t-border); }
+.notice.warn { background: var(--t-warning-bg); color: var(--t-warning); border: 1px solid color-mix(in srgb, var(--t-warning) 40%, transparent); }
+.notice ul { margin: 6px 0 0; padding-left: 18px; }
 .notice.error { background: var(--t-caution-bg); color: var(--t-danger); border: 1px solid color-mix(in srgb, var(--t-danger) 40%, transparent); }
 .html-frame { display: flex; flex-direction: column; height: 100%; padding: 16px 24px 24px; }
 .html-frame .notice { margin: 0 0 12px; max-width: none; }
