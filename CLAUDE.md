@@ -16,11 +16,14 @@ npm run build                   # esbuild (server) + vite (client) into dist/
 npm test                        # vitest: unit and security tests
 npm run e2e                     # browser checks against a copy of tests/fixtures/sample-docs (needs a build)
 npm run typecheck
+npm run dev [-- <docs args>]       # server rebuilds and restarts on change; client on Vite with hot reload (see below)
 npx vitest run tests/render.test.ts -t "includes"     # one file or test
 node bin/docs.mjs [dir] [--repo <dir>]... [--port n] [--theme id] [--no-open]   # the viewer
 node bin/docs.mjs doctor
 node bin/docs.mjs export <file> [-o out.pdf] [--strict]            # PDF export (the same code as the app's PDF button)
 ```
+
+`npm run dev` (`scripts/dev.mjs`) runs the server from `dist/server` on port 3000 and Vite on 5173, and prints the login link to open (it goes through Vite). Arguments after `--` go to `docs`. `DOCS_DEV_PORT` and `DOCS_DEV_VITE_PORT` change the ports. Vite's proxy (`vite.config.ts`) rewrites `Host`, and rewrites `Origin` only when it is Vite's own, so the server's checks still refuse a forged one. The dev run sets `DOCS_DEV_TOKEN` and `DOCS_DEV_SESSION` (both 32+ characters) so a restart doesn't sign the browser out; `cli.ts` honours them only when both are given. The page is served by Vite in dev, so the app's CSP is not applied there: check CSP-sensitive changes with `npm run build && npm run e2e`.
 
 `DOCS_TOOL_BIN_DIR` changes where `docs` is linked. `DOCS_TOOL_CONFIG_DIR` and `DOCS_TOOL_TEAM_FILE` point the app at other settings and team-default files (used by tests). `DOCS_NO_SANDBOX=1` is needed to run the PDF engine as root (containers).
 

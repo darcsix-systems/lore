@@ -39,7 +39,11 @@ export async function main(argv: string[]) {
   await registry.refresh();
   if (registry.repos.length === 0) throw new Error('no repositories found. Run docs inside a docs repo, or give a directory.');
   let listening = port;
+  // `npm run dev` fixes the login link and session so a restart doesn't sign the browser out. Both must be long and given together.
+  const devToken = process.env.DOCS_DEV_TOKEN, devSession = process.env.DOCS_DEV_SESSION;
+  const dev = devToken && devSession && devToken.length >= 32 && devSession.length >= 32 ? { token: devToken, session: devSession } : {};
   const { app, token } = createApp({
+    ...dev,
     registry, store, pdf: pdfTeam, themes: await createThemeService({ session: theme, store }), clientDir: new URL('../client/', import.meta.url), port: () => listening,
   });
   // Hono's lightweight global Response breaks libraries that use the real one (Shiki's WASM loader).
