@@ -5,11 +5,11 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { chmod, lstat, mkdir, open, readFile, realpath, rename, stat, unlink } from 'node:fs/promises';
 import path from 'node:path';
+import { DEFAULT_IMAGE_FOLDER, parseImageFolder } from '../shared/imageFolder.ts';
 import { MAX_DOC_BYTES, docKind } from './kinds.ts';
 import { PathError, inside, parseRelPath, resolveSafe } from './paths.ts';
 
 export const MAX_IMAGE_BYTES = 10_000_000;
-export const DEFAULT_IMAGE_FOLDER = 'images';
 
 /** Thrown when the file on disk is no longer the version the editor started from. */
 export class ConflictError extends Error {
@@ -126,9 +126,9 @@ async function ensureFolder(rootReal: string, segments: string[]): Promise<strin
 }
 
 /**
- * Stores a pasted or dropped image in `folder`, which is relative to the document's own folder
- * (default `images`). The file name is made safe and unique; an existing file is never replaced.
- * Returns the path to write in the document, relative to the document.
+ * Stores a pasted or dropped image in `folder`: relative to the document's own folder by default (`images`),
+ * or from the repo root when it starts with `/`. The file name is made safe and unique; an existing file is
+ * never replaced. Returns the file's repo path and the path to write in the document, relative to it.
  */
 export async function saveImage(rootReal: string, docRel: string, bytes: Buffer, suggestedName: string, folder: string = DEFAULT_IMAGE_FOLDER) {
   const { rel: docSafe } = await resolveSafe(rootReal, docRel);
@@ -139,8 +139,11 @@ export async function saveImage(rootReal: string, docRel: string, bytes: Buffer,
   if (!kind) throw new PathError('Only PNG, JPEG, GIF and WebP images can be pasted');
 
   const docDir = path.posix.dirname(docSafe);
-  const folderSegments = parseRelPath(folder);                       // rejects .., .git, absolute paths
-  const segments = [...(docDir === '.' ? [] : docDir.split('/')), ...folderSegments];
+  const clean = parseImageFolder(folder);
+  if (!clean) throw new PathError('That is not a usable images folder', 400);
+  const fromRoot = clean.startsWith('/');
+  const folderSegments = parseRelPath(fromRoot ? clean.slice(1) : clean);      // rejects .., .git, absolute paths
+  const segments = [...(fromRoot || docDir === '.' ? [] : docDir.split('/')), ...folderSegments];
   const dir = await ensureFolder(rootReal, segments);
   const stem = safeStem(suggestedName);
 
@@ -149,7 +152,8 @@ export async function saveImage(rootReal: string, docRel: string, bytes: Buffer,
     try {
       const handle = await open(path.join(dir, file), 'wx', 0o644);          // fails if the name is taken
       try { await handle.writeFile(bytes); await handle.sync(); } finally { await handle.close(); }
-      return { path: path.posix.join(...segments, file), relative: [...folderSegments, file].join('/'), type: kind.type };
+      const repoPath = path.posix.join(...segments, file);
+      return { path: repoPath, relative: path.posix.relative(docDir, repoPath), type: kind.type };
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
     }

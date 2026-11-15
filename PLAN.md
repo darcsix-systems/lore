@@ -324,7 +324,7 @@ Decisions made while building it:
 - **Cross-repo links:** `repo://<id>/<path>#fragment`, for documents only, in Markdown and AsciiDoc. The id must be an open repo; an uncloned team repo gives a disabled link that says what to clone. Images can't use `repo://`.
 - **Clone URLs** are shown as `git clone <url>` for the person to copy, so the team file only accepts `https://`, `ssh://`, `git://` or `user@host:path` forms with no spaces, quotes or shell characters.
 - **Running `lore` bare** from a folder that isn't a git repo skips that folder when the person has saved repos or a workspace, instead of walking their home folder.
-- **Not done:** the `lore doctor` check for repos without an id (the UI shows a "No id" badge now), and promoting a temporary repo's folder to the team tier (that is a commit to `config/team.yaml`).
+- **Not done:** promoting a temporary repo's folder to the team tier. That is a commit to `config/team.yaml`, and the tool cannot offer the entry because it never reads a repo's remote URL. (The `lore doctor` check for repos without an id came after 0.1.0; see Follow-ups.)
 
 **Phase 4: PDF export (M).** Complete on Linux. Windows 11 and macOS are untested.
 - Official style, audit metadata, draft handling, HTML path, non-bundled font warning, UI button, `lore export`.
@@ -342,7 +342,7 @@ Decisions made while building it:
 - **HTML font warning.** After loading, the engine is asked which fonts each element really used. Fonts that are neither bundled nor loaded from the repo are reported, because they vary by machine.
 - **Output location.** The PDF goes to the browser's download, or for `lore export` to `-o` or the current folder, never next to the source. A warning is printed if the target is inside the repo. Exports run one at a time, because each starts a browser.
 - **Layout reference.** `tests/golden/` holds the text and position of every item in the sample docs' PDFs, captured on Linux. A layout change fails the test until it is regenerated (`UPDATE_GOLDEN=1`). Positions are compared to within 0.6 pt. These are text-layout snapshots, not pixel images, because pixel comparison would be brittle across font rasterisers.
-- **Not done:** the editor's "unsaved edits" case (Phase 5, it needs an editor), and Windows 11 and macOS runs, which `spikes/phase0/fingerprint.mjs` now does through `lore export`.
+- **Not done:** Windows 11 and macOS runs, which `spikes/phase0/fingerprint.mjs` now does through `lore export`. (The editor's "unsaved edits" case was done in Phase 5: the PDF button offers to save first.)
 
 **Phase 5: Authoring (M).**
 - CodeMirror editor for Markdown and AsciiDoc, split live preview, scroll sync, watcher, save and conflict prompts, image paste.
@@ -357,7 +357,7 @@ Decisions made while building it:
 - **Watcher** is a server-sent stream that polls the open file's content hash every second and git state every three, not `fs.watch` and not a WebSocket: it behaves the same on every platform, and the browser reconnects by itself. A change with no unsaved edits reloads; with unsaved edits the person is asked. The viewer refreshes the same way.
 - **Image paste** goes in `images/` beside the document, with a safe unique name, and never replaces a file. The type comes from the bytes (PNG, JPEG, GIF, WebP; SVG is refused). The assets folder is not configurable yet.
 - **PDF with unsaved edits** asks to save first, since a PDF is made from the file on disk.
-- **Not done:** a setting for the images folder, syntax highlighting for AsciiDoc in the editor, creating or renaming files, and Windows 11 and macOS runs.
+- **Not done at the time:** a setting for the images folder, syntax highlighting for AsciiDoc in the editor, creating or renaming files, and Windows 11 and macOS runs. All but the last came after 0.1.0; see Follow-ups.
 
 **Phase 6: Search and release (S).**
 - Search index and UI, `lore check`, user and contributor docs, first tagged release.
@@ -369,7 +369,13 @@ Decisions made while building it:
 - **`lore check` reuses the render pipeline** rather than a second parser, so it agrees with what the viewer shows. The render code reports problems into an optional `ctx.problems` (with source lines for Markdown), and anchor links are checked after every document is rendered. Asciidoctor's own warnings are collected with a per-render `MemoryLogger`, swapped in only for the length of one check render. Errors: missing files, images, includes, anchors. Warnings: remote images, repos that are not open or not cloned, Asciidoctor warnings. Exit 0, 1 or 2; `--strict` fails on warnings; `--json`.
 - **Anchors** are the `id` and `name` attributes in the rendered HTML, so headings and explicit anchors both count. A target in a repo that is not part of the run is skipped, not reported.
 - **The tool's own docs are checked** by a test, and `.lore.yaml` scopes them (`README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `PLAN.md`, `docs/`).
-- **Not done:** the tag (`v0.1.0`), `lore check` in `lore doctor`, searching inside a section (results open the document, not a heading), and the `lore doctor` check for repos without an id.
+- **Not done at the time:** searching inside a section (results opened the document, not a heading) and the `lore doctor` check for repos without an id. Both came after 0.1.0; see Follow-ups. `v0.1.0` is tagged.
+
+**Follow-ups after 0.1.0** (everything that did not need a remote or another platform):
+- **`lore doctor` reports on the open repos**, after its install checks: warnings for a repo with no `.lore.yaml` id (saying what to add and where) and for one that is not a git repository, a note for a team repo that is not cloned, and anything the registry itself found. These are warnings, so they never fail the command. It deliberately does not run `lore check`: doctor is about the install, and a link check can be slow across a large workspace.
+- **Search opens at the section.** For each result the server finds the last heading before the first match, as plain text. The client maps that text to a heading id on the loaded document, so it does not depend on how Markdown and AsciiDoc make ids.
+- **The images folder is a setting.** It is personal (the settings file), because a docs repo may not set options. A plain name is relative to the document; a leading `/` counts from the repo root, so a shared `/assets/images` works. `parseImageFolder` refuses `..`, `.git`, backslashes, drive letters and odd characters, and the folder is still checked step by step against symlinks.
+- **Not done:** colouring AsciiDoc in the editor, creating and renaming documents, and promoting a temporary repo to the team tier.
 
 **Later, once GitLab is available:**
 - CI for tests on all platforms.

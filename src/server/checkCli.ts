@@ -1,11 +1,8 @@
 // `lore check [dir] [--repo <dir>]... [--json] [--strict]`: broken links, includes, images and anchors.
 // Exit status: 0 clean, 1 problems found, 2 bad usage.
-import { fileURLToPath } from 'node:url';
 import { checkRepos, type CheckResult } from './check.ts';
 import { findGitRoot } from './git.ts';
-import { RepoRegistry } from './repos.ts';
-import { loadTeamRepos } from './team.ts';
-import { UserConfigStore, userConfigDir } from './userconfig.ts';
+import { openRegistry } from './repoSetup.ts';
 
 const USAGE = 'usage: lore check [dir] [--repo <dir>]... [--json] [--strict]';
 class UsageError extends Error {}
@@ -44,13 +41,7 @@ async function main(argv: string[]) {
   if (dir === undefined && session.length === 0 && !(await findGitRoot(current))) throw new UsageError(`${current} is not in a git repository. Run lore check inside one, or give a directory.`);
 
   // Every repo the viewer would open can be the target of a repo:// link; only the ones named here are checked.
-  const store = new UserConfigStore(userConfigDir());
-  const team = await loadTeamRepos(process.env.LORE_TEAM_FILE ?? fileURLToPath(new URL('../../config/team.yaml', import.meta.url)));
-  const registry = new RepoRegistry({
-    current, session, team: team.repos,
-    settings: async () => { const c = await store.read(); return { repos: c.repos ?? [], workspace: c.workspace ?? null }; },
-  });
-  await registry.refresh();
+  const registry = await openRegistry({ current, session });
   const targets = registry.repos.filter(r => r.tier === 'current' || r.tier === 'session');
   if (targets.length === 0) throw new UsageError(`${current} could not be opened`);
   const lookup = { find: (id: string) => registry.find(id), missing: (id: string) => registry.notCloned.find(m => m.id === id)?.command };

@@ -58,7 +58,7 @@ const restart = () => (restarting = restarting.then(async () => {
 }));
 
 const ctx = await esbuild.context({
-  entryPoints: [path.join(root, 'src/server/cli.ts'), path.join(root, 'src/server/exportCli.ts'), path.join(root, 'src/server/checkCli.ts')],
+  entryPoints: [path.join(root, 'src/server/cli.ts'), path.join(root, 'src/server/exportCli.ts'), path.join(root, 'src/server/checkCli.ts'), path.join(root, 'src/server/doctorCli.ts')],
   bundle: true, platform: 'node', format: 'esm', packages: 'external', target: 'node22',
   outdir: path.join(root, 'dist/server'), outExtension: { '.js': '.mjs' }, logLevel: 'warning',
   plugins: [{ name: 'restart', setup(b) {

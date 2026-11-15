@@ -60,5 +60,5 @@ export interface ImageResponse { /** Repo-relative path of the saved file. */ pa
 /** Messages on the change stream (`/api/events/...`). */
 export interface ChangeEvent { doc: { hash: string } | null; git: string }
 
-export interface SearchResult { repo: string; repoName: string; path: string; kind: DocKind; title: string; /** Plain text around the first match. Never HTML. */ snippet: string }
+export interface SearchResult { repo: string; repoName: string; path: string; kind: DocKind; title: string; /** Plain text around the first match. Never HTML. */ snippet: string; /** The heading of the section that holds the match, as plain text, if there is one. */ heading?: string }
 export interface SearchResponse { results: SearchResult[]; /** The words that matched, for highlighting. */ terms: string[] }

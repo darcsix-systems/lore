@@ -459,19 +459,24 @@ try {
     check('Ctrl+K opens search with the box focused', await page.evaluate(() => document.activeElement === document.querySelector('.search-panel input')));
     await page.keyboard.type('failure');
     await page.waitForSelector('[data-testid=search-hit]', { timeout: 8000 });
-    const hits = await page.$$eval('[data-testid=search-hit]', els => els.map(e => ({ title: e.querySelector('.hit-title').textContent, path: e.querySelector('.hit-path').textContent, marked: [...e.querySelectorAll('mark')].map(m => m.textContent.toLowerCase()) })));
+    const hits = await page.$$eval('[data-testid=search-hit]', els => els.map(e => ({ title: e.querySelector('.hit-title').textContent, path: e.querySelector('.hit-path').textContent, marked: [...e.querySelectorAll('mark')].map(m => m.textContent.toLowerCase()), section: e.querySelector('.hit-section')?.textContent })));
     check('search finds the AsciiDoc document by its text', hits.some(h => h.path.includes('architecture.adoc')), JSON.stringify(hits));
+    check('a result names its section', hits.some(h => /failure handling/i.test(h.section ?? '')), JSON.stringify(hits));
     check('matches are highlighted in the snippet', hits.some(h => h.marked.some(m => m.startsWith('failure'))), JSON.stringify(hits));
     await shot('09-search');
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => location.pathname.endsWith('architecture.adoc'), { timeout: 8000 });
     check('Enter opens the chosen result and closes search', (await page.$('.search-panel')) === null);
+    // The result named its section, so the document opens scrolled to that heading.
+    await page.waitForFunction(() => location.hash.length > 1, { timeout: 8000 }).catch(() => {});
+    const landed = await page.evaluate(() => { const r = document.querySelector('.doc-host').shadowRoot; const el = r.getElementById(decodeURIComponent(location.hash.slice(1))); return { hash: location.hash, text: el?.textContent ?? null, top: el ? Math.round(el.getBoundingClientRect().top) : null }; });
+    check('a search result opens at the section that holds the match', /failure handling/i.test(landed.text ?? '') && landed.top !== null && landed.top >= 0 && landed.top < 880, JSON.stringify(landed));    // in view; a short page cannot scroll it to the very top
     // Escape closes without navigating, and "/" opens it again when nothing is being typed into.
     await page.keyboard.press('Slash');
     await page.waitForSelector('.search-panel input');
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.querySelector('.search-panel'));
-    check('"/" opens search and Escape closes it', page.url().endsWith('architecture.adoc'));
+    check('"/" opens search and Escape closes it', page.url().includes('architecture.adoc'));
     // A search string with markup is shown as text, never run.
     await page.keyboard.down('Control'); await page.keyboard.press('KeyK'); await page.keyboard.up('Control');
     await page.waitForSelector('.search-panel input');
@@ -479,6 +484,41 @@ try {
     await new Promise(r => setTimeout(r, 600));
     check('search text is never run as markup', (await page.evaluate(() => window.__pwned)) === undefined && (await page.$('.search-panel img')) === null);
     await page.keyboard.press('Escape');
+  }
+
+  // 8d. The images folder is a setting.
+  {
+    await page.goto(`${origin}/view/sample-docs/guide/architecture.adoc`, { waitUntil: 'networkidle2' });
+    await page.waitForSelector('.doc-host');
+    await page.evaluate(() => [...document.querySelectorAll('.topbar button')].find(x => x.textContent.trim() === 'Edit').click());
+    await page.waitForSelector('.cm-content');
+    await shot('10-adoc-editor');
+    const field = await page.$('.images-field input');
+    check('the editor shows the images folder setting, at its default', field && (await field.evaluate(e => e.value)) === 'images');
+    await field.click(); await field.evaluate(e => e.select());
+    await field.type('/assets/pics');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.querySelector('[data-testid=edit-state]')?.textContent.includes('/assets/pics'), { timeout: 8000 });
+    const cfg = readFileSync(path.join(cfgDir, 'config.yaml'), 'utf8');
+    const dirtyNow = execFileSync('git', ['-C', repo, 'status', '--porcelain']).toString().trim();
+    check('changing it is saved in the person\'s settings, not the repo', /imageFolder: \/assets\/pics/.test(cfg) && dirtyNow === '', JSON.stringify({ cfg, dirtyNow }));
+    await page.click('.cm-content');
+    await page.evaluate(() => {
+      const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg=='), c => c.charCodeAt(0));
+      const dt = new DataTransfer(); dt.items.add(new File([png], 'image.png', { type: 'image/png' }));
+      document.querySelector('.cm-content').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+    });
+    await page.waitForFunction(() => [...document.querySelectorAll('.cm-line')].some(l => l.textContent.includes('image::../assets/pics/pasted-')), { timeout: 8000 });
+    check('a pasted image goes in the chosen folder, linked relative to the document', readdirSync(path.join(repo, 'assets/pics')).some(f => f.startsWith('pasted-')));
+    // Put things back: the setting, the pasted file and the unsaved edit.
+    await field.click(); await field.evaluate(e => e.select()); await page.keyboard.press('Backspace'); await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.querySelector('.images-field input').value === 'images', { timeout: 8000 });
+    acceptDialog = 'Discard';
+    await page.evaluate(() => [...document.querySelectorAll('.edit-bar button')].find(b => b.textContent === 'Done').click());
+    await page.waitForFunction(() => !document.querySelector('.cm-content'), { timeout: 5000 });
+    rmSync(path.join(repo, 'assets/pics'), { recursive: true, force: true });
+    const leftover = execFileSync('git', ['-C', repo, 'status', '--porcelain']).toString().trim();
+    check('the repo is left as it was', leftover === '', leftover);
   }
 
   // 9. Nothing was blocked by the page's own security policy, and nothing logged errors.

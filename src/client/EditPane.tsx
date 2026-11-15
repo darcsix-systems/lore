@@ -44,6 +44,8 @@ export function EditPane({ ref, repo, path, kind, diskHash, customCss, themeKey,
   const [note, setNote] = useState<string | null>(null);
   const [preview, setPreview] = useState<RenderedDoc | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const [images, setImages] = useState<{ folder: string; default: string } | null>(null);     // where pasted images go
+  const [imagesDraft, setImagesDraft] = useState('');
   const [show, setShow] = useState<'edit' | 'preview'>('edit');       // which half shows on a narrow screen
   const driver = useRef<'editor' | 'preview'>('editor');
 
@@ -66,6 +68,13 @@ export function EditPane({ ref, repo, path, kind, diskHash, customCss, themeKey,
     return () => { stale = true; };
     // Runs when the document changes. The callbacks are only called here, so they are not triggers.
   }, [repo, path]);
+
+  useEffect(() => { api.imageFolder().then(s => { setImages(s); setImagesDraft(s.folder); }).catch(() => undefined); }, []);
+  const saveImages = async () => {
+    if (!images || imagesDraft.trim() === images.folder) return;
+    try { const s = await api.setImageFolder(imagesDraft.trim() || null); setImages(s); setImagesDraft(s.folder); setNote(`Pasted images will go in ${s.folder}`); }
+    catch (e) { onError(e); setImagesDraft(images.folder); }
+  };
 
   const change = useCallback((value: string) => {
     setText(value);
@@ -173,6 +182,13 @@ export function EditPane({ ref, repo, path, kind, diskHash, customCss, themeKey,
         <span className="edit-kind">{kindLabel}</span>
         <span className={`chip ${dirty ? 'dirty' : 'clean'}`} data-testid="edit-state">{saving ? 'Saving…' : dirty ? 'Unsaved changes' : note ?? 'No changes'}</span>
         <span className="grow" />
+        {images && (
+          <label className="images-field" title="Where pasted images are saved. A plain name is relative to this document's folder; start with / to count from the repo root, as in /assets/images. Leave empty for the default.">
+            Images
+            <input value={imagesDraft} placeholder={images.default} spellCheck={false} aria-label="Folder for pasted images"
+              onChange={e => setImagesDraft(e.target.value)} onBlur={() => void saveImages()} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void saveImages(); } }} />
+          </label>
+        )}
         <button className="chip button" onClick={() => void doSave()} disabled={saving || !dirty} title="Save (Ctrl+S)">Save</button>
         <button className="chip button" onClick={onClose} title="Close the editor">Done</button>
       </div>

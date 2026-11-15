@@ -197,3 +197,7 @@ a { color: var(--t-link); }
 .search-panel mark { background: color-mix(in srgb, var(--t-warning) 35%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
 .search-panel .empty { padding: 14px 16px; margin: 0; }
 .search-panel kbd { border: 1px solid var(--t-border); border-radius: 4px; padding: 0 5px; font: inherit; font-size: 11px; }
+.hit-section { color: var(--t-accent); font-size: 12px; margin-top: 3px; }
+.images-field { display: inline-flex; align-items: center; gap: 6px; color: var(--t-text-muted); font-size: 12px; }
+.images-field input { width: 140px; padding: 3px 8px; border: 1px solid var(--t-border); border-radius: 6px; background: var(--t-bg); color: var(--t-text); font: inherit; }
+@media (max-width: 900px) { .images-field input { width: 90px; } }

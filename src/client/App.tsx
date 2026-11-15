@@ -42,6 +42,8 @@ export function App() {
   const [themePanel, setThemePanel] = useState(false);
   const [repoPanel, setRepoPanel] = useState(false);
   const [searching, setSearching] = useState(false);
+  // A search result opened a document and wants a particular heading in view once it has loaded.
+  const jump = useRef<{ repo: string; path: string; heading: string } | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exported, setExported] = useState<Pick<PdfResult, 'status' | 'warnings' | 'filename'> | null>(null);
   const [themeKey, setThemeKey] = useState('');
@@ -133,6 +135,17 @@ export function App() {
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
   }, []);
+
+  const goToHeading = useCallback((d: DocResponse) => {
+    const want = jump.current;
+    if (!want || d.kind === 'html' || d.repo !== want.repo || d.path !== want.path) return;
+    jump.current = null;
+    const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const w = norm(want.heading);
+    const h = d.headings.find(x => norm(x.text) === w) ?? d.headings.find(x => w && (norm(x.text).includes(w) || w.includes(norm(x.text))));
+    if (h) onAnchor(`#${h.id}`);
+  }, [onAnchor]);
+  useEffect(() => { if (doc && !editing) goToHeading(doc); }, [doc, editing, goToHeading]);
 
   // Warn before closing the tab with unsaved edits.
   useEffect(() => {
@@ -283,7 +296,14 @@ export function App() {
         </div>
       </div>
 
-      {searching && <SearchPanel repos={repos} repoId={repoId} onOpen={url => { setSearching(false); navigate(url); }} onClose={() => setSearching(false)} onError={fail} />}
+      {searching && <SearchPanel repos={repos} repoId={repoId} onOpen={(url, heading) => {
+        setSearching(false);
+        const here = parseLocation(), target = parseLocation(new URL(url, location.href));
+        jump.current = heading && target.repo && target.path ? { repo: target.repo, path: target.path, heading } : null;
+        navigate(url);
+        // Already on that document: it will not reload, so go to the heading now.
+        if (jump.current && here.repo === target.repo && here.path === target.path && doc && doc.kind !== 'html') goToHeading(doc);
+      }} onClose={() => setSearching(false)} onError={fail} />}
       {repoPanel && <RepoPanel repos={repos} onRepos={setRepos} onOpen={id => { navigate(`/view/${encodeURIComponent(id)}`); setRepoPanel(false); }} onClose={() => setRepoPanel(false)} />}
       {themePanel && themeState && <ThemePanel state={themeState} onState={setThemeState} onPreview={setPreview} onClose={() => { setPreview(null); setThemePanel(false); }} />}
 

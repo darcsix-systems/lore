@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import path from 'node:path';
 import { mkdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
-import { extractText, snippet } from '../src/server/search.ts';
+import { extractText, sectionHeading, snippet } from '../src/server/search.ts';
 import { HOST, link, makeApp, makeFixture, type Fixture } from './helpers.ts';
 
 let fx: Fixture, other: Fixture;
@@ -63,6 +63,38 @@ describe('text extraction', () => {
   });
 });
 
+describe('section of a match', () => {
+  const md = '# Guide\n\nIntro words.\n\n## Install\n\nRun the installer.\n\n## **Rollback** plan\n\nUse the previous release.\n\n### Details\n\nMore on `rollback_steps`.\n';
+  const ex = extractText('markdown', md, 'g.md');
+  const at = (term: string) => sectionHeading(ex.body, ex.headingList, [term]);
+  it('lists headings as plain text, in order', () => {
+    expect(ex.headingList).toEqual(['Guide', 'Install', 'Rollback plan', 'Details']);
+  });
+  it('names the section that holds the match', () => {
+    expect(at('installer')).toBe('Install');
+    expect(at('previous')).toBe('Rollback plan');
+    expect(at('rollback_steps')).toBe('Details');
+  });
+  it('names the heading itself when the match is in it', () => {
+    expect(at('Install')).toBe('Install');
+    expect(at('plan')).toBe('Rollback plan');
+  });
+  it('gives the title for text under it, and nothing when there is no match', () => {
+    expect(at('intro')).toBe('Guide');
+    expect(at('nonexistent')).toBeUndefined();
+    expect(sectionHeading('text before any heading', [], ['text'])).toBeUndefined();
+  });
+  it('works for AsciiDoc and HTML too', () => {
+    const a = extractText('asciidoc', '= Title\n\nlead\n\n== Queues\n\nbroker text\n\n== Storage\n\ndisk text\n', 'a.adoc');
+    expect(sectionHeading(a.body, a.headingList, ['disk'])).toBe('Storage');
+    const h = extractText('html', '<h1>Notes</h1><p>alpha</p><h2>Fixes</h2><p>beta gamma</p>', 'n.html');
+    expect(sectionHeading(h.body, h.headingList, ['gamma'])).toBe('Fixes');
+  });
+  it('skips a heading it cannot locate instead of losing its place', () => {
+    expect(sectionHeading('one two three', ['zzz', 'two'], ['three'])).toBe('two');
+  });
+});
+
 describe('search API', () => {
   it('requires the session', async () => {
     const r = await t.app.request(`http://${HOST}/api/search?q=kubernetes`, { headers: { Host: HOST } });
@@ -92,6 +124,12 @@ describe('search API', () => {
     expect(r.results[0]!.snippet).toContain('kubernetes rollout');
     expect(r.terms).toContain('rollout');
     expect(r.results[0]!.snippet).not.toMatch(/[`*#]/);
+  });
+  it('returns the section a result is in', async () => {
+    const r = await search('rollback', main());
+    expect(r.results[0]).toMatchObject({ path: 'guide/deploy.md', heading: 'Rollback' });
+    const q = await search('broker', main());
+    expect(q.results[0]).toMatchObject({ path: 'guide/arch.adoc', heading: 'Queues' });
   });
   it('searches every open repo unless one is named', async () => {
     expect((await paths('kubernetes')).sort()).toEqual(['main-docs:guide/deploy.md', 'other-docs:faq.md']);

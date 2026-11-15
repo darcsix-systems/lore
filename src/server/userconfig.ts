@@ -2,6 +2,7 @@ import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promise
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { parse, stringify } from 'yaml';
+import { parseImageFolder } from '../shared/imageFolder.ts';
 import { ID_RE, validateThemeDef, type ThemeDef } from '../shared/theme.ts';
 
 /** Where a person's own settings live. Never inside a docs repo, so they can't be committed by accident. */
@@ -18,7 +19,12 @@ async function writeAtomic(file: string, text: string) {
   await rename(tmp, file);
 }
 
-export interface UserConfig { theme?: string; /** Folders the person keeps. */ repos?: string[]; /** A folder whose git checkouts all appear. */ workspace?: string }
+export interface UserConfig {
+  theme?: string;
+  /** Folders the person keeps. */ repos?: string[];
+  /** A folder whose git checkouts all appear. */ workspace?: string;
+  /** Where pasted images go: relative to the document, or from the repo root with a leading `/`. */ imageFolder?: string;
+}
 
 export class UserConfigStore {
   readonly dir: string;
@@ -35,6 +41,7 @@ export class UserConfigStore {
         theme: typeof theme === 'string' && ID_RE.test(theme) ? theme : undefined,
         repos: Array.isArray(raw?.repos) ? raw.repos.filter(folder) : undefined,
         workspace: folder(raw?.workspace) ? raw.workspace : undefined,
+        imageFolder: parseImageFolder(raw?.imageFolder) ?? undefined,
       };
     } catch { return {}; }
   }
@@ -43,6 +50,7 @@ export class UserConfigStore {
     if (cfg.theme) clean.theme = cfg.theme;
     if (cfg.workspace) clean.workspace = cfg.workspace;
     if (cfg.repos?.length) clean.repos = cfg.repos;
+    if (cfg.imageFolder) clean.imageFolder = cfg.imageFolder;
     await writeAtomic(this.file, stringify(clean));
   }
   private queue: Promise<unknown> = Promise.resolve();

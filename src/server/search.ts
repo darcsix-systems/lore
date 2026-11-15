@@ -10,7 +10,7 @@ import { buildTree, type Repo } from './repos.ts';
 const MAX_BODY_CHARS = 300_000;
 export const MAX_QUERY = 200;
 
-export interface Extracted { title: string; headings: string; body: string }
+export interface Extracted { title: string; headings: string; /** The headings in document order, as plain text. */ headingList: string[]; body: string }
 
 const entities: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 const decodeEntities = (s: string) => s.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m, e: string) => {
@@ -52,21 +52,42 @@ export function extractText(kind: DocKind, source: string, fallbackTitle: string
     title = headings[0] && /^=[ \t]/m.test(source) ? headings[0] : '';
     body = unemphasise(text.replace(/^={1,6}[ \t]+/gm, '')).replace(/#+/g, ' ');
   }
-  return { title: title || headings[0] || fallbackTitle, headings: headings.join('\n'), body: squash(body).slice(0, MAX_BODY_CHARS) };
+  const plain = headings.map(h => squash(unemphasise(decodeEntities(h)))).filter(Boolean);
+  return { title: title || headings[0] || fallbackTitle, headings: plain.join('\n'), headingList: plain, body: squash(body).slice(0, MAX_BODY_CHARS) };
+}
+
+/** Where the first search term appears in the text, or -1. */
+function firstMatch(body: string, terms: string[]): number {
+  const lower = body.toLowerCase();
+  let at = -1;
+  for (const t of terms) { const i = lower.indexOf(t.toLowerCase()); if (i >= 0 && (at < 0 || i < at)) at = i; }
+  return at;
+}
+
+/** The heading of the section that holds the first match (or the heading itself), so a result can open there. */
+export function sectionHeading(body: string, headings: string[], terms: string[]): string | undefined {
+  const at = firstMatch(body, terms);
+  if (at < 0) return undefined;
+  let cursor = 0, found: string | undefined;
+  for (const h of headings) {
+    const i = body.indexOf(h, cursor);
+    if (i < 0) continue;                      // not found in the text (markup got in the way): skip it, keep going
+    if (i > at) break;
+    found = h; cursor = i + h.length;
+  }
+  return found;
 }
 
 /** A short excerpt around the first place a search term appears. */
 export function snippet(body: string, terms: string[], radius = 90): string {
-  const lower = body.toLowerCase();
-  let at = -1;
-  for (const t of terms) { const i = lower.indexOf(t.toLowerCase()); if (i >= 0 && (at < 0 || i < at)) at = i; }
+  const at = firstMatch(body, terms);
   if (at < 0) return body.slice(0, radius * 2).replace(/\s+/g, ' ').trim();
   let from = Math.max(0, at - radius), to = Math.min(body.length, at + radius);
   const wordStart = body.lastIndexOf(' ', from); if (wordStart >= 0 && from - wordStart < 20) from = wordStart + 1;
   return `${from > 0 ? '…' : ''}${body.slice(from, to).replace(/\s+/g, ' ').trim()}${to < body.length ? '…' : ''}`;
 }
 
-interface Entry { id: string; path: string; kind: DocKind; title: string; headings: string; body: string; sig: string }
+interface Entry { id: string; path: string; kind: DocKind; title: string; headings: string; headingList: string[]; body: string; sig: string }
 
 const newIndex = () => new MiniSearch<Entry>({
   fields: ['title', 'headings', 'body', 'path'],
@@ -126,7 +147,7 @@ export class SearchService {
   async search(repos: Repo[], query: string, limit = 30): Promise<SearchResponse> {
     const q = query.trim().slice(0, MAX_QUERY);
     if (!q) return { results: [], terms: [] };
-    const hits: Array<{ score: number; body: string; result: Omit<SearchResult, 'snippet'> }> = [];
+    const hits: Array<{ score: number; body: string; headingList: string[]; result: Omit<SearchResult, 'snippet' | 'heading'> }> = [];
     const terms = new Set<string>();
     for (const repo of repos) {
       let idx = this.indexes.get(repo.root);
@@ -134,12 +155,12 @@ export class SearchService {
       await idx.sync();
       for (const { entry, score, terms: t } of idx.search(q, limit)) {
         t.forEach(x => terms.add(x));
-        hits.push({ score, body: entry.body, result: { repo: repo.id, repoName: repo.name, path: entry.path, kind: entry.kind, title: entry.title } });
+        hits.push({ score, body: entry.body, headingList: entry.headingList, result: { repo: repo.id, repoName: repo.name, path: entry.path, kind: entry.kind, title: entry.title } });
       }
     }
     hits.sort((a, b) => b.score - a.score);
     const termList = [...terms];
-    const results = hits.slice(0, limit).map(h => ({ ...h.result, snippet: snippet(h.body, termList) }));
+    const results = hits.slice(0, limit).map(h => ({ ...h.result, snippet: snippet(h.body, termList), heading: sectionHeading(h.body, h.headingList, termList) }));
     return { results, terms: termList };
   }
 }

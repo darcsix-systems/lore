@@ -14,7 +14,7 @@ Documents are read from disk each time. Switch branches, pull or edit in another
 
 Press `Ctrl+K` (`Cmd+K` on a Mac), or `/` when you are not typing, or click the magnifying glass. Type a few words. Every word must match somewhere in the title, headings, text or file path, and titles count most. Typing the start of a word is enough, and a small typo in a longer word is forgiven.
 
-Use the arrow keys and `Enter` to open a result, or `Esc` to close. With more than one repo open you can search all of them or only the one you are in.
+Use the arrow keys and `Enter` to open a result, or `Esc` to close. A result shows the section the match is in, and opens scrolled to it. With more than one repo open you can search all of them or only the one you are in.
 
 Search covers the same files the sidebar lists. It does not look inside folders like `node_modules`, and it follows no symlinks.
 
@@ -24,7 +24,7 @@ Open a Markdown or AsciiDoc document and click **Edit**. The editor sits beside 
 
 - `Ctrl+S` or **Save** writes the file. Nothing is written before that.
 - **Done** closes the editor. It asks first if you have unsaved changes.
-- Paste or drop an image and it is saved in an `images` folder next to the document, with a link inserted. PNG, JPEG, GIF and WebP are accepted. An image never replaces a file that is already there.
+- Paste or drop an image and it is saved in an `images` folder next to the document, with a link inserted. PNG, JPEG, GIF and WebP are accepted. An image never replaces a file that is already there. The **Images** box in the editor's toolbar changes the folder: a plain name such as `media` is relative to the document, and a name starting with `/`, as in `/assets/images`, counts from the root of the repo. It is a personal setting, kept with your theme, not something a repo can set.
 - Saving does not commit. The change shows up as a modified file, and the toolbar says so. Commit it yourself.
 
 **If the file changes underneath you.** Another editor, a `git pull` or a branch switch can change the file while it is open. If you have no unsaved edits, the editor reloads quietly. If you do, it asks whether to keep yours or use the version on disk. If you save when the file has changed since you opened it, nothing is written until you choose: keep mine and save, use the disk version, or carry on editing.
@@ -113,7 +113,7 @@ The exit status is 0 when clean, 1 when problems were found and 2 for a usage mi
 - **“Session ended”** means the page has no valid cookie. Run `lore` again and use the new link.
 - **“This link has already been used”**: the link works once. Run `lore` again.
 - **PDF fails to start in a container.** Chrome will not run as root. Set `LORE_NO_SANDBOX=1`.
-- **Anything else:** `lore doctor`.
+- **Anything else:** `lore doctor`. Besides the install, it lists the repos that are open and warns about any without a `.lore.yaml` id or that are not git repositories.
 
 ## Where your settings live
 

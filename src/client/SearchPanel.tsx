@@ -7,7 +7,8 @@ interface Props {
   repos: RepoRow[];
   /** The repo being viewed, offered as a narrower scope. */
   repoId?: string;
-  onOpen: (url: string) => void;
+  /** `heading` is the section that holds the match, to scroll to once the document is open. */
+  onOpen: (url: string, heading?: string) => void;
   onClose: () => void;
   onError: (e: unknown) => void;
 }
@@ -49,7 +50,7 @@ export function SearchPanel({ repos, repoId, onOpen, onClose, onError }: Props) 
   useEffect(() => { list.current?.children[active]?.scrollIntoView({ block: 'nearest' }); }, [active]);
 
   const results = res?.results ?? [];
-  const open = (i: number) => { const r = results[i]; if (r) onOpen(viewUrl(r.repo, r.path)); };
+  const open = (i: number) => { const r = results[i]; if (r) onOpen(viewUrl(r.repo, r.path), r.heading); };
   const key = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') { e.preventDefault(); onClose(); }
     else if (e.key === 'ArrowDown') { e.preventDefault(); setActive(a => Math.min(results.length - 1, a + 1)); }
@@ -78,6 +79,7 @@ export function SearchPanel({ repos, repoId, onOpen, onClose, onError }: Props) 
                 onMouseMove={() => setActive(i)} onClick={() => open(i)} data-testid="search-hit">
               <div className="hit-title"><Highlight text={r.title} terms={res!.terms} /></div>
               <div className="hit-path">{showRepo && <strong>{r.repoName}</strong>}{showRepo && ' · '}{r.path}</div>
+              {r.heading && <div className="hit-section">in “<Highlight text={r.heading} terms={res!.terms} />”</div>}
               {r.snippet && <div className="hit-snippet"><Highlight text={r.snippet} terms={res!.terms} /></div>}
             </li>
           ))}

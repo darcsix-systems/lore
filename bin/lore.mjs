@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 const root = new URL('../', import.meta.url);
 const app = fileURLToPath(new URL('dist/server/cli.mjs', root));
 const checker = fileURLToPath(new URL('dist/server/checkCli.mjs', root));
+const doctorRepos = fileURLToPath(new URL('dist/server/doctorCli.mjs', root));
 const exporter = fileURLToPath(new URL('dist/server/exportCli.mjs', root));
 
 /** The pinned PDF engine, as installed by install.sh. */
@@ -50,6 +51,8 @@ async function doctor() {
       check('PDF engine can print', false, root ? 'Chrome will not run as root. In a container, set LORE_NO_SANDBOX=1.' : e.message.split('\n')[0]);
     }
   }
+  // Problems with the repos that are open are warnings, not failures: lore still works.
+  if (existsSync(doctorRepos)) await import(doctorRepos);
   if (!ok) process.exitCode = 1;
 }
 

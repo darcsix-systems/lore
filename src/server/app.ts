@@ -18,6 +18,7 @@ import { clientFile } from './static.ts';
 import { mountThemeRoutes } from './themeRoutes.ts';
 import { ThemeError, type ThemeService } from './themes.ts';
 import type { UserConfigStore } from './userconfig.ts';
+import { DEFAULT_IMAGE_FOLDER, parseImageFolder } from '../shared/imageFolder.ts';
 import { ConflictError, MAX_IMAGE_BYTES, editableKind, hashSource, readSource, saveDocument, saveImage } from './write.ts';
 
 
@@ -246,9 +247,23 @@ export function createApp(opts: AppOptions) {
     if (length > MAX_IMAGE_BYTES) throw new PathError('The image is too large', 400);
     const bytes = Buffer.from(await c.req.arrayBuffer());
     const name = decodeURIComponent(c.req.header('x-lore-filename') ?? '').slice(0, 200) || 'pasted-image';
-    const saved = await saveImage(repo.root, rel, bytes, name);
+    const saved = await saveImage(repo.root, rel, bytes, name, (await opts.store.read()).imageFolder ?? DEFAULT_IMAGE_FOLDER);
     gitCache.delete(repo.root);
     return c.json(saved);
+  });
+
+  // Where pasted images go. A personal setting, kept with the theme and repos, never in a docs repo.
+  const imageSetting = async () => ({ folder: (await opts.store.read()).imageFolder ?? DEFAULT_IMAGE_FOLDER, default: DEFAULT_IMAGE_FOLDER });
+  app.get('/api/settings/images', async c => c.json(await imageSetting()));
+  app.put('/api/settings/images', async c => {
+    const b = await jsonBody(c, 2000);
+    if (b.folder === null || b.folder === '') await opts.store.update(cur => ({ ...cur, imageFolder: undefined }));
+    else {
+      const folder = parseImageFolder(b.folder);
+      if (!folder) throw new PathError('Use a folder name such as images, or start with / to count from the repo root, as in /assets/images');
+      await opts.store.update(cur => ({ ...cur, imageFolder: folder }));
+    }
+    return c.json(await imageSetting());
   });
 
   // Tells an open page when its document or the repo's git state changed outside the app.

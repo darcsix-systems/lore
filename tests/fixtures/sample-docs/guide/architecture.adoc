@@ -20,7 +20,7 @@ The platform is split into a stateless *gateway* and a replicated *store*.
 
 NOTE: The gateway never talks to a partition directly; it always goes through the store coordinator.
 
-TIP: Run `docs` from any folder in this repository to open these pages.
+TIP: Run `lore` from any folder in this repository to open these pages.
 
 === Request flow
 

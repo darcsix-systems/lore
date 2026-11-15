@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import path from 'node:path';
 import { existsSync, lstatSync, readFileSync, readdirSync, writeFileSync, chmodSync, statSync } from 'node:fs';
+import { parseImageFolder } from '../src/shared/imageFolder.ts';
 import { commitAll, link, makeApp, makeFixture, git, HOST, type Fixture } from './helpers.ts';
 
 // A tiny valid PNG and JPEG header, enough for signature checks.
@@ -201,6 +202,64 @@ describe('pasted images', () => {
     const r = await upload('trap/t.md', PNG, 'x.png');
     expect(r.status).toBe(403);
     expect(readdirSync(fx.outside).filter(f => f.endsWith('.png') && f !== 'secret.png')).toEqual([]);
+  });
+});
+
+describe('images folder setting', () => {
+  const setFolder = (folder: unknown) => t.send('PUT', '/api/settings/images', { folder });
+  const reset = () => setFolder(null);
+
+  it('accepts folders inside the repo and refuses anything that could leave it', () => {
+    for (const ok of ['images', 'assets/img', '/assets', '/docs/media', ' images/ ']) expect(parseImageFolder(ok), ok).not.toBeNull();
+    expect(parseImageFolder(' images/ ')).toBe('images');
+    for (const bad of ['', ' ', '/', '..', '../x', 'a/../b', '/../x', './x', 'a//b', '.git', '/.git/hooks', 'a/.GIT', 'a\\b', 'C:/x', 'x\0y', 'a*b', 'a'.repeat(101), 5, null, undefined]) {
+      expect(parseImageFolder(bad), String(bad)).toBeNull();
+    }
+  });
+  it('starts at the default, and keeps a change in the person\'s own settings only', async () => {
+    expect(await (await t.get('/api/settings/images')).json()).toEqual({ folder: 'images', default: 'images' });
+    const r = await setFolder('/assets/pics');
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ folder: '/assets/pics', default: 'images' });
+    expect(readFileSync(path.join(t.configDir, 'config.yaml'), 'utf8')).toContain('imageFolder: /assets/pics');
+    expect(git(fx.repo, 'status', '--porcelain')).not.toMatch(/config\.yaml|assets/);
+    await reset();
+    expect(await (await t.get('/api/settings/images')).json()).toEqual({ folder: 'images', default: 'images' });
+  });
+  it('refuses bad folders and bad requests without changing anything', async () => {
+    for (const bad of ['../outside', '/..', '.git', 'a\\b', '/']) expect((await setFolder(bad)).status, bad).toBe(400);
+    expect((await setFolder(5)).status).toBe(400);
+    expect(await (await t.get('/api/settings/images')).json()).toEqual({ folder: 'images', default: 'images' });
+    const noOrigin = await t.app.request(`http://${HOST}/api/settings/images`, { method: 'PUT', headers: t.headers({ 'Content-Type': 'application/json' }), body: '{"folder":"x"}' });
+    expect(noOrigin.status).toBe(403);
+    const noCookie = await t.app.request(`http://${HOST}/api/settings/images`, { headers: { Host: HOST } });
+    expect(noCookie.status).toBe(401);
+  });
+  it('saves pasted images where it says, with the right path to write in the document', async () => {
+    await setFolder('media');
+    const near = await (await upload('docs/a.md', PNG, 'near.png')).json() as any;
+    expect(near).toMatchObject({ path: 'docs/media/near.png', relative: 'media/near.png' });
+    await setFolder('/shared/pics');
+    const root = await (await upload('docs/a.md', PNG, 'root.png')).json() as any;
+    expect(root).toMatchObject({ path: 'shared/pics/root.png', relative: '../shared/pics/root.png' });
+    expect(readFileSync(path.join(fx.repo, 'shared/pics/root.png')).equals(PNG)).toBe(true);
+    await reset();
+  });
+  it('still cannot be pointed through a symlink that leaves the repo', async () => {
+    const { symlinkSync, mkdirSync: mk } = await import('node:fs');
+    mk(path.join(fx.repo, 'shared2'));
+    symlinkSync(fx.outside, path.join(fx.repo, 'shared2/out'));
+    await setFolder('/shared2/out');
+    const r = await upload('docs/a.md', PNG, 'x.png');
+    expect(r.status).toBe(403);
+    expect(readdirSync(fx.outside).filter(f => f.endsWith('.png') && f !== 'secret.png')).toEqual([]);
+    await reset();
+  });
+  it('ignores a hand-edited setting that is not acceptable', async () => {
+    const { writeFileSync: w } = await import('node:fs');
+    w(path.join(t.configDir, 'config.yaml'), 'imageFolder: ../../etc\n');
+    expect(await (await t.get('/api/settings/images')).json()).toEqual({ folder: 'images', default: 'images' });
+    await reset();
   });
 });
 
