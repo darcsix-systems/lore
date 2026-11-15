@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 docs-tool is a local-first app for viewing, authoring and exporting Markdown, AsciiDoc and HTML docs held in other git repos. `PLAN.md` is the design and phase plan. Phase 0 results are in `spikes/phase0/FINDINGS.md`.
 
-Phases 0 to 5 exist: the PDF spike (`spikes/phase0/`, now only samples and the cross-platform comparison scripts), the secure viewer, theming, multi-repo, PDF export and authoring. Search and release are later phases.
+All phases exist: the PDF spike (`spikes/phase0/`, now only samples and the cross-platform comparison scripts), the secure viewer, theming, multi-repo, PDF export, authoring, and search with `docs check`. The first release is 0.1.0 (`CHANGELOG.md`); user and contributor docs are `README.md`, `docs/` and `CONTRIBUTING.md`.
 
 ## Commands
 
@@ -21,6 +21,7 @@ npx vitest run tests/render.test.ts -t "includes"     # one file or test
 node bin/docs.mjs [dir] [--repo <dir>]... [--port n] [--theme id] [--no-open]   # the viewer
 node bin/docs.mjs doctor
 node bin/docs.mjs export <file> [-o out.pdf] [--strict]            # PDF export (the same code as the app's PDF button)
+node bin/docs.mjs check [dir] [--repo <dir>]... [--json] [--strict]   # broken links, anchors, images, includes (exit 1 on errors)
 ```
 
 `npm run dev` (`scripts/dev.mjs`) runs the server from `dist/server` on port 3000 and Vite on 5173, and prints the login link to open (it goes through Vite). Arguments after `--` go to `docs`. `DOCS_DEV_PORT` and `DOCS_DEV_VITE_PORT` change the ports. Vite's proxy (`vite.config.ts`) rewrites `Host`, and rewrites `Origin` only when it is Vite's own, so the server's checks still refuse a forged one. The dev run sets `DOCS_DEV_TOKEN` and `DOCS_DEV_SESSION` (both 32+ characters) so a restart doesn't sign the browser out; `cli.ts` honours them only when both are given. The page is served by Vite in dev, so the app's CSP is not applied there: check CSP-sensitive changes with `npm run build && npm run e2e`.
@@ -34,6 +35,8 @@ node bin/docs.mjs export <file> [-o out.pdf] [--strict]            # PDF export 
 - `src/server/repos.ts` holds `RepoRegistry`: current, temporary (`--repo` or the UI), saved and workspace repos, and team repos with no local copy ("Not cloned"). `team.ts` reads the team repo list. `repo://<id>/<path>` links resolve in `render/links.ts` through `ctx.repos`.
 - `src/server/pdf/` makes PDFs: `export.ts` (render, print through the pinned engine in two passes for the contents numbers, stamp metadata), `provenance.ts` (read-only git facts and the draft check), `page.ts` (the HTML template), `engine.ts`, `team.ts` (the `pdf:` block). It reuses the render pipeline with `target: 'pdf'`. `exportCli.ts` is `docs export`; it is a second esbuild entry.
 - Authoring: `src/server/write.ts` is the only code that writes into a docs repo (`saveDocument`, `saveImage`). The routes are `/api/source` (read, save), `/api/preview` (render unsaved text), `/api/image` (paste) and `/api/events` (a server-sent stream that polls the open file and git state). The client side is `Editor.tsx` (CodeMirror 6), `EditPane.tsx` (split view, save, conflicts, image paste) and `scrollSync.ts`.
+- Search: `src/server/search.ts` (`SearchService`, MiniSearch) keeps one index per repo folder. It lists files with `buildTree` and reads them through `resolveSafe`, so it sees exactly what the sidebar shows. A file is re-read only when its size or modified time changes, and the scan is repeated at most every 2 seconds. Text extraction is by pattern, never by rendering. `/api/search` returns plain-text snippets; the client marks matches by splitting text, never with HTML. UI: `SearchPanel.tsx`.
+- `docs check`: `src/server/check.ts` renders every document with `ctx.problems`, `ctx.refs` and `ctx.lineNumbers` set; the render code reports into them (`report` in `render/links.ts`, the include processor and a per-render Asciidoctor `MemoryLogger` in `render/asciidoc.ts`), and anchors are checked after all documents are rendered. It is a third esbuild entry (`checkCli.ts`). Normal rendering leaves those fields unset and pays nothing. Anything new that can be broken in a document should report a `CheckProblem`.
 - `src/server/paths.ts` (`resolveSafe`) is the only way to turn a user-supplied path into a file. It follows symlinks and rejects anything outside the repo or inside `.git`.
 - `src/server/git.ts` is the only place git runs; see the rules below.
 - `src/client/` is React. Documents render into a shadow root (`DocView.tsx`) using `content.css`; app styles are `app.css`. Both read `--t-*` CSS variables built from `themes/*.json` tokens (`/api/theme`).

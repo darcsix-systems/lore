@@ -104,3 +104,16 @@ describe('docs check', () => {
     expect(format([{ repo: 'r', name: 'r', documents: 2, issues: [] }], true)).toEqual({ text: 'r: 2 documents\n  no problems\n\n0 errors, 0 warnings in 2 documents', failed: false });
   });
 });
+
+describe('the tool\'s own documents', () => {
+  it('have no broken links, anchors or includes', async () => {
+    const root = new URL('..', import.meta.url).pathname;
+    const reg = new RepoRegistry({ current: root });
+    await reg.refresh();
+    const mine = reg.repos[0]!;
+    expect(mine.id).toBe('docs-tool');
+    const [r] = await checkRepos([mine], { find: id => reg.find(id), missing: () => undefined });
+    expect(r!.documents).toBeGreaterThanOrEqual(6);
+    expect(r!.issues).toEqual([]);
+  });
+});

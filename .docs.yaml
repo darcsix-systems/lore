@@ -1,0 +1,7 @@
+id: docs-tool
+paths:
+  - README.md
+  - CONTRIBUTING.md
+  - CHANGELOG.md
+  - PLAN.md
+  - docs

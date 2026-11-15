@@ -1,0 +1,44 @@
+# docs-tool
+
+A local-first app for reading, writing and exporting technical documentation. It opens Markdown, AsciiDoc and HTML documents that live in your own git repositories, shows them in a theme you choose, lets you edit them with a live preview, searches them, checks their links, and exports PDFs in one official style with an audit trail back to the commit.
+
+Once installed, it runs on your machine and talks to nobody. The docs repos stay as they are: the tool reads files, saves the ones you edit, and never runs a git command that changes anything. You commit and push as usual.
+
+## Install
+
+You need Git and Node.js 22 or newer. Then, in a clone of this repository:
+
+```sh
+./install.sh          # Linux and macOS
+.\install.ps1         # Windows (PowerShell)
+```
+
+The installer installs the dependencies, builds the app, downloads the pinned PDF engine, and links a `docs` command into `~/.local/bin` (set `DOCS_TOOL_BIN_DIR` to link it elsewhere). It is safe to run again. To update, `git pull` and run it again.
+
+`docs doctor` checks that everything is in place.
+
+> Linux is the reference platform. Windows 11 and macOS are supported but have not been tested yet.
+
+## Use
+
+```sh
+cd ~/work/platform-docs
+docs                              # open this repo in your browser
+docs ~/work/other-docs            # open a different folder
+docs --repo ../other-docs         # add another repo for this session only
+docs export guide/api.md          # make a PDF
+docs check                        # find broken links, includes, images and anchors
+```
+
+`docs` prints a link and opens it. The link works once, for the first browser that opens it. Run `docs` again for a new one.
+
+The [user guide](docs/user-guide.md) covers the app: reading, editing, search, themes, several repos, and PDFs. [Team setup](docs/team-setup.md) is for whoever looks after the shared configuration. [Contributing](CONTRIBUTING.md) is for people changing the tool itself.
+
+## What it will not do
+
+- Change a git repo. It reads branch, tag, commit and status, and nothing else.
+- Run code from a docs repo, or let a docs repo choose themes or PDF settings.
+- Use the network when it runs. Only the installer downloads anything, and the server listens on your own machine only.
+- Let anyone restyle the PDF. It has one style, changed only by a commit to this repository.
+
+[PLAN.md](PLAN.md) has the full design and the reasons behind it.

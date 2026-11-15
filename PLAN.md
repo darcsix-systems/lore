@@ -358,6 +358,14 @@ Decisions made while building it:
 **Phase 6: Search and release (S).**
 - Search index and UI, `docs check`, user and contributor docs, first tagged release.
 - *Exit:* the team uses it day to day.
+- *Result:* search, `docs check`, the docs and the 0.1.0 changelog are done and tested on Linux. The tag and the day-to-day use are not: they depend on the team, and on Windows 11 and macOS being tried.
+
+Decisions made while building it:
+- **Search** is MiniSearch with one index per repo folder, built on first use. The plan said "cached by content hash"; a file is instead re-read when its size or modified time changes, which needs no read of unchanged files. The scan runs at most every 2 seconds. One entry per document, with title, headings, text and path weighted in that order, every word required, prefixes allowed, and typos forgiven in longer words. Text is extracted by pattern from the source, not by rendering, so it is fast and never runs a document's code. Search covers exactly the files the sidebar lists.
+- **`docs check` reuses the render pipeline** rather than a second parser, so it agrees with what the viewer shows. The render code reports problems into an optional `ctx.problems` (with source lines for Markdown), and anchor links are checked after every document is rendered. Asciidoctor's own warnings are collected with a per-render `MemoryLogger`, swapped in only for the length of one check render. Errors: missing files, images, includes, anchors. Warnings: remote images, repos that are not open or not cloned, Asciidoctor warnings. Exit 0, 1 or 2; `--strict` fails on warnings; `--json`.
+- **Anchors** are the `id` and `name` attributes in the rendered HTML, so headings and explicit anchors both count. A target in a repo that is not part of the run is skipped, not reported.
+- **The tool's own docs are checked** by a test, and `.docs.yaml` scopes them (`README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `PLAN.md`, `docs/`).
+- **Not done:** the tag (`v0.1.0`), `docs check` in `docs doctor`, searching inside a section (results open the document, not a heading), and the `docs doctor` check for repos without an id.
 
 **Later, once GitLab is available:**
 - CI for tests on all platforms.
