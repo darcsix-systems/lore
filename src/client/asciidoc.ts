@@ -1,0 +1,59 @@
+// Syntax colouring for AsciiDoc in the editor. CodeMirror has no official AsciiDoc mode, so this is a small
+// line-based parser: it only colours, it never decides what a document means (the server renders it).
+import { StreamLanguage, type StreamParser } from '@codemirror/language';
+
+interface State {
+  /** Inside a block whose lines are taken literally until the same delimiter comes back. */
+  block: { delimiter: string; kind: 'comment' | 'literal' } | null;
+}
+
+const ADMONITION = /^(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION):(?=\s)/;
+const BLOCK_MACRO = /^(?:include|image|video|audio|toc)::\S*\[[^\]]*\]\s*$/;
+const INLINE_MACRO = /^(?:link|xref|mailto|image|kbd|btn|menu|footnote|anchor):[^\s[]*\[[^\]\n]*\]/;
+const word = /[\p{L}\p{N}]/u;
+
+/** Bold and italic marks only count at the start of a word, as in AsciiDoc. */
+const atWordStart = (s: { string: string; pos: number }) => s.pos === 0 || !word.test(s.string[s.pos - 1]!);
+
+export const asciidocParser: StreamParser<State> = {
+  name: 'asciidoc',
+  startState: () => ({ block: null }),
+  copyState: s => ({ block: s.block && { ...s.block } }),
+  token(stream, state) {
+    if (stream.sol()) {
+      if (state.block) {
+        // Only a line that is exactly the opening delimiter closes the block ('-----' does not close '----').
+        if (stream.string.trim() === state.block.delimiter) { stream.skipToEnd(); const kind = state.block.kind; state.block = null; return kind === 'comment' ? 'comment' : 'contentSeparator'; }
+        stream.skipToEnd();
+        return state.block.kind === 'comment' ? 'comment' : 'monospace';
+      }
+      let m: RegExpMatchArray | null;
+      if ((m = stream.match(/^\/{4,}\s*$/) as RegExpMatchArray | null)) { state.block = { delimiter: m[0].trim(), kind: 'comment' }; return 'comment'; }
+      if (stream.match(/^\/\/.*$/)) return 'comment';
+      if ((m = stream.match(/^(?:-{4,}|\.{4,}|\+{4,})\s*$/) as RegExpMatchArray | null)) { state.block = { delimiter: m[0].trim(), kind: 'literal' }; return 'contentSeparator'; }
+      if ((m = stream.match(/^(={1,6})[ \t]+\S.*$/) as RegExpMatchArray | null)) return `heading${m[1]!.length}`;
+      if (stream.match(/^(?:={4,}|\*{4,}|_{4,}|--|\|={3,}|,={3,})\s*$/)) return 'contentSeparator';
+      if (stream.match(/^:[\w-]+!?:.*$/)) return 'meta';
+      if (stream.match(/^\[\[[^\]\n]+\]\]\s*$/) || stream.match(/^\[[^\]\n]*\]\s*$/)) return 'processingInstruction';
+      if (stream.match(/^\.[^\s.].*$/)) return 'strong';                         // block title
+      if (stream.match(BLOCK_MACRO)) return 'link';
+      if (stream.match(ADMONITION)) return 'keyword';
+      if (stream.match(/^(?:\*{1,5}|-|\.{1,5}|\d+\.)[ \t]+/)) return 'list';
+    }
+    if (stream.match(/^`[^`\n]+`/)) return 'monospace';
+    if (stream.match(/^\+\+\+[^+\n]*\+\+\+/)) return 'meta';
+    if (atWordStart(stream) && stream.match(/^\*\*?[^*\s](?:[^*\n]*[^*\s])?\*\*?/)) return 'strong';
+    if (atWordStart(stream) && stream.match(/^__?[^_\s](?:[^_\n]*[^_\s])?__?/)) return 'emphasis';
+    if (stream.match(INLINE_MACRO)) return 'link';
+    if (stream.match(/^(?:https?|ftp):\/\/[^\s[<>]+(?:\[[^\]\n]*\])?/)) return 'url';
+    if (stream.match(/^<<[^>\n]+>>/)) return 'link';
+    if (stream.match(/^\{[\w-]+\}/)) return 'variableName';
+    // Nothing special here: move on to the next character that could start something.
+    stream.next();
+    stream.eatWhile(/[^*_`+<{:hfxlimabk[\s]/);
+    return null;
+  },
+  languageData: { commentTokens: { line: '//', block: { open: '////', close: '////' } } },
+};
+
+export const asciidoc = StreamLanguage.define(asciidocParser);

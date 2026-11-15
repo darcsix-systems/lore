@@ -1,7 +1,7 @@
 // End-to-end check: starts the real server on a copy of the sample docs and drives it in the pinned browser.
 // Run with: npm run build && npm run e2e
 import { spawn, execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,7 +52,7 @@ try {
   const expected = [];   // the sandbox and CSP report what they block; that is the protection working
   page.on('console', m => {
     if (probing || (m.type() !== 'error' && m.type() !== 'warning')) return;
-    (/\/raw\/|tracker\.png/.test(m.text() + (m.location()?.url ?? '')) ? expected : problems).push(`console ${m.type()}: ${m.text()} ${m.location()?.url ?? ''}`);
+    (/\/raw\/|tracker\.png|\/api\/(files|rename)\//.test(m.text() + (m.location()?.url ?? '')) ? expected : problems).push(`console ${m.type()}: ${m.text()} ${m.location()?.url ?? ''}`);
   });
   page.on('pageerror', e => problems.push(`page error: ${e.message}`));
   page.on('requestfailed', r => (/tracker\.png|\/api\/events\//.test(r.url()) ? expected : problems).push(`request failed: ${r.url()} ${r.failure()?.errorText}`));
@@ -486,12 +486,19 @@ try {
     await page.keyboard.press('Escape');
   }
 
-  // 8d. The images folder is a setting.
+  // 8d. AsciiDoc is coloured in the editor, and the images folder is a setting.
   {
     await page.goto(`${origin}/view/sample-docs/guide/architecture.adoc`, { waitUntil: 'networkidle2' });
     await page.waitForSelector('.doc-host');
     await page.evaluate(() => [...document.querySelectorAll('.topbar button')].find(x => x.textContent.trim() === 'Edit').click());
     await page.waitForSelector('.cm-content');
+    const colours = await page.evaluate(() => {
+      const plain = getComputedStyle(document.querySelector('.cm-content')).color;
+      const lines = [...document.querySelectorAll('.cm-line')];
+      const colourOf = re => { const l = lines.find(x => re.test(x.textContent)); const sp = l?.querySelector('span'); return sp ? getComputedStyle(sp).color : null; };
+      return { plain, title: colourOf(/^= /), admonition: colourOf(/^(NOTE|TIP|WARNING|IMPORTANT|CAUTION):/), spans: document.querySelectorAll('.cm-line span').length };
+    });
+    check('AsciiDoc titles are coloured in the editor', colours.title && colours.title !== colours.plain, JSON.stringify(colours));
     await shot('10-adoc-editor');
     const field = await page.$('.images-field input');
     check('the editor shows the images folder setting, at its default', field && (await field.evaluate(e => e.value)) === 'images');
@@ -519,6 +526,43 @@ try {
     rmSync(path.join(repo, 'assets/pics'), { recursive: true, force: true });
     const leftover = execFileSync('git', ['-C', repo, 'status', '--porcelain']).toString().trim();
     check('the repo is left as it was', leftover === '', leftover);
+  }
+
+  // 8e. Create a document from the sidebar, rename it, and see the refusals.
+  {
+    const status = () => execFileSync('git', ['-C', repo, 'status', '--porcelain']).toString().trim();
+    const typeInto = async text => { const i = await page.$('#path-prompt-input'); await i.evaluate(e => e.select()); await i.type(text); };
+    await page.goto(`${origin}/view/sample-docs/README.md`, { waitUntil: 'networkidle2' });
+    await page.waitForSelector('.doc-host');
+    await page.click('button[aria-label="New document"]');
+    await page.waitForSelector('#path-prompt-input');
+    check('New document asks for a path, starting from this folder', (await page.$eval('#path-prompt-input', e => e.value)) === 'untitled.md');
+    await typeInto('../escape.md'); await page.keyboard.press('Enter');
+    await page.waitForSelector('.path-prompt .notice.error');
+    check('a path that leaves the repo is refused in the prompt', /leave|repository/i.test(await page.$eval('.path-prompt .notice.error', e => e.textContent)) && status() === '');
+    await typeInto('README.md'); await page.keyboard.press('Enter');
+    await page.waitForFunction(() => /already exists/.test(document.querySelector('.path-prompt .notice.error')?.textContent ?? ''), { timeout: 5000 });
+    check('an existing name is refused, and nothing is replaced', status() === '');
+    await typeInto('guide/e2e-created.md'); await page.keyboard.press('Enter');
+    await page.waitForSelector('.cm-content', { timeout: 8000 });
+    check('a new document is created and opens in the editor', page.url().endsWith('/view/sample-docs/guide/e2e-created.md') && readFileSync(path.join(repo, 'guide/e2e-created.md'), 'utf8') === '# E2e created\n');
+    check('it is listed in the sidebar and git sees one new file', (await page.$$eval('.tree .file', els => els.some(e => e.textContent.includes('e2e-created.md')))) && status() === '?? guide/e2e-created.md');
+    await page.evaluate(() => [...document.querySelectorAll('.edit-bar button')].find(b => b.textContent === 'Done').click());
+    await page.waitForFunction(() => !document.querySelector('.cm-content'), { timeout: 5000 });
+
+    await page.evaluate(() => [...document.querySelectorAll('.topbar button')].find(x => x.textContent.trim() === 'Rename').click());
+    await page.waitForSelector('#path-prompt-input');
+    check('Rename starts from the current path', (await page.$eval('#path-prompt-input', e => e.value)) === 'guide/e2e-created.md');
+    await typeInto('guide/e2e-created.adoc'); await page.keyboard.press('Enter');
+    await page.waitForFunction(() => /extension/.test(document.querySelector('.path-prompt .notice.error')?.textContent ?? ''), { timeout: 5000 });
+    check('changing the extension is refused', true);
+    await typeInto('moved/e2e-renamed.md'); await page.keyboard.press('Enter');
+    await page.waitForSelector('[data-testid=rename-note]', { timeout: 8000 });
+    const note = await page.$eval('[data-testid=rename-note]', e => e.textContent);
+    check('a rename moves the file and says links are not updated', page.url().endsWith('/view/sample-docs/moved/e2e-renamed.md') && /not updated/.test(note) && /lore check/.test(note), note);
+    check('the old file is gone and the new one has the same text', !existsSync(path.join(repo, 'guide/e2e-created.md')) && readFileSync(path.join(repo, 'moved/e2e-renamed.md'), 'utf8') === '# E2e created\n');
+    rmSync(path.join(repo, 'moved'), { recursive: true, force: true });
+    check('the repo is left as it was', status() === '', status());
   }
 
   // 9. Nothing was blocked by the page's own security policy, and nothing logged errors.

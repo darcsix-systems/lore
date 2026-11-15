@@ -171,7 +171,7 @@ export class RepoError extends Error {
   constructor(message: string, status: 400 | 403 | 404 = 400) { super(message); this.status = status; }
 }
 
-const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'out', 'target', 'vendor']);
+export const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'out', 'target', 'vendor']);
 const MAX_FILES = 20_000;
 const MAX_DEPTH = 24;
 

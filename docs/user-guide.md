@@ -29,7 +29,17 @@ Open a Markdown or AsciiDoc document and click **Edit**. The editor sits beside 
 
 **If the file changes underneath you.** Another editor, a `git pull` or a branch switch can change the file while it is open. If you have no unsaved edits, the editor reloads quietly. If you do, it asks whether to keep yours or use the version on disk. If you save when the file has changed since you opened it, nothing is written until you choose: keep mine and save, use the disk version, or carry on editing.
 
+AsciiDoc is coloured as you type: titles, attribute lines, block delimiters, listing blocks, lists, admonition labels, inline formatting and links.
+
 HTML documents cannot be edited here.
+
+### New documents and renaming
+
+The **+** beside the file filter makes a new document. Type its path, folders included, ending in `.md` or `.adoc`; the folders are created if they do not exist. It starts with a title line, and opens straight in the editor. A name that already exists is refused, so nothing is ever replaced.
+
+**Rename** in the top bar renames or moves a document. The extension has to stay the same, and again nothing is replaced. Links to it from other documents are not updated, so run `lore check` afterwards to find any that now point nowhere. Git sees a rename as a removed file and a new one until you stage both.
+
+Names cannot start with a dot, contain characters such as `: * ? " < > | \`, use names Windows reserves (`con`, `nul`, ...), or go in folders such as `node_modules`, `build` or `dist`, because those are not shown in the sidebar. Nothing can be created or moved outside the repo, or outside the `paths` its `.lore.yaml` lists. There is no delete: removing a file is for your file manager or git.
 
 ## Several repositories
 

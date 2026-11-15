@@ -8,4 +8,5 @@ export const MenuIcon = () => <svg {...p}><path d="M2.5 4h11M2.5 8h11M2.5 12h11"
 export const SearchIcon = () => <svg {...p}><circle cx="7" cy="7" r="4.2" /><path d="M10.2 10.2L14 14" /></svg>;
 export const PaletteIcon = () => <svg {...p}><path d="M8 1.8a6.2 6.2 0 1 0 0 12.4c1 0 1.4-.7 1.1-1.5-.3-.9.2-1.7 1.2-1.7h1.2a2.5 2.5 0 0 0 2.5-2.5C14 5 11.4 1.8 8 1.8z" /><circle cx="5" cy="7.4" r=".8" /><circle cx="8" cy="5" r=".8" /><circle cx="11" cy="7" r=".8" /></svg>;
 export const PdfIcon = () => <svg {...p}><path d="M3.8 1.8h5.4l3 3v9.4H3.8V1.8zM9.2 1.8v3h3M8 7v4M6.2 9.4L8 11.2l1.8-1.8" /></svg>;
+export const PlusIcon = () => <svg {...p}><path d="M8 3v10M3 8h10" /></svg>;
 export const EditIcon = () => <svg {...p}><path d="M2.5 13.5l.7-3L10.8 3a1.4 1.4 0 0 1 2 0l.2.2a1.4 1.4 0 0 1 0 2L5.5 12.8l-3 .7zM9.5 4.3l2.2 2.2" /></svg>;

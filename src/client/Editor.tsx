@@ -4,6 +4,7 @@ import { EditorView, keymap, lineNumbers, highlightActiveLine, drawSelection } f
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { HighlightStyle, syntaxHighlighting, indentOnInput } from '@codemirror/language';
 import { markdown } from '@codemirror/lang-markdown';
+import { asciidoc } from './asciidoc.ts';
 import { tags as t } from '@lezer/highlight';
 
 export interface EditorHandle {
@@ -48,6 +49,11 @@ const highlight = HighlightStyle.define([
   { tag: [t.quote], color: 'var(--t-text-muted)', fontStyle: 'italic' },
   { tag: [t.processingInstruction, t.contentSeparator, t.meta], color: 'var(--t-text-muted)' },
   { tag: t.strikethrough, textDecoration: 'line-through' },
+  { tag: t.comment, color: 'var(--t-text-muted)', fontStyle: 'italic' },
+  { tag: t.keyword, color: 'var(--t-warning)', fontWeight: '600' },
+  { tag: t.list, color: 'var(--t-accent)' },
+  { tag: t.meta, color: 'var(--t-text-muted)' },
+  { tag: t.variableName, color: 'var(--t-info)' },
 ]);
 
 const imageFiles = (data: DataTransfer | null) =>
@@ -80,7 +86,7 @@ export function Editor({ ref, initial, kind, onChange, onSave, onImage, onScroll
       }),
       EditorView.contentAttributes.of({ 'aria-label': 'Document source', spellcheck: 'true' }),
     ];
-    if (kind === 'markdown') extensions.push(markdown());
+    extensions.push(kind === 'markdown' ? markdown() : asciidoc);
     const v = new EditorView({ parent: host.current!, state: EditorState.create({ doc: initial, extensions }) });
     view.current = v;
     const scrolled = () => latest.current.onScroll();

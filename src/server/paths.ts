@@ -2,8 +2,8 @@ import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 
 export class PathError extends Error {
-  readonly status: 400 | 403 | 404;
-  constructor(message: string, status: 400 | 403 | 404 = 400) { super(message); this.status = status; }
+  readonly status: 400 | 403 | 404 | 409;
+  constructor(message: string, status: 400 | 403 | 404 | 409 = 400) { super(message); this.status = status; }
 }
 
 /** Splits a repo-relative URL-style path into safe segments, or throws. */

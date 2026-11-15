@@ -5,6 +5,8 @@
 - **`lore doctor`** also lists the repos that are open, and warns about any without a `.lore.yaml` id or that are not git repositories.
 - **Search** results show the section a match is in, and open scrolled to it.
 - **Images folder.** A setting in the editor's toolbar for where pasted images go: relative to the document, or from the repo root with a leading `/`.
+- **AsciiDoc** is coloured in the editor.
+- **New documents and Rename** from the app. Nothing is ever replaced, and links in other documents are not updated, so run `lore check` afterwards.
 
 ## 0.1.0
 

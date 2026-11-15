@@ -11,7 +11,7 @@ import { PdfError } from './pdf/errors.ts';
 import { exportDocument } from './pdf/export.ts';
 import type { PdfTeam } from './pdf/team.ts';
 import { renderDocument, newContext } from './render/index.ts';
-import { RepoError, buildTree, expandHome, type Repo, type RepoRegistry } from './repos.ts';
+import { RepoError, buildTree, expandHome, scopeMatcher, type Repo, type RepoRegistry } from './repos.ts';
 import { COOKIE, RAW_CSP, cookieValue, hostAndOrigin, newSecret, noStore, sameSecret, securityHeaders } from './security.ts';
 import { MAX_QUERY, SearchService } from './search.ts';
 import { clientFile } from './static.ts';
@@ -19,7 +19,7 @@ import { mountThemeRoutes } from './themeRoutes.ts';
 import { ThemeError, type ThemeService } from './themes.ts';
 import type { UserConfigStore } from './userconfig.ts';
 import { DEFAULT_IMAGE_FOLDER, parseImageFolder } from '../shared/imageFolder.ts';
-import { ConflictError, MAX_IMAGE_BYTES, editableKind, hashSource, readSource, saveDocument, saveImage } from './write.ts';
+import { ConflictError, MAX_IMAGE_BYTES, createDocument, documentSegments, editableKind, hashSource, readSource, renameDocument, saveDocument, saveImage } from './write.ts';
 
 
 export interface AppOptions {
@@ -250,6 +250,27 @@ export function createApp(opts: AppOptions) {
     const saved = await saveImage(repo.root, rel, bytes, name, (await opts.store.read()).imageFolder ?? DEFAULT_IMAGE_FOLDER);
     gitCache.delete(repo.root);
     return c.json(saved);
+  });
+
+  // New and renamed documents. Both refuse paths outside what the repo's .lore.yaml shows, since they could not be opened afterwards.
+  const inScope = (repo: Repo, input: unknown) => {
+    if (!scopeMatcher(repo.scope)(documentSegments(input).join('/'))) throw new PathError('That is outside the paths this repository shows (see .lore.yaml), so it could not be opened');
+  };
+  app.post('/api/files/:repo', async c => {
+    const repo = repoById(c.req.param('repo'));
+    const b = await jsonBody(c, 2000);
+    inScope(repo, b.path);
+    const made = await createDocument(repo.root, b.path);
+    gitCache.delete(repo.root);
+    return c.json(made);
+  });
+  app.post('/api/rename/:repo', async c => {
+    const repo = repoById(c.req.param('repo'));
+    const b = await jsonBody(c, 4000);
+    inScope(repo, b.to);
+    const moved = await renameDocument(repo.root, b.from, b.to);
+    gitCache.delete(repo.root);
+    return c.json(moved);
   });
 
   // Where pasted images go. A personal setting, kept with the theme and repos, never in a docs repo.

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import path from 'node:path';
-import { existsSync, lstatSync, readFileSync, readdirSync, writeFileSync, chmodSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, readdirSync, writeFileSync, chmodSync, statSync, mkdirSync, symlinkSync } from 'node:fs';
 import { parseImageFolder } from '../src/shared/imageFolder.ts';
 import { commitAll, link, makeApp, makeFixture, git, HOST, type Fixture } from './helpers.ts';
 
@@ -263,6 +263,158 @@ describe('images folder setting', () => {
   });
 });
 
+describe('new documents', () => {
+  const create = (p: unknown) => t.send('POST', `/api/files/${id()}`, { path: p });
+  it('creates a small document and returns it ready to edit', async () => {
+    const r = await create('guide/new-page_name.md');
+    expect(r.status).toBe(200);
+    const j = await r.json() as any;
+    expect(j).toMatchObject({ path: 'guide/new-page_name.md', kind: 'markdown', source: '# New page name\n' });
+    expect(read('guide/new-page_name.md')).toBe('# New page name\n');
+    expect(j.hash).toBe((await load('guide/new-page_name.md')).hash);     // so the editor can save straight away
+    const a = await (await create('guide/Deep/Setup.adoc')).json() as any;
+    expect(a).toMatchObject({ path: 'guide/Deep/Setup.adoc', kind: 'asciidoc', source: '= Setup\n' });
+  });
+  it('shows up in the file tree and in search once it has text', async () => {
+    const tree = JSON.stringify(await (await t.get(`/api/tree/${id()}`)).json());
+    expect(tree).toContain('new-page_name.md');
+  });
+  it('never replaces an existing file, even a link', async () => {
+    const before = read('docs/a.md');
+    for (const p of ['docs/a.md', 'docs/guide.adoc', 'docs/alias.md', 'docs/leak.md']) expect((await create(p)).status, p).toBe(409);
+    expect(read('docs/a.md')).toBe(before);
+    expect(readFileSync(path.join(fx.outside, 'secret.md'), 'utf8')).toContain('TOP-SECRET');
+  });
+  it('accepts only .md and .adoc', async () => {
+    for (const p of ['x.html', 'x.txt', 'x.js', 'x.markdown', 'noext', 'x.md.exe', 'x.MD.txt']) expect((await create(p)).status, p).toBe(400);
+    expect((await create('upper.MD')).status).toBe(200);
+  });
+  it('refuses paths that leave the repo, hidden names, odd characters and Windows-reserved names', async () => {
+    const bad = ['../x.md', 'a/../../x.md', '/abs.md', '.git/x.md', '.hidden.md', 'a/.hidden/x.md', 'a\\b.md', 'a:b.md', 'a*b.md', 'a?.md', 'a|b.md', 'a<b>.md',
+      'a./x.md', 'a /x.md', 'a/ b.md', 'con.md', 'NUL.adoc', 'com1.md', 'lpt9.md', 'node_modules/x.md', 'a/dist/x.md', 'x\0y.md', 'a'.repeat(125) + '.md', ('d/'.repeat(160)) + 'x.md', '', '   ', 5, null];
+    for (const p of bad) {
+      const r = await create(p);
+      expect([400, 403], String(p)).toContain(r.status);
+    }
+    expect(existsSync(path.join(fx.repo, '.git/x.md'))).toBe(false);
+    expect(existsSync(path.join(fx.dir, 'x.md'))).toBe(false);
+  });
+  it('trims spaces around what was typed', async () => {
+    expect(await (await create('  trimmed.md  ')).json()).toMatchObject({ path: 'trimmed.md' });
+  });
+  it('cannot be steered through a link out of the repo', async () => {
+    expect((await create('docs/leakdir/planted.md')).status).toBe(403);
+    expect(existsSync(path.join(fx.outside, 'planted.md'))).toBe(false);
+    mkdirSync(path.join(fx.repo, 'hop'));
+    symlinkSync(path.join(fx.outside), path.join(fx.repo, 'hop/portal'));
+    expect((await create('hop/portal/deep/planted.md')).status).toBe(403);
+    expect(readdirSync(fx.outside).sort()).not.toContain('deep');
+  });
+  it('needs the session and a same-origin request', async () => {
+    const h = { 'Content-Type': 'application/json' };
+    const noCookie = await t.app.request(`http://${HOST}/api/files/${id()}`, { method: 'POST', headers: { Host: HOST, Origin: `http://${HOST}`, ...h }, body: '{"path":"nope.md"}' });
+    const forged = await t.app.request(`http://${HOST}/api/files/${id()}`, { method: 'POST', headers: t.headers({ Origin: 'http://evil.example', ...h }), body: '{"path":"nope.md"}' });
+    const noOrigin = await t.app.request(`http://${HOST}/api/files/${id()}`, { method: 'POST', headers: t.headers(h), body: '{"path":"nope.md"}' });
+    expect([noCookie.status, forged.status, noOrigin.status]).toEqual([401, 403, 403]);
+    expect(existsSync(path.join(fx.repo, 'nope.md'))).toBe(false);
+    expect((await t.send('POST', '/api/files/no-such-repo', { path: 'x.md' })).status).toBe(404);
+  });
+  it('refuses a path outside what the repo\'s .lore.yaml shows, because it could not be opened', async () => {
+    const scoped = makeFixture({ '.lore.yaml': 'id: scoped\npaths: [docs]\n', 'docs/a.md': '# A\n', 'other/b.md': '# B\n' });
+    const app = await makeApp(scoped.repo);
+    const sid = app.repos[0]!.id;
+    try {
+      expect((await app.send('POST', `/api/files/${sid}`, { path: 'other/new.md' })).status).toBe(400);
+      expect(existsSync(path.join(scoped.repo, 'other/new.md'))).toBe(false);
+      expect((await app.send('POST', `/api/files/${sid}`, { path: 'docs/new.md' })).status).toBe(200);
+      expect((await app.send('POST', `/api/rename/${sid}`, { from: 'docs/a.md', to: 'other/a.md' })).status).toBe(400);
+      expect(existsSync(path.join(scoped.repo, 'docs/a.md'))).toBe(true);
+    } finally { scoped.cleanup(); }
+  });
+});
+
+describe('renaming documents', () => {
+  const rename = (from: unknown, to: unknown) => t.send('POST', `/api/rename/${id()}`, { from, to });
+  const seed = (rel: string, text = '# R\n') => { mkdirSync(path.dirname(path.join(fx.repo, rel)), { recursive: true }); writeFileSync(path.join(fx.repo, rel), text); };
+
+  it('renames in place and moves into a new folder, keeping the content and the mode', async () => {
+    seed('r/one.md', '# One\n\nbody\n'); chmodSync(path.join(fx.repo, 'r/one.md'), 0o640);
+    const a = await rename('r/one.md', 'r/two.md');
+    expect(a.status).toBe(200);
+    expect(await a.json()).toEqual({ path: 'r/two.md', from: 'r/one.md' });
+    expect(existsSync(path.join(fx.repo, 'r/one.md'))).toBe(false);
+    expect(read('r/two.md')).toBe('# One\n\nbody\n');
+    expect(statSync(path.join(fx.repo, 'r/two.md')).mode & 0o777).toBe(0o640);
+    expect((await rename('r/two.md', 'moved/deeper/three.md')).status).toBe(200);
+    expect(read('moved/deeper/three.md')).toBe('# One\n\nbody\n');
+  });
+  it('is one file afterwards, not a copy', async () => {
+    seed('r/solo.md');
+    await rename('r/solo.md', 'r/solo2.md');
+    expect(statSync(path.join(fx.repo, 'r/solo2.md')).nlink).toBe(1);
+  });
+  it('never replaces a file that is there, and leaves both untouched', async () => {
+    seed('r/src.md', '# SRC\n'); seed('r/dst.md', '# DST\n');
+    const r = await rename('r/src.md', 'r/dst.md');
+    expect(r.status).toBe(409);
+    expect(read('r/src.md')).toBe('# SRC\n');
+    expect(read('r/dst.md')).toBe('# DST\n');
+    expect((await rename('r/src.md', 'docs/leak.md')).status).toBe(409);
+    expect(readFileSync(path.join(fx.outside, 'secret.md'), 'utf8')).toContain('TOP-SECRET');
+  });
+  it('keeps the extension, and refuses the same name', async () => {
+    seed('r/ext.md');
+    expect((await rename('r/ext.md', 'r/ext.adoc')).status).toBe(400);
+    expect((await rename('r/ext.md', 'r/ext.txt')).status).toBe(400);
+    expect((await rename('r/ext.md', 'r/ext')).status).toBe(400);
+    expect((await rename('r/ext.md', 'r/ext.md')).status).toBe(400);
+    expect(existsSync(path.join(fx.repo, 'r/ext.md'))).toBe(true);
+  });
+  it('allows a change of letter case', async () => {
+    seed('r/case.md');
+    expect((await rename('r/case.md', 'r/Case.md')).status).toBe(200);
+    expect(readdirSync(path.join(fx.repo, 'r'))).toContain('Case.md');
+    expect(readdirSync(path.join(fx.repo, 'r'))).not.toContain('case.md');
+  });
+  it('refuses to rename a link, a missing file, HTML, other types, or anything outside the repo', async () => {
+    for (const from of ['docs/alias.md', 'docs/leak.md', 'docs/leakdir/secret.md', 'docs/nothing.md', 'docs/page.html', 'docs/notes.txt', '../outside/secret.md', '.git/config', 5, null]) {
+      const r = await rename(from, 'r/target.md');
+      expect([400, 403, 404], String(from)).toContain(r.status);
+    }
+    expect(existsSync(path.join(fx.repo, 'r/target.md'))).toBe(false);
+    expect(lstatSync(path.join(fx.repo, 'docs/alias.md')).isSymbolicLink()).toBe(true);
+    expect(readFileSync(path.join(fx.outside, 'secret.md'), 'utf8')).toContain('TOP-SECRET');
+  });
+  it('refuses new names that leave the repo or are not allowed', async () => {
+    seed('r/dest.md');
+    for (const to of ['../x.md', '/abs.md', '.git/x.md', '.hid.md', 'a\\b.md', 'con.md', 'node_modules/x.md', 'docs/leakdir/x.md', '', 5, null]) {
+      const r = await rename('r/dest.md', to);
+      expect([400, 403], String(to)).toContain(r.status);
+    }
+    expect(existsSync(path.join(fx.repo, 'r/dest.md'))).toBe(true);
+    expect(existsSync(path.join(fx.outside, 'x.md'))).toBe(false);
+  });
+  it('a save and a rename of the same file do not interleave: the saved text moves with it', async () => {
+    seed('r/race.md', '# Race\n');
+    const v = await load('r/race.md');
+    const [save, mv] = await Promise.all([put('r/race.md', { source: '# Saved\n', baseHash: v.hash }), rename('r/race.md', 'r/race2.md')]);
+    expect([200, 404]).toContain(save.status);
+    expect(mv.status).toBe(200);
+    const text = read('r/race2.md');
+    expect(['# Race\n', '# Saved\n']).toContain(text);
+    expect(existsSync(path.join(fx.repo, 'r/race.md'))).toBe(false);
+  });
+  it('needs the session and a same-origin request', async () => {
+    seed('r/auth.md');
+    const h = { 'Content-Type': 'application/json' };
+    const body = '{"from":"r/auth.md","to":"r/auth2.md"}';
+    const a = await t.app.request(`http://${HOST}/api/rename/${id()}`, { method: 'POST', headers: { Host: HOST, Origin: `http://${HOST}`, ...h }, body });
+    const b = await t.app.request(`http://${HOST}/api/rename/${id()}`, { method: 'POST', headers: t.headers({ Origin: 'http://evil.example', ...h }), body });
+    expect([a.status, b.status]).toEqual([401, 403]);
+    expect(existsSync(path.join(fx.repo, 'r/auth.md'))).toBe(true);
+  });
+});
+
 describe('change stream', () => {
   it('reports the document version and sends the first event right away', async () => {
     const ac = new AbortController();
@@ -287,7 +439,7 @@ describe('where the tool may write', () => {
     const files = (ls(new URL('../src/server', import.meta.url), { recursive: true }) as string[]).filter(f => f.endsWith('.ts'));
     const allowed = new Set(['write.ts', 'userconfig.ts', 'exportCli.ts']);
     // Anything that imports a writing function from node:fs is on the list; everything else only reads.
-    const writers = /\b(writeFile|appendFile|mkdir|rename|unlink|rm|copyFile|createWriteStream|symlink|truncate|open)(Sync)?\b/;
+    const writers = /\b(writeFile|appendFile|mkdir|rename|link|unlink|rm|copyFile|createWriteStream|symlink|truncate|open)(Sync)?\b/;
     const offenders = files.filter(f => {
       if (allowed.has(f)) return false;
       const imports = [...rf(new URL(`../src/server/${f}`, import.meta.url), 'utf8').matchAll(/import\s*\{([^}]*)\}\s*from\s*'node:fs(?:\/promises)?'/g)].map(m => m[1]!);

@@ -3,11 +3,12 @@
 //   saveImage     adds a new image file, never replacing one
 // Both go through resolveSafe or an equivalent check, so nothing outside the repo or inside .git is touched.
 import { createHash, randomBytes } from 'node:crypto';
-import { chmod, lstat, mkdir, open, readFile, realpath, rename, stat, unlink } from 'node:fs/promises';
+import { chmod, link, lstat, mkdir, open, readFile, realpath, rename, stat, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { DEFAULT_IMAGE_FOLDER, parseImageFolder } from '../shared/imageFolder.ts';
 import { MAX_DOC_BYTES, docKind } from './kinds.ts';
 import { PathError, inside, parseRelPath, resolveSafe } from './paths.ts';
+import { SKIP_DIRS } from './repos.ts';
 
 export const MAX_IMAGE_BYTES = 10_000_000;
 
@@ -159,4 +160,99 @@ export async function saveImage(rootReal: string, docRel: string, bytes: Buffer,
     }
   }
   throw new PathError('Could not find a free file name');
+}
+
+// ---- New and renamed documents ----
+
+const NEW_EXTENSIONS = new Set(['.md', '.adoc']);
+const BAD_NAME = /[\0-\x1f\\:*?"<>|]/;
+const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;     // not usable as names on Windows
+
+/**
+ * Checks a path typed by a person for a document that does not exist yet. It must stay inside the repo, be
+ * visible to the sidebar (no hidden or build folders), and be a name that works on every platform.
+ * Returns the cleaned segments.
+ */
+export function documentSegments(input: unknown): string[] {
+  if (typeof input !== 'string' || !input.trim()) throw new PathError('Give a file name, such as guide/setup.md');
+  if (input.length > 300) throw new PathError('That path is too long');
+  const segments = parseRelPath(input.trim());                  // rejects .., .git, absolute paths and backslashes
+  if (segments.length === 0) throw new PathError('Give a file name, such as guide/setup.md');
+  for (const seg of segments) {
+    if (seg.length > 120) throw new PathError('A name in that path is too long');
+    if (seg.startsWith('.')) throw new PathError('Names cannot start with a dot: hidden files and folders are not shown');
+    if (BAD_NAME.test(seg) || /[ .]$/.test(seg) || /^\s/.test(seg)) throw new PathError(`"${seg}" has characters that are not allowed in a file name`);
+    if (RESERVED.test(seg)) throw new PathError(`"${seg}" is a reserved name on Windows`);
+  }
+  if (segments.slice(0, -1).some(s => SKIP_DIRS.has(s))) throw new PathError('Folders such as node_modules, build and dist are not shown, so documents cannot go there');
+  return segments;
+}
+
+const titleFrom = (file: string) => {
+  const words = file.replace(/\.[^.]*$/, '').replace(/[-_]+/g, ' ').trim();
+  return words ? words[0]!.toUpperCase() + words.slice(1) : 'Untitled';
+};
+
+/** Creates a new, small Markdown or AsciiDoc document. It never replaces a file that is already there. */
+export async function createDocument(rootReal: string, input: unknown) {
+  const segments = documentSegments(input);
+  const file = segments.at(-1)!;
+  const ext = path.extname(file).toLowerCase();
+  if (!NEW_EXTENSIONS.has(ext)) throw new PathError('A new document must end in .md or .adoc');
+  const dir = await ensureFolder(rootReal, segments.slice(0, -1));
+  const target = path.join(dir, file);
+  const first = ext === '.md' ? `# ${titleFrom(file)}\n` : `= ${titleFrom(file)}\n`;
+  let handle;
+  try {
+    handle = await open(target, 'wx', 0o644);                    // fails if anything is there, even a link
+    await handle.writeFile(first, 'utf8');
+    await handle.sync();
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'EEXIST') throw new PathError('A file with that name already exists', 409);
+    throw e;
+  } finally { await handle?.close(); }
+  return { path: segments.join('/'), kind: ext === '.md' ? 'markdown' as const : 'asciidoc' as const, source: first, hash: hashSource(first) };
+}
+
+/**
+ * Renames or moves an existing document. The extension must stay the same, a link cannot be renamed, and nothing
+ * is ever replaced: the new name is claimed with a hard link first, and the old one removed only once that worked.
+ * Links in other documents are not updated.
+ */
+export async function renameDocument(rootReal: string, fromInput: unknown, toInput: unknown) {
+  if (typeof fromInput !== 'string') throw new PathError('Say which document to rename');
+  const { abs, rel: fromSafe } = await resolveSafe(rootReal, fromInput);
+  editableKind(fromSafe);
+  // resolveSafe follows links; renaming a link would move whatever it points at, so refuse.
+  const lexical = path.join(rootReal, ...parseRelPath(fromInput));
+  if ((await lstat(lexical)).isSymbolicLink()) throw new PathError('A link cannot be renamed here', 403);
+
+  const segments = documentSegments(toInput);
+  const file = segments.at(-1)!;
+  if (path.extname(file).toLowerCase() !== path.extname(fromSafe).toLowerCase()) throw new PathError(`The new name must keep the ${path.extname(fromSafe)} extension`);
+  const toRel = segments.join('/');
+  if (toRel === fromSafe) throw new PathError('That is already its name');
+
+  return serial(abs, async () => {
+    const dir = await ensureFolder(rootReal, segments.slice(0, -1));
+    const target = path.join(dir, file);
+    const there = await lstat(target).catch(() => null);
+    if (there) {
+      // Only a change of letter case on a case-insensitive disk is allowed to land on "itself".
+      const same = await realpath(target).then(r => r === abs, () => false);
+      if (!same) throw new PathError('A file with that name already exists', 409);
+      await rename(abs, target);
+    } else {
+      try { await link(abs, target); await unlink(abs); }
+      catch (e) {
+        const code = (e as NodeJS.ErrnoException).code;
+        if (code === 'EEXIST') throw new PathError('A file with that name already exists', 409);
+        if (!['EPERM', 'ENOTSUP', 'EXDEV', 'EMLINK', 'ENOSYS', 'EACCES'].includes(code ?? '')) throw e;
+        // This disk cannot make hard links: fall back to a plain rename, having just checked the name is free.
+        if (await lstat(target).catch(() => null)) throw new PathError('A file with that name already exists', 409);
+        await rename(abs, target);
+      }
+    }
+    return { path: toRel, from: fromSafe };
+  });
 }

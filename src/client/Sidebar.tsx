@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { TreeNode } from '../shared/api.ts';
 import { treeFiles } from '../shared/tree.ts';
 import { viewUrl } from './api.ts';
-import { FileIcon, FolderIcon, SearchIcon } from './icons.tsx';
+import { FileIcon, FolderIcon, PlusIcon, SearchIcon } from './icons.tsx';
 
 interface Props {
   repo: string;
@@ -13,9 +13,10 @@ interface Props {
   onFilter: (v: string) => void;
   onToggle: (path: string) => void;
   onNavigate: (url: string) => void;
+  onNew: () => void;
 }
 
-export function Sidebar({ repo, tree, current, open, filter, onFilter, onToggle, onNavigate }: Props) {
+export function Sidebar({ repo, tree, current, open, filter, onFilter, onToggle, onNavigate, onNew }: Props) {
   const matches = useMemo(() => {
     const q = filter.trim().toLowerCase();
     return q ? treeFiles(tree).filter(f => f.path.toLowerCase().includes(q)) : null;
@@ -43,9 +44,12 @@ export function Sidebar({ repo, tree, current, open, filter, onFilter, onToggle,
 
   return (
     <>
+      <div className="filter-row">
       <div className="filter">
         <SearchIcon />
         <input type="search" placeholder="Filter files" value={filter} onChange={e => onFilter(e.target.value)} aria-label="Filter files" />
+      </div>
+        <button className="icon new-doc" onClick={onNew} aria-label="New document" title="New document"><PlusIcon /></button>
       </div>
       <nav className="tree" aria-label="Documents">
         {matches

@@ -40,6 +40,8 @@ export const api = {
   git: (repo: string) => get<GitState | null>(`/api/git/${encodeURIComponent(repo)}`),
   imageFolder: () => get<{ folder: string; default: string }>('/api/settings/images'),
   setImageFolder: (folder: string | null) => send<{ folder: string; default: string }>('PUT', '/api/settings/images', { folder }),
+  createFile: (repo: string, path: string) => send<{ path: string; kind: 'markdown' | 'asciidoc' }>('POST', `/api/files/${encodeURIComponent(repo)}`, { path }),
+  renameFile: (repo: string, from: string, to: string) => send<{ path: string; from: string }>('POST', `/api/rename/${encodeURIComponent(repo)}`, { from, to }),
   search: (q: string, repo?: string) => get<SearchResponse>(`/api/search?q=${encodeURIComponent(q)}${repo ? `&repo=${encodeURIComponent(repo)}` : ''}`),
   source: (repo: string, path: string) => get<SourceResponse>(`/api/source/${encodeURIComponent(repo)}/${enc(path)}`),
   preview: (repo: string, path: string, source: string) => send<DocResponse>('POST', `/api/preview/${encodeURIComponent(repo)}/${enc(path)}`, { source }),

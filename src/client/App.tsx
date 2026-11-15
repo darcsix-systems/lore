@@ -5,6 +5,7 @@ import { ApiError, api, exportPdf, parseLocation, viewUrl, watchChanges, type Pd
 import { DocView } from './DocView.tsx';
 import { EditPane, type EditPaneHandle } from './EditPane.tsx';
 import { GitChip } from './GitChip.tsx';
+import { PathPrompt } from './PathPrompt.tsx';
 import { EditIcon, FolderIcon, MenuIcon, PaletteIcon, PdfIcon, RefreshIcon, SearchIcon } from './icons.tsx';
 import { RepoPanel } from './RepoPanel.tsx';
 import { SearchPanel } from './SearchPanel.tsx';
@@ -42,6 +43,10 @@ export function App() {
   const [themePanel, setThemePanel] = useState(false);
   const [repoPanel, setRepoPanel] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [prompt, setPrompt] = useState<null | 'new' | 'rename'>(null);
+  const [renamed, setRenamed] = useState<{ path: string; text: string } | null>(null);
+  // A document that was just created opens straight in the editor once it has loaded.
+  const openInEditor = useRef<{ repo: string; path: string } | null>(null);
   // A search result opened a document and wants a particular heading in view once it has loaded.
   const jump = useRef<{ repo: string; path: string; heading: string } | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -191,8 +196,13 @@ export function App() {
     });
   }, [repoId, loc.path, ready]);
 
-  // A note about an export belongs to the document it was made from.
-  useEffect(() => { setExported(null); }, [repoId, loc.path]);
+  // A note about an export or a rename belongs to the document it was made from.
+  useEffect(() => { setExported(null); setRenamed(r => (r && r.path === loc.path ? r : null)); }, [repoId, loc.path]);
+
+  useEffect(() => {
+    const want = openInEditor.current;
+    if (doc && want && doc.repo === want.repo && doc.path === want.path && doc.kind !== 'html') { openInEditor.current = null; setEditing(true); }
+  }, [doc]);
 
   const makePdf = useCallback(async () => {
     if (!repoId || !loc.path || exporting) return;
@@ -241,7 +251,7 @@ export function App() {
           </div>
         </div>
         {repoId && <Sidebar repo={repoId} tree={tree} current={loc.path} open={open} filter={filter} onFilter={setFilter}
-          onToggle={p => setOpen(o => { const n = new Set(o); n.has(p) ? n.delete(p) : n.add(p); return n; })} onNavigate={navigate} />}
+          onToggle={p => setOpen(o => { const n = new Set(o); n.has(p) ? n.delete(p) : n.add(p); return n; })} onNavigate={navigate} onNew={() => setPrompt('new')} />}
       </aside>
       {menu && <div className="scrim" onClick={() => setMenu(false)} />}
 
@@ -254,6 +264,8 @@ export function App() {
           <GitChip git={git} />
           <button className="icon" onClick={() => setSearching(true)} aria-label="Search documents" title="Search (Ctrl+K)"><SearchIcon /></button>
           {doc && doc.kind !== 'html' && !editing &&
+            <button className="chip button" onClick={() => setPrompt('rename')} title="Rename or move this document">Rename</button>}
+          {doc && doc.kind !== 'html' && !editing &&
             <button className="chip button" onClick={() => setEditing(true)} title="Edit this document with a live preview"><EditIcon />Edit</button>}
           <button className="chip button pdf-button" onClick={() => void makePdf()} disabled={!doc || exporting || !repoInfo?.isGit}
             title={!repoInfo?.isGit ? 'This folder is not a git repository, so a PDF could not be traced to its source' : 'Make a PDF in the official style. Uncommitted changes mark it DRAFT.'}>
@@ -265,6 +277,7 @@ export function App() {
 
         <div className={`scroll${editing ? ' editing' : ''}`}>
           {error && <div className="notice error" role="alert">{error}</div>}
+          {renamed && <div className="notice info" role="status" data-testid="rename-note">{renamed.text}</div>}
           {exported && (
             <div className={`notice ${exported.status === 'draft' ? 'warn' : 'info'}`} role="status" data-testid="pdf-note">
               <strong>{exported.filename}</strong> was made{exported.status === 'draft' ? ' and marked DRAFT, because it uses uncommitted changes.' : '.'}
@@ -304,6 +317,26 @@ export function App() {
         // Already on that document: it will not reload, so go to the heading now.
         if (jump.current && here.repo === target.repo && here.path === target.path && doc && doc.kind !== 'html') goToHeading(doc);
       }} onClose={() => setSearching(false)} onError={fail} />}
+      {prompt === 'new' && repoId && (
+        <PathPrompt title="New document" label="Path in this repository" submit="Create" hint="A Markdown (.md) or AsciiDoc (.adoc) file. Folders in the path are created if they do not exist."
+          initial={`${loc.path && loc.path.includes('/') ? loc.path.slice(0, loc.path.lastIndexOf('/') + 1) : ''}untitled.md`} onClose={() => setPrompt(null)}
+          onSubmit={async to => {
+            const made = await api.createFile(repoId, to);
+            openInEditor.current = { repo: repoId, path: made.path };
+            setPrompt(null); await loadTree(repoId);
+            navigate(viewUrl(repoId, made.path));
+          }} />
+      )}
+      {prompt === 'rename' && repoId && loc.path && (
+        <PathPrompt title="Rename or move" label="New path" submit="Rename" hint="Keep the extension. Links to this document from other documents are not updated; run lore check afterwards to find them."
+          initial={loc.path} onClose={() => setPrompt(null)}
+          onSubmit={async to => {
+            const moved = await api.renameFile(repoId, loc.path!, to);
+            setPrompt(null); await loadTree(repoId);
+            navigate(viewUrl(repoId, moved.path), true);
+            setRenamed({ path: moved.path, text: `Renamed ${moved.from} to ${moved.path}. Links from other documents are not updated; run lore check to find them.` });
+          }} />
+      )}
       {repoPanel && <RepoPanel repos={repos} onRepos={setRepos} onOpen={id => { navigate(`/view/${encodeURIComponent(id)}`); setRepoPanel(false); }} onClose={() => setRepoPanel(false)} />}
       {themePanel && themeState && <ThemePanel state={themeState} onState={setThemeState} onPreview={setPreview} onClose={() => { setPreview(null); setThemePanel(false); }} />}
 
