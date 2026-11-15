@@ -1,4 +1,4 @@
-// `docs export <file> [-o out.pdf] [--strict]`: the same exporter the app's PDF button uses.
+// `lore export <file> [-o out.pdf] [--strict]`: the same exporter the app's PDF button uses.
 import { mkdir, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +7,7 @@ import { exportDocument } from './pdf/export.ts';
 import { loadPdfTeam } from './pdf/team.ts';
 import { RepoRegistry } from './repos.ts';
 
-const USAGE = 'usage: docs export <file> [-o out.pdf] [--strict]';
+const USAGE = 'usage: lore export <file> [-o out.pdf] [--strict]';
 
 async function main(argv: string[]) {
   let input: string | undefined, output: string | undefined, strict = false;
@@ -28,7 +28,7 @@ async function main(argv: string[]) {
   const repo = registry.repos[0];
   if (!repo) throw new PdfError(`${input} is not in a folder that can be opened`, 400);
   const rel = path.relative(repo.root, file).split(path.sep).join('/');
-  const team = await loadPdfTeam(process.env.DOCS_TOOL_TEAM_FILE ?? fileURLToPath(new URL('../../config/team.yaml', import.meta.url)));
+  const team = await loadPdfTeam(process.env.LORE_TEAM_FILE ?? fileURLToPath(new URL('../../config/team.yaml', import.meta.url)));
 
   const result = await exportDocument({ name: repo.name, root: repo.root, hasId: repo.hasId }, rel, { team, strict });
   // The PDF goes where the person says, and by default into the folder they ran the command from, never next to the source.

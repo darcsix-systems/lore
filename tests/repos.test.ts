@@ -28,10 +28,10 @@ const makeRepo = (parent: string, name: string, files: Record<string, string> = 
 };
 const json = async (res: Response) => (await res.json()) as any;
 
-describe('.docs.yaml', () => {
+describe('.lore.yaml', () => {
   it('gives a repo a stable id, and the folder name is only a fallback', async () => {
     const d = scratch();
-    const a = makeRepo(d, 'checkout-one', { 'README.md': '# a', '.docs.yaml': 'id: platform-docs\n' });
+    const a = makeRepo(d, 'checkout-one', { 'README.md': '# a', '.lore.yaml': 'id: platform-docs\n' });
     const b = makeRepo(d, 'Some Folder');
     const reg = new RepoRegistry({ current: a, session: [b] });
     await reg.refresh();
@@ -39,29 +39,29 @@ describe('.docs.yaml', () => {
   });
   it('ignores an invalid id and anything it does not know about', async () => {
     const d = scratch();
-    const a = makeRepo(d, 'plain', { 'README.md': '# a', '.docs.yaml': 'id: "../../etc"\ntheme: evil\npdf:\n  organisation: X\nrun: rm -rf /\n' });
+    const a = makeRepo(d, 'plain', { 'README.md': '# a', '.lore.yaml': 'id: "../../etc"\ntheme: evil\npdf:\n  organisation: X\nrun: rm -rf /\n' });
     const reg = new RepoRegistry({ current: a });
     await reg.refresh();
     expect(reg.repos[0]).toMatchObject({ id: 'plain', hasId: false, scope: [] });
   });
   it('survives a hostile yaml file', async () => {
     const d = scratch();
-    const a = makeRepo(d, 'bomb', { 'README.md': '# a', '.docs.yaml': 'a: &a [x, x]\nid: *a\npaths: *a\n' });
+    const a = makeRepo(d, 'bomb', { 'README.md': '# a', '.lore.yaml': 'a: &a [x, x]\nid: *a\npaths: *a\n' });
     const reg = new RepoRegistry({ current: a });
     await reg.refresh();
     expect(reg.repos[0]!.id).toBe('bomb');
   });
   it('keeps two repos with the same id apart', async () => {
     const d = scratch();
-    const a = makeRepo(d, 'a', { 'README.md': '# a', '.docs.yaml': 'id: same\n' });
-    const b = makeRepo(d, 'b', { 'README.md': '# b', '.docs.yaml': 'id: same\n' });
+    const a = makeRepo(d, 'a', { 'README.md': '# a', '.lore.yaml': 'id: same\n' });
+    const b = makeRepo(d, 'b', { 'README.md': '# b', '.lore.yaml': 'id: same\n' });
     const reg = new RepoRegistry({ current: a, session: [b] });
     await reg.refresh();
     expect(reg.repos.map(r => r.id)).toEqual(['same', 'same-2']);
   });
   it('limits the tree to the paths it lists', async () => {
     const d = scratch();
-    const a = makeRepo(d, 'scoped', { 'docs/guide.md': '# g', 'docs/deep/more.md': '# m', 'notes/private.md': '# p', 'README.md': '# r', '.docs.yaml': 'paths: ["docs/**"]\n' });
+    const a = makeRepo(d, 'scoped', { 'docs/guide.md': '# g', 'docs/deep/more.md': '# m', 'notes/private.md': '# p', 'README.md': '# r', '.lore.yaml': 'paths: ["docs/**"]\n' });
     const t = await makeApp(a);
     const tree = await json(await t.get(`/api/tree/${t.repos[0]!.id}`));
     expect(JSON.stringify(tree)).toContain('guide.md');
@@ -129,7 +129,7 @@ describe('team repos', () => {
   });
   it('stops listing it once a local repo has that id, wherever it was found', async () => {
     const d = scratch();
-    const local = makeRepo(d, 'whatever-name', { 'README.md': '# x', '.docs.yaml': 'id: platform-docs\n' });
+    const local = makeRepo(d, 'whatever-name', { 'README.md': '# x', '.lore.yaml': 'id: platform-docs\n' });
     const reg = new RepoRegistry({ current: makeRepo(d, 'mine'), settings: async () => ({ repos: [local], workspace: null }), team });
     await reg.refresh();
     expect(reg.notCloned).toEqual([]);
@@ -217,8 +217,8 @@ describe('managing repos through the API', () => {
     const t = await makeApp(makeRepo(d, 'main-repo'));
     const other = makeRepo(d, 'other');
     const post = (headers: Record<string, string>) => t.app.request('http://127.0.0.1:4321/api/repos', { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify({ path: other }) });
-    expect((await post({ Host: '127.0.0.1:4321', Cookie: `docs_session=${t.session}` })).status).toBe(403);
-    expect((await post({ Host: '127.0.0.1:4321', Cookie: `docs_session=${t.session}`, Origin: 'http://evil.example' })).status).toBe(403);
+    expect((await post({ Host: '127.0.0.1:4321', Cookie: `lore_session=${t.session}` })).status).toBe(403);
+    expect((await post({ Host: '127.0.0.1:4321', Cookie: `lore_session=${t.session}`, Origin: 'http://evil.example' })).status).toBe(403);
     expect((await post({ Host: '127.0.0.1:4321', Origin: 'http://127.0.0.1:4321' })).status).toBe(401);
     expect(t.registry.repos).toHaveLength(1);
   });
@@ -268,7 +268,7 @@ describe('repo:// links', () => {
         '[noid](repo:///etc/passwd.md)',
       ].join('\n\n'),
     });
-    const other = makeRepo(d, 'platform-checkout', { 'guide/start.md': '# Start', 'guide/data.json': '{}', '.docs.yaml': 'id: platform-docs\n' });
+    const other = makeRepo(d, 'platform-checkout', { 'guide/start.md': '# Start', 'guide/data.json': '{}', '.lore.yaml': 'id: platform-docs\n' });
     const t = await makeApp(here, { extra: [other], team: [{ id: 'team-only', url: 'https://gitlab.example.com/acme/t.git' }] });
     const html = ((await json(await t.get('/api/doc/here/README.md'))).html) as string;
     const anchor = (text: string) => html.match(new RegExp(`<a[^>]*>${text}</a>`))![0];

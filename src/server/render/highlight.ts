@@ -4,7 +4,7 @@ import { toString } from 'hast-util-to-string';
 import { bundledLanguages, createCssVariablesTheme, createHighlighter } from 'shiki';
 
 // The highlighter colours code with CSS variables, so the active theme decides the palette.
-const theme = createCssVariablesTheme({ name: 'docs', variablePrefix: '--shiki-', fontStyle: true });
+const theme = createCssVariablesTheme({ name: 'lore', variablePrefix: '--shiki-', fontStyle: true });
 let highlighter: ReturnType<typeof createHighlighter> | null = null;
 const getHighlighter = () => (highlighter ??= createHighlighter({ themes: [theme], langs: [] }));
 
@@ -33,7 +33,7 @@ export function highlightCode() {
       jobs.push(async () => {
         const hl = await getHighlighter();
         await hl.loadLanguage(lang as keyof typeof bundledLanguages);
-        const out = hl.codeToHast(toString(code).replace(/\n$/, ''), { lang, theme: 'docs' });
+        const out = hl.codeToHast(toString(code).replace(/\n$/, ''), { lang, theme: 'lore' });
         const shikiPre = out.children[0] as Element;
         shikiPre.properties = { className: ['shiki'], dataLang: lang };
         parent.children[index] = shikiPre as RootContent as Element;

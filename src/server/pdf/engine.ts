@@ -14,16 +14,16 @@ export function enginePath(): string {
 
 export async function launchEngine(): Promise<Browser> {
   const executablePath = enginePath();
-  if (!existsSync(executablePath)) throw new PdfError('The PDF engine is not installed. Run ./install.sh (or docs doctor to see what is missing).', 503);
+  if (!existsSync(executablePath)) throw new PdfError('The PDF engine is not installed. Run ./install.sh (or lore doctor to see what is missing).', 503);
   try {
     return await puppeteer.launch({
       executablePath, headless: 'shell',
       // These keep text layout the same from machine to machine.
-      args: ['--font-render-hinting=none', '--disable-lcd-text', '--force-device-scale-factor=1', ...(process.env.DOCS_NO_SANDBOX ? ['--no-sandbox'] : [])],
+      args: ['--font-render-hinting=none', '--disable-lcd-text', '--force-device-scale-factor=1', ...(process.env.LORE_NO_SANDBOX ? ['--no-sandbox'] : [])],
     });
   } catch (e) {
-    const root = process.getuid?.() === 0 && !process.env.DOCS_NO_SANDBOX;
-    throw new PdfError(root ? 'The PDF engine will not run as root. In a container, set DOCS_NO_SANDBOX=1.' : `The PDF engine could not start: ${(e as Error).message.split('\n')[0]}`, 503);
+    const root = process.getuid?.() === 0 && !process.env.LORE_NO_SANDBOX;
+    throw new PdfError(root ? 'The PDF engine will not run as root. In a container, set LORE_NO_SANDBOX=1.' : `The PDF engine could not start: ${(e as Error).message.split('\n')[0]}`, 503);
   }
 }
 

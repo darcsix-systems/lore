@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// docs [dir] opens the viewer. docs check | docs doctor | docs export are described in PLAN.md.
+// lore [dir] opens the viewer. lore check | lore doctor | lore export are described in PLAN.md.
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { readFileSync } from 'node:fs';
@@ -39,15 +39,15 @@ async function doctor() {
   if (existsSync(engine)) {
     try {
       const puppeteer = (await import('puppeteer-core')).default;
-      const browser = await puppeteer.launch({ executablePath: engine, headless: 'shell', args: process.env.DOCS_NO_SANDBOX ? ['--no-sandbox'] : [] });
+      const browser = await puppeteer.launch({ executablePath: engine, headless: 'shell', args: process.env.LORE_NO_SANDBOX ? ['--no-sandbox'] : [] });
       const page = await browser.newPage();
       await page.setContent('<p>doctor</p>');
       const pdf = await page.pdf();
       await browser.close();
       check('PDF engine can print', pdf.length > 0, `${pdf.length} bytes`);
     } catch (e) {
-      const root = process.getuid?.() === 0 && !process.env.DOCS_NO_SANDBOX;
-      check('PDF engine can print', false, root ? 'Chrome will not run as root. In a container, set DOCS_NO_SANDBOX=1.' : e.message.split('\n')[0]);
+      const root = process.getuid?.() === 0 && !process.env.LORE_NO_SANDBOX;
+      check('PDF engine can print', false, root ? 'Chrome will not run as root. In a container, set LORE_NO_SANDBOX=1.' : e.message.split('\n')[0]);
     }
   }
   if (!ok) process.exitCode = 1;
@@ -66,6 +66,6 @@ else if (cmd === 'export') {
   needBuild(app);
   await import(app);
 } else {
-  console.error(`unknown command or directory: ${cmd}\nusage: docs [dir] [--repo <dir>] [--port <n>] [--no-open] | docs check [dir] | docs doctor | docs export <file>`);
+  console.error(`unknown command or directory: ${cmd}\nusage: lore [dir] [--repo <dir>] [--port <n>] [--no-open] | lore check [dir] | lore doctor | lore export <file>`);
   process.exitCode = 2;
 }

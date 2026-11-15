@@ -25,7 +25,7 @@ export async function main(argv: string[]) {
   const { port, open, theme } = args;
   const here = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
   const store = new UserConfigStore(userConfigDir());
-  const teamFile = process.env.DOCS_TOOL_TEAM_FILE ?? here('../../config/team.yaml');
+  const teamFile = process.env.LORE_TEAM_FILE ?? here('../../config/team.yaml');
   const team = await loadTeamRepos(teamFile);
   const pdfTeam = await loadPdfTeam(teamFile);
   const settings = async () => { const c = await store.read(); return { repos: c.repos ?? [], workspace: c.workspace ?? null }; };
@@ -40,7 +40,7 @@ export async function main(argv: string[]) {
   if (registry.repos.length === 0) throw new Error('no repositories found. Run docs inside a docs repo, or give a directory.');
   let listening = port;
   // `npm run dev` fixes the login link and session so a restart doesn't sign the browser out. Both must be long and given together.
-  const devToken = process.env.DOCS_DEV_TOKEN, devSession = process.env.DOCS_DEV_SESSION;
+  const devToken = process.env.LORE_DEV_TOKEN, devSession = process.env.LORE_DEV_SESSION;
   const dev = devToken && devSession && devToken.length >= 32 && devSession.length >= 32 ? { token: devToken, session: devSession } : {};
   const { app, token } = createApp({
     ...dev,

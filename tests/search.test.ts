@@ -13,7 +13,7 @@ const paths = async (q: string, repo?: string) => (await search(q, repo)).result
 
 beforeAll(async () => {
   fx = makeFixture({
-    '.docs.yaml': 'id: main-docs\n',
+    '.lore.yaml': 'id: main-docs\n',
     'guide/deploy.md': '---\ntitle: Deploying the platform\n---\n\n# Deploy\n\nRun the kubernetes rollout with `kubectl apply`.\n\n## Rollback\n\nUse the previous release.\n',
     'guide/arch.adoc': '= Architecture Overview\n\n== Queues\n\nMessages pass through the broker before storage.\n\n[source,js]\n----\nconst unusualIdentifier = 1;\n----\n',
     'reference/notes.html': '<html><head><title>Release notes</title><style>.zzstyle{}</style><script>var zzscript = 1</script></head><body><h1>Notes</h1><p>Fixed the &amp; handling of tea&shy;pots.</p></body></html>',
@@ -22,7 +22,7 @@ beforeAll(async () => {
   });
   writeFileSync(path.join(fx.outside, 'secret.md'), '# Secret\n\nTOP-SECRET-OUTSIDE needle\n');
   link(path.join(fx.outside, 'secret.md'), path.join(fx.repo, 'guide/leak.md'));
-  other = makeFixture({ '.docs.yaml': 'id: other-docs\n', 'faq.md': '# FAQ\n\nHow do I roll back a kubernetes deploy?\n' });
+  other = makeFixture({ '.lore.yaml': 'id: other-docs\n', 'faq.md': '# FAQ\n\nHow do I roll back a kubernetes deploy?\n' });
   t = await makeApp(fx.repo, [other.repo]);
 });
 afterAll(() => { fx.cleanup(); other.cleanup(); });

@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
-# Installs or updates docs-tool on Linux and macOS. Safe to re-run.
-# DOCS_TOOL_BIN_DIR       where to link the docs command (default ~/.local/bin)
-# DOCS_TOOL_ENGINE_MIRROR alternative download host for the PDF engine
+# Installs or updates lore on Linux and macOS. Safe to re-run.
+# LORE_BIN_DIR       where to link the lore command (default ~/.local/bin)
+# LORE_ENGINE_MIRROR alternative download host for the PDF engine
 set -eu
 cd "$(dirname "$0")"
 
@@ -26,19 +26,19 @@ npm run build --silent >/dev/null
 build=$(node -p 'require("./engine.json").buildId')
 browser=$(node -p 'require("./engine.json").browser')
 echo "Installing PDF engine $browser $build..."
-if [ -n "${DOCS_TOOL_ENGINE_MIRROR:-}" ]; then
-  npx --no-install browsers install "$browser@$build" --path .engine --base-url "$DOCS_TOOL_ENGINE_MIRROR" >/dev/null
+if [ -n "${LORE_ENGINE_MIRROR:-}" ]; then
+  npx --no-install browsers install "$browser@$build" --path .engine --base-url "$LORE_ENGINE_MIRROR" >/dev/null
 else
   npx --no-install browsers install "$browser@$build" --path .engine >/dev/null
 fi
 
-bin_dir=${DOCS_TOOL_BIN_DIR:-$HOME/.local/bin}
+bin_dir=${LORE_BIN_DIR:-$HOME/.local/bin}
 mkdir -p "$bin_dir"
-ln -sf "$(pwd)/bin/docs.mjs" "$bin_dir/docs"
+ln -sf "$(pwd)/bin/lore.mjs" "$bin_dir/lore"
 
-node bin/docs.mjs doctor
+node bin/lore.mjs doctor
 
 case ":$PATH:" in
-  *":$bin_dir:"*) echo 'Installed. Run: docs' ;;
-  *) echo "Installed. Add $bin_dir to your PATH to use the docs command." ;;
+  *":$bin_dir:"*) echo 'Installed. Run: lore' ;;
+  *) echo "Installed. Add $bin_dir to your PATH to use the lore command." ;;
 esac

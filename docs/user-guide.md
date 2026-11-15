@@ -2,7 +2,7 @@
 
 ## Opening documents
 
-Run `docs` inside a git repository and your browser opens on its README. The sidebar lists the Markdown, AsciiDoc and HTML documents in the repo; the box above it filters the list by file name. A list of headings for the open document sits on the right.
+Run `lore` inside a git repository and your browser opens on its README. The sidebar lists the Markdown, AsciiDoc and HTML documents in the repo; the box above it filters the list by file name. A list of headings for the open document sits on the right.
 
 - **Markdown** and **AsciiDoc** are rendered in your theme. Both support tables, admonitions, code highlighting, maths (KaTeX) and Mermaid diagrams.
 - **HTML** files are shown as their author wrote them, inside a sandbox with scripts and remote resources turned off. They are not themed.
@@ -37,14 +37,14 @@ The folder icon beside the repo name opens the repository panel.
 
 | Where it comes from | Lasts |
 |---|---|
-| The folder you ran `docs` in | That run |
+| The folder you ran `lore` in | That run |
 | `--repo <dir>` or **Open a folder for now** in the panel | Until you quit, unless you choose **Keep** |
 | Repos you kept, and a workspace folder | Until you remove them |
 | The team list (see [team setup](team-setup.md)) | Always shown. A repo you have not cloned appears as “Not cloned”, with the `git clone` command to copy |
 
 A **workspace** is a folder such as `~/work/docs`. Every git repo cloned directly inside it shows up automatically.
 
-Give a repo a stable name by adding a `.docs.yaml` at its root:
+Give a repo a stable name by adding a `.lore.yaml` at its root:
 
 ```yaml
 id: platform-docs
@@ -57,13 +57,13 @@ The id is what other documents use to link in: `[the API](repo://platform-docs/g
 
 The palette icon opens the theme panel. Pick a built-in theme, or copy one and change its colours, fonts and spacing with a live preview. A contrast check warns about text that is hard to read. Your themes are saved in your own settings folder and can be exported as files to share.
 
-A theme belongs to you, not to a document, so a repo cannot force its look on anyone. To try one for a single run: `docs --theme modern-light`.
+A theme belongs to you, not to a document, so a repo cannot force its look on anyone. To try one for a single run: `lore --theme modern-light`.
 
 Themes change the screen only. PDFs never use them.
 
 ## PDFs
 
-Click **PDF** or run `docs export guide/api.md`. The result has a cover page, contents with page numbers, running header and footer, bookmarks and a tagged structure for screen readers, always in the same style.
+Click **PDF** or run `lore export guide/api.md`. The result has a cover page, contents with page numbers, running header and footer, bookmarks and a tagged structure for screen readers, always in the same style.
 
 Every page carries a footer line, and the PDF's properties hold the same facts:
 
@@ -73,18 +73,18 @@ platform-docs · guide/api.md · main · v2.1 · 3f9a1c2e7b4d
 
 That is the repo, the file, the branch, the tag if the commit has exactly one, and the first 12 characters of the commit. To find the source of a PDF later, run `git show <commit>:<file>` in that repo.
 
-**DRAFT.** If the document, or any file it used (an include, an image), differs from the commit, the PDF is marked DRAFT: a large watermark across each page, and the cover and footer say so. That covers edited, staged, untracked and ignored files. Changes elsewhere in the repo do not count. In the app, a DRAFT PDF is still made, with a note saying why; `docs export --strict` refuses instead. If you have unsaved edits in the editor, the app offers to save first, because a PDF is made from the saved file.
+**DRAFT.** If the document, or any file it used (an include, an image), differs from the commit, the PDF is marked DRAFT: a large watermark across each page, and the cover and footer say so. That covers edited, staged, untracked and ignored files. Changes elsewhere in the repo do not count. In the app, a DRAFT PDF is still made, with a note saying why; `lore export --strict` refuses instead. If you have unsaved edits in the editor, the app offers to save first, because a PDF is made from the saved file.
 
 Notes:
 
 - The folder must be a git repository, otherwise the PDF could not be traced to its source.
 - HTML documents keep their own styling and get the footer and metadata, but no cover or contents. If they name fonts that are not bundled, the export warns that the result can differ by machine.
-- The PDF is written to your browser's downloads, or, for `docs export`, to `-o <file>` or the folder you ran it from. Never next to the source.
+- The PDF is written to your browser's downloads, or, for `lore export`, to `-o <file>` or the folder you ran it from. Never next to the source.
 - A hash from a commit you have not pushed can only be looked up on your machine. For a PDF that leaves the team, export from a tagged commit in the shared repo.
 
 ## Checking documents
 
-`docs check` renders every document in the repo and reports what would show up broken:
+`lore check` renders every document in the repo and reports what would show up broken:
 
 ```
 platform-docs: 23 documents
@@ -99,22 +99,22 @@ platform-docs: 23 documents
 It looks for links to documents and files that do not exist, links to headings that do not exist (in the same document or another), missing images, AsciiDoc includes that cannot be read, `repo://` links to repos that are not open, and Asciidoctor's own warnings. Remote images and repos that are not open are warnings.
 
 ```sh
-docs check                  # the repo you are in
-docs check ~/work/other     # another folder
-docs check --repo ../a      # add more repos to check
-docs check --strict         # warnings fail too
-docs check --json           # machine-readable
+lore check                  # the repo you are in
+lore check ~/work/other     # another folder
+lore check --repo ../a      # add more repos to check
+lore check --strict         # warnings fail too
+lore check --json           # machine-readable
 ```
 
 The exit status is 0 when clean, 1 when problems were found and 2 for a usage mistake, so it works in a pre-push hook or a CI job.
 
 ## Problems
 
-- **“Session ended”** means the page has no valid cookie. Run `docs` again and use the new link.
-- **“This link has already been used”**: the link works once. Run `docs` again.
-- **PDF fails to start in a container.** Chrome will not run as root. Set `DOCS_NO_SANDBOX=1`.
-- **Anything else:** `docs doctor`.
+- **“Session ended”** means the page has no valid cookie. Run `lore` again and use the new link.
+- **“This link has already been used”**: the link works once. Run `lore` again.
+- **PDF fails to start in a container.** Chrome will not run as root. Set `LORE_NO_SANDBOX=1`.
+- **Anything else:** `lore doctor`.
 
 ## Where your settings live
 
-`~/.config/docs-tool/` (`%APPDATA%\docs-tool` on Windows) holds `config.yaml` (chosen theme, kept repos, workspace) and `themes/`. These are the only files the app writes outside the documents you save. Delete the folder to reset everything.
+`~/.config/lore/` (`%APPDATA%\lore` on Windows) holds `config.yaml` (chosen theme, kept repos, workspace) and `themes/`. These are the only files the app writes outside the documents you save. Delete the folder to reset everything.

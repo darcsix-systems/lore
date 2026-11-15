@@ -15,7 +15,7 @@ const read = (rel: string) => readFileSync(path.join(fx.repo, rel), 'utf8');
 const put = (rel: string, body: unknown) => t.send('PUT', src(rel), body);
 const load = async (rel: string) => (await (await t.get(src(rel))).json()) as { source: string; hash: string };
 const upload = (rel: string, bytes: Buffer, name = 'shot.png', more: Record<string, string> = {}) =>
-  t.app.request(`http://${HOST}/api/image/${id()}/${rel}`, { method: 'POST', headers: t.headers({ Origin: `http://${HOST}`, 'Content-Type': 'image/png', 'X-Docs-Filename': name, ...more }), body: new Uint8Array(bytes) });
+  t.app.request(`http://${HOST}/api/image/${id()}/${rel}`, { method: 'POST', headers: t.headers({ Origin: `http://${HOST}`, 'Content-Type': 'image/png', 'X-Lore-Filename': name, ...more }), body: new Uint8Array(bytes) });
 
 beforeAll(async () => {
   fx = makeFixture({

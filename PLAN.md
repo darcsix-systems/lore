@@ -1,23 +1,23 @@
-# Docs Tool: Implementation Plan
+# Lore: Implementation Plan
 
 Revision 2. A local-first tool, kept in its own git repo, for viewing, authoring and exporting technical documentation (Markdown, AsciiDoc, HTML) held in any number of docs repos.
 
-`docs` and `docs-tool` are placeholder names.
+The tool is called Lore and its command is `lore`.
 
 ## 1. Approach
 
-Build a **local Node.js/TypeScript web app**. Each user clones the tool repo once and runs an install script, which puts a `docs` command on their PATH. Running it starts a server bound to `127.0.0.1` and opens the UI in their browser.
+Build a **local Node.js/TypeScript web app**. Each user clones the tool repo once and runs an install script, which puts a `lore` command on their PATH. Running it starts a server bound to `127.0.0.1` and opens the UI in their browser.
 
 ```
 cd ~/work/platform-docs
-docs                          # open this repo, plus configured repos
-docs --repo ../other-docs     # add a repo for this session only
-docs export guide.adoc -o guide.pdf
-docs check                    # broken links and includes
-docs doctor                   # verify prerequisites and install
+lore                          # open this repo, plus configured repos
+lore --repo ../other-docs     # add a repo for this session only
+lore export guide.adoc -o guide.pdf
+lore check                    # broken links and includes
+lore doctor                   # verify prerequisites and install
 ```
 
-**Distribution:** docs repos contain documentation only, plus an optional small `.docs.yaml`. The tool's history stays out of them. Updating is `git pull` in the tool repo followed by the install script.
+**Distribution:** docs repos contain documentation only, plus an optional small `.lore.yaml`. The tool's history stays out of them. Updating is `git pull` in the tool repo followed by the install script.
 
 **Git model:** the tool never changes a repo or touches the network through git. Users clone, fetch, switch branches, commit and push themselves. The tool reads the files on disk, so it shows whatever the user has checked out.
 
@@ -90,7 +90,7 @@ Typst is the only option that is truly deterministic, but it can't render HTML a
 - Show HTML in a sandboxed iframe without `allow-same-origin` or scripts. Disable JavaScript when exporting HTML to PDF.
 - Run Asciidoctor in `safe` mode with the base directory at the repo root, so `include::` is confined to the repo. Leave `allow-uri-read` off.
 - Resolve symlinks and reject paths that escape the repo root.
-- Never run code from a docs repo: no MDX, plugins or extensions. `.docs.yaml` can't set themes or PDF options.
+- Never run code from a docs repo: no MDX, plugins or extensions. `.lore.yaml` can't set themes or PDF options.
 - Block remote resources by default, in the UI and in PDFs. An HTML doc that depends on a remote stylesheet needs its host allowed in team config, or a local copy.
 - Render Mermaid with `securityLevel: strict`.
 
@@ -145,7 +145,7 @@ There is no render cache: output depends on which linked files exist, so a conte
 
 ```
 install.sh, install.ps1   installers
-bin/                      docs launcher
+bin/                      lore launcher
 config/team.yaml          team defaults
 themes/                   screen themes, default "modern-dark"
 pdf-style/                official PDF style
@@ -164,10 +164,10 @@ src/{server,server/render,server/pdf,client,shared}/
 1. Check Git and Node versions, and print per-OS install instructions if either is missing.
 2. Run `npm ci` and build the app.
 3. Download the pinned PDF engine.
-4. Link `docs` onto the PATH (`~/.local/bin`, or a user-level PATH entry on Windows).
-5. Run `docs doctor` to confirm, including a test PDF export. On minimal Linux installs this may report missing engine libraries such as `libnss3`.
+4. Link `lore` onto the PATH (`~/.local/bin`, or a user-level PATH entry on Windows).
+5. Run `lore doctor` to confirm, including a test PDF export. On minimal Linux installs this may report missing engine libraries such as `libnss3`.
 
-They don't install Node or Git themselves, because that needs admin rights and varies by machine. `docs` warns if the install is older than the tool repo's current commit.
+They don't install Node or Git themselves, because that needs admin rights and varies by machine. `lore` warns if the install is older than the tool repo's current commit.
 
 ## 6. Key designs
 
@@ -177,21 +177,21 @@ All repos are local folders. Later tiers add to earlier ones.
 
 | Tier | Stored in | Lifetime | Contains |
 |---|---|---|---|
-| Current | The directory `docs` is run from | That run | The enclosing git repo |
+| Current | The directory `lore` is run from | That run | The enclosing git repo |
 | Team | `config/team.yaml` in the tool repo | Committed | Repo IDs, clone URLs, default theme, PDF organisation details |
-| User | `~/.config/docs-tool/config.yaml` (`%APPDATA%` on Windows) | Persistent | Repo paths, a workspace folder to scan, personal theme |
+| User | `~/.config/lore/config.yaml` (`%APPDATA%` on Windows) | Persistent | Repo paths, a workspace folder to scan, personal theme |
 | Session | `--repo` flag or the UI's "Temporary" option | In memory, until exit | Repo paths |
 
 A team repo that isn't cloned locally appears as "Not cloned" with a `git clone` command to copy. The tool doesn't run it. Setting a workspace folder such as `~/work/docs` means any repo cloned there appears automatically. A session repo can be promoted to the user tier from the UI.
 
-An optional `.docs.yaml` in a docs repo gives it a stable identity and scope:
+An optional `.lore.yaml` in a docs repo gives it a stable identity and scope:
 
 ```yaml
 id: platform-docs
 paths: ["docs/**"]
 ```
 
-The ID is used for cross-repo links (`repo://platform-docs/guide.md`) and in PDF metadata. Without it, the tool falls back to the folder name, which can differ between machines. `docs doctor` and PDF export warn about this, because the audit trail relies on it.
+The ID is used for cross-repo links (`repo://platform-docs/guide.md`) and in PDF metadata. Without it, the tool falls back to the folder name, which can differ between machines. `lore doctor` and PDF export warn about this, because the audit trail relies on it.
 
 ```yaml
 # config/team.yaml
@@ -251,7 +251,7 @@ platform-docs · docs/guide.adoc · main · v2.1 · 3f9a1c2e7b4d
 
 | Field | Source | Notes |
 |---|---|---|
-| Repo | `.docs.yaml` ID | Name only, never a URL |
+| Repo | `.lore.yaml` ID | Name only, never a URL |
 | Path | Relative to repo root | Needed to identify which document |
 | Commit | `git rev-parse HEAD` | 12 characters in the footer, full hash embedded |
 | Branch | `git symbolic-ref` | "detached" if none |
@@ -266,7 +266,7 @@ To trace a PDF back to its source: `git show <hash>:<path>` in the named repo.
 | Unsaved edits in the editor | Same, or prompt to save first |
 | Untracked file | Same, because no commit contains it |
 | Folder isn't a git repo | Export refused, because the source can't be identified |
-| `docs export --strict` | Fails on any draft condition |
+| `lore export --strict` | Fails on any draft condition |
 
 The draft marker is what keeps the trail truthful: without it, a PDF could carry a hash that doesn't match its content. Unrelated changes elsewhere in the repo don't trigger it, because the render knows exactly which files the doc used.
 
@@ -281,10 +281,10 @@ Each phase ends with something usable. Sizes are relative.
 - *Exit:* a sample doc containing Mermaid and KaTeX gives an acceptable PDF (done), and the cross-platform difference is measured (Linux only so far).
 
 **Phase 1: Secure viewer (M).** Complete on Linux. Windows 11 and macOS are untested.
-- Installer, `docs` command, `docs doctor`, server, session auth, file tree.
+- Installer, `lore` command, `lore doctor`, server, session auth, file tree.
 - Pipeline for all three formats, with `modern-dark`, TOC, deep links, Shiki, KaTeX, Mermaid.
 - Read-only git status display. Security test fixtures.
-- *Exit:* a team member installs the tool, runs `docs` in a docs repo and reads all three formats. Malicious fixtures have no effect.
+- *Exit:* a team member installs the tool, runs `lore` in a docs repo and reads all three formats. Malicious fixtures have no effect.
 - *Result:* met on Linux. `npm test` (124 unit and security tests), `npm run e2e` (33 browser checks) and a clean Debian container install all pass.
 
 Decisions made while building it:
@@ -294,7 +294,7 @@ Decisions made while building it:
 - **HTML documents** are served from a separate route with a capability token in the URL, a sandbox CSP and no cookie, because a sandboxed frame can't send the session cookie.
 - **Only images and PDFs** are served as assets, and no file type besides documents, CSS and fonts is served to HTML frames.
 - **No render cache yet.** Output depends on whether linked files exist, so a content-hash key would go stale. The Phase 5 watcher does not change this.
-- **Known gaps:** relative links inside a standalone HTML page can only reach other HTML, CSS, fonts and images, so a link to a Markdown file shows an error (accepted). Asciidoctor's warnings are discarded, so `docs check` (Phase 6) will need a per-render logger.
+- **Known gaps:** relative links inside a standalone HTML page can only reach other HTML, CSS, fonts and images, so a link to a Markdown file shows an error (accepted). Asciidoctor's warnings are discarded, so `lore check` (Phase 6) will need a per-render logger.
 
 **Phase 2: Theming (S).** Complete on Linux. Windows 11 and macOS are untested.
 - Token schema, layered resolution, picker, live token editor, contrast check, image backing panel.
@@ -312,22 +312,22 @@ Decisions made while building it:
 - **Not done:** per-document themes (themes belong to a person, not a document), and fonts beyond what is installed or bundled.
 
 **Phase 3: Multi-repo (S).** Complete on Linux. Windows 11 and macOS are untested.
-- All tiers, workspace scan, "Not cloned" hints, `.docs.yaml`, cross-repo links.
+- All tiers, workspace scan, "Not cloned" hints, `.lore.yaml`, cross-repo links.
 - *Exit:* team, personal and temporary repos all work, and temporary repos disappear on exit.
 - *Result:* met on Linux. 190 unit and security tests and the browser checks pass, including a restart that keeps a saved repo and drops temporary ones.
 
 Decisions made while building it:
-- **Tiers:** `RepoRegistry` merges them in memory. The first tier to name a folder wins: the folder `docs` was run in, then `--repo` and UI-opened (temporary), then the person's saved repos and workspace. Team config holds no paths, only ids and clone URLs, so a team repo is "cloned" when any open repo's `.docs.yaml` id matches. That is why a stable id matters.
+- **Tiers:** `RepoRegistry` merges them in memory. The first tier to name a folder wins: the folder `lore` was run in, then `--repo` and UI-opened (temporary), then the person's saved repos and workspace. Team config holds no paths, only ids and clone URLs, so a team repo is "cloned" when any open repo's `.lore.yaml` id matches. That is why a stable id matters.
 - **Workspace scan:** the immediate subfolders that have a `.git` entry, re-read on every repo listing, so a repo cloned later appears without a restart. Hidden folders and symlinks are not followed.
 - **UI changes are the second write path.** The app now also writes `repos:` and `workspace:` in the person's `config.yaml`, still only there, still behind the session cookie and same-origin check. All writes go through one queue in `UserConfigStore.update` so a theme change can't erase repo settings. Keep promotes a temporary repo; Forget removes a saved one. The current folder and workspace repos can't be removed from the UI.
-- **`.docs.yaml` is untrusted input.** Only `id` and `paths` are read, both validated, with YAML aliases off. `paths` limits what the tree shows (`*`, `**`, `?` and plain folder names; no braces). It is not an access boundary: links and the API can still open any document in the repo.
+- **`.lore.yaml` is untrusted input.** Only `id` and `paths` are read, both validated, with YAML aliases off. `paths` limits what the tree shows (`*`, `**`, `?` and plain folder names; no braces). It is not an access boundary: links and the API can still open any document in the repo.
 - **Cross-repo links:** `repo://<id>/<path>#fragment`, for documents only, in Markdown and AsciiDoc. The id must be an open repo; an uncloned team repo gives a disabled link that says what to clone. Images can't use `repo://`.
 - **Clone URLs** are shown as `git clone <url>` for the person to copy, so the team file only accepts `https://`, `ssh://`, `git://` or `user@host:path` forms with no spaces, quotes or shell characters.
-- **Running `docs` bare** from a folder that isn't a git repo skips that folder when the person has saved repos or a workspace, instead of walking their home folder.
-- **Not done:** the `docs doctor` check for repos without an id (the UI shows a "No id" badge now), and promoting a temporary repo's folder to the team tier (that is a commit to `config/team.yaml`).
+- **Running `lore` bare** from a folder that isn't a git repo skips that folder when the person has saved repos or a workspace, instead of walking their home folder.
+- **Not done:** the `lore doctor` check for repos without an id (the UI shows a "No id" badge now), and promoting a temporary repo's folder to the team tier (that is a commit to `config/team.yaml`).
 
 **Phase 4: PDF export (M).** Complete on Linux. Windows 11 and macOS are untested.
-- Official style, audit metadata, draft handling, HTML path, non-bundled font warning, UI button, `docs export`.
+- Official style, audit metadata, draft handling, HTML path, non-bundled font warning, UI button, `lore export`.
 - Tests covering text, metadata, visual snapshots and independence from user themes.
 - *Exit:* any accessible document exports correctly, for every case in section 7.
 - *Result:* met on Linux. 228 unit and security tests (38 of them print real PDFs) and the browser checks pass. An export takes about 2 to 3 seconds.
@@ -336,13 +336,13 @@ Decisions made while building it:
 - **One pipeline.** PDFs use the same render pipeline as the screen, with a `pdf` target (`RenderContext.target`), so the two can't drift. In PDF mode links to other documents become plain text, images load from a local route, and `repo://` links are not followed. The spike's own renderer is gone, and so is `pagedjs`.
 - **Exact draft detection.** The render records every include and image it reads (`ctx.files`). Those files plus the document are checked with `git status --porcelain --ignored`, so modified, staged, untracked and ignored files all mark the PDF DRAFT, and unrelated changes don't. The page can only load files the render listed, so the check can't miss one. For HTML documents, files are known only after the page loads, so the page loads, then the draft mark and footer are added, then it prints. The spike got this wrong: it decided the watermark before it knew which files the page used.
 - **A DRAFT PDF still exports** from the UI, with a banner saying why. `--strict` refuses. The footer line and cover also say DRAFT.
-- **PDF code never sees screen settings.** `src/server/pdf/` imports nothing from themes, user config or repo config, and a test fails if it starts to. The only inputs are the document, its git state, `pdf-style/`, and the `pdf:` block of `config/team.yaml` (organisation, and a logo that must be an SVG, PNG or JPEG inside the tool folder). The repo name comes from `.docs.yaml`, falling back to the folder name with a warning.
+- **PDF code never sees screen settings.** `src/server/pdf/` imports nothing from themes, user config or repo config, and a test fails if it starts to. The only inputs are the document, its git state, `pdf-style/`, and the `pdf:` block of `config/team.yaml` (organisation, and a logo that must be an SVG, PNG or JPEG inside the tool folder). The repo name comes from `.lore.yaml`, falling back to the folder name with a warning.
 - **Untrusted text inside CSS.** Titles, file names and branch names are printed in the page margins through CSS strings inside a `<style>` element, so `<`, `>`, `&`, quotes and backslashes are escaped. A test covers a title containing `</style><script>`.
 - **No network and no escape.** The engine can reach only its own bundled fonts, KaTeX, Mermaid and `pdf-style/`, plus files in the document's repo (through `resolveSafe`, so `../` and symlinks out of the repo fail). Anything else is blocked and reported. HTML documents run with JavaScript off.
 - **HTML font warning.** After loading, the engine is asked which fonts each element really used. Fonts that are neither bundled nor loaded from the repo are reported, because they vary by machine.
-- **Output location.** The PDF goes to the browser's download, or for `docs export` to `-o` or the current folder, never next to the source. A warning is printed if the target is inside the repo. Exports run one at a time, because each starts a browser.
+- **Output location.** The PDF goes to the browser's download, or for `lore export` to `-o` or the current folder, never next to the source. A warning is printed if the target is inside the repo. Exports run one at a time, because each starts a browser.
 - **Layout reference.** `tests/golden/` holds the text and position of every item in the sample docs' PDFs, captured on Linux. A layout change fails the test until it is regenerated (`UPDATE_GOLDEN=1`). Positions are compared to within 0.6 pt. These are text-layout snapshots, not pixel images, because pixel comparison would be brittle across font rasterisers.
-- **Not done:** the editor's "unsaved edits" case (Phase 5, it needs an editor), and Windows 11 and macOS runs, which `spikes/phase0/fingerprint.mjs` now does through `docs export`.
+- **Not done:** the editor's "unsaved edits" case (Phase 5, it needs an editor), and Windows 11 and macOS runs, which `spikes/phase0/fingerprint.mjs` now does through `lore export`.
 
 **Phase 5: Authoring (M).**
 - CodeMirror editor for Markdown and AsciiDoc, split live preview, scroll sync, watcher, save and conflict prompts, image paste.
@@ -360,16 +360,16 @@ Decisions made while building it:
 - **Not done:** a setting for the images folder, syntax highlighting for AsciiDoc in the editor, creating or renaming files, and Windows 11 and macOS runs.
 
 **Phase 6: Search and release (S).**
-- Search index and UI, `docs check`, user and contributor docs, first tagged release.
+- Search index and UI, `lore check`, user and contributor docs, first tagged release.
 - *Exit:* the team uses it day to day.
-- *Result:* search, `docs check`, the docs and the 0.1.0 changelog are done and tested on Linux. The tag and the day-to-day use are not: they depend on the team, and on Windows 11 and macOS being tried.
+- *Result:* search, `lore check`, the docs and the 0.1.0 changelog are done and tested on Linux. The tag and the day-to-day use are not: they depend on the team, and on Windows 11 and macOS being tried.
 
 Decisions made while building it:
 - **Search** is MiniSearch with one index per repo folder, built on first use. The plan said "cached by content hash"; a file is instead re-read when its size or modified time changes, which needs no read of unchanged files. The scan runs at most every 2 seconds. One entry per document, with title, headings, text and path weighted in that order, every word required, prefixes allowed, and typos forgiven in longer words. Text is extracted by pattern from the source, not by rendering, so it is fast and never runs a document's code. Search covers exactly the files the sidebar lists.
-- **`docs check` reuses the render pipeline** rather than a second parser, so it agrees with what the viewer shows. The render code reports problems into an optional `ctx.problems` (with source lines for Markdown), and anchor links are checked after every document is rendered. Asciidoctor's own warnings are collected with a per-render `MemoryLogger`, swapped in only for the length of one check render. Errors: missing files, images, includes, anchors. Warnings: remote images, repos that are not open or not cloned, Asciidoctor warnings. Exit 0, 1 or 2; `--strict` fails on warnings; `--json`.
+- **`lore check` reuses the render pipeline** rather than a second parser, so it agrees with what the viewer shows. The render code reports problems into an optional `ctx.problems` (with source lines for Markdown), and anchor links are checked after every document is rendered. Asciidoctor's own warnings are collected with a per-render `MemoryLogger`, swapped in only for the length of one check render. Errors: missing files, images, includes, anchors. Warnings: remote images, repos that are not open or not cloned, Asciidoctor warnings. Exit 0, 1 or 2; `--strict` fails on warnings; `--json`.
 - **Anchors** are the `id` and `name` attributes in the rendered HTML, so headings and explicit anchors both count. A target in a repo that is not part of the run is skipped, not reported.
-- **The tool's own docs are checked** by a test, and `.docs.yaml` scopes them (`README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `PLAN.md`, `docs/`).
-- **Not done:** the tag (`v0.1.0`), `docs check` in `docs doctor`, searching inside a section (results open the document, not a heading), and the `docs doctor` check for repos without an id.
+- **The tool's own docs are checked** by a test, and `.lore.yaml` scopes them (`README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `PLAN.md`, `docs/`).
+- **Not done:** the tag (`v0.1.0`), `lore check` in `lore doctor`, searching inside a section (results open the document, not a heading), and the `lore doctor` check for repos without an id.
 
 **Later, once GitLab is available:**
 - CI for tests on all platforms.

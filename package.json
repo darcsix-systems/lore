@@ -1,5 +1,5 @@
 {
-  "name": "docs-tool",
+  "name": "lore",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -7,7 +7,7 @@
     "node": ">=22"
   },
   "bin": {
-    "docs": "bin/docs.mjs"
+    "lore": "bin/lore.mjs"
   },
   "dependencies": {
     "@asciidoctor/core": "4.2.1",

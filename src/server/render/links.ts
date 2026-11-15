@@ -35,7 +35,7 @@ function resolveLink(ctx: RenderContext, href: string): Target {
   return { rel: joined === '.' ? '' : joined, fragment };
 }
 
-/** Records a problem for `docs check`, with the source line when the tree carries one. */
+/** Records a problem for `lore check`, with the source line when the tree carries one. */
 function report(ctx: RenderContext, el: Element, kind: CheckProblem['kind'], message: string, severity: CheckProblem['severity'] = 'error') {
   ctx.problems?.push({ severity, kind, message, line: ctx.lineNumbers ? el.position?.start.line : undefined });
 }

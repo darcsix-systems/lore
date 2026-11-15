@@ -2,7 +2,7 @@ import { findGitRoot, runGit } from '../git.ts';
 import { PdfError } from './errors.ts';
 
 export interface Provenance {
-  /** The repo's .docs.yaml id, or its folder name when it has none. */
+  /** The repo's .lore.yaml id, or its folder name when it has none. */
   repo: string;
   /** Path of the document inside the repo. */
   path: string;

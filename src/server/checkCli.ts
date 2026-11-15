@@ -1,4 +1,4 @@
-// `docs check [dir] [--repo <dir>]... [--json] [--strict]`: broken links, includes, images and anchors.
+// `lore check [dir] [--repo <dir>]... [--json] [--strict]`: broken links, includes, images and anchors.
 // Exit status: 0 clean, 1 problems found, 2 bad usage.
 import { fileURLToPath } from 'node:url';
 import { checkRepos, type CheckResult } from './check.ts';
@@ -7,7 +7,7 @@ import { RepoRegistry } from './repos.ts';
 import { loadTeamRepos } from './team.ts';
 import { UserConfigStore, userConfigDir } from './userconfig.ts';
 
-const USAGE = 'usage: docs check [dir] [--repo <dir>]... [--json] [--strict]';
+const USAGE = 'usage: lore check [dir] [--repo <dir>]... [--json] [--strict]';
 class UsageError extends Error {}
 
 export function format(results: CheckResult[], strict: boolean): { text: string; failed: boolean } {
@@ -41,11 +41,11 @@ async function main(argv: string[]) {
     else throw new UsageError(`only one directory can be given; use --repo for more (${a})`);
   }
   const current = dir ?? process.cwd();
-  if (dir === undefined && session.length === 0 && !(await findGitRoot(current))) throw new UsageError(`${current} is not in a git repository. Run docs check inside one, or give a directory.`);
+  if (dir === undefined && session.length === 0 && !(await findGitRoot(current))) throw new UsageError(`${current} is not in a git repository. Run lore check inside one, or give a directory.`);
 
   // Every repo the viewer would open can be the target of a repo:// link; only the ones named here are checked.
   const store = new UserConfigStore(userConfigDir());
-  const team = await loadTeamRepos(process.env.DOCS_TOOL_TEAM_FILE ?? fileURLToPath(new URL('../../config/team.yaml', import.meta.url)));
+  const team = await loadTeamRepos(process.env.LORE_TEAM_FILE ?? fileURLToPath(new URL('../../config/team.yaml', import.meta.url)));
   const registry = new RepoRegistry({
     current, session, team: team.repos,
     settings: async () => { const c = await store.read(); return { repos: c.repos ?? [], workspace: c.workspace ?? null }; },

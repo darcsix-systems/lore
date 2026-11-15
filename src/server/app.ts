@@ -149,7 +149,7 @@ export function createApp(opts: AppOptions) {
       const cfg = await opts.store.read();
       const keep: string[] = [];
       for (const dir of cfg.repos ?? []) if (await realpath(expandHome(dir)).catch(() => dir) !== repo.root) keep.push(dir);
-      if (keep.length === (cfg.repos ?? []).length) throw new RepoError('This repository comes from the folder docs was run in or from your workspace, so it can only be hidden by changing those', 403);
+      if (keep.length === (cfg.repos ?? []).length) throw new RepoError('This repository comes from the folder lore was run in or from your workspace, so it can only be hidden by changing those', 403);
       await opts.store.update(cur => ({ ...cur, repos: keep }));
       await opts.registry.refresh();
     }
@@ -245,7 +245,7 @@ export function createApp(opts: AppOptions) {
     const length = Number(c.req.header('content-length') ?? '0');
     if (length > MAX_IMAGE_BYTES) throw new PathError('The image is too large', 400);
     const bytes = Buffer.from(await c.req.arrayBuffer());
-    const name = decodeURIComponent(c.req.header('x-docs-filename') ?? '').slice(0, 200) || 'pasted-image';
+    const name = decodeURIComponent(c.req.header('x-lore-filename') ?? '').slice(0, 200) || 'pasted-image';
     const saved = await saveImage(repo.root, rel, bytes, name);
     gitCache.delete(repo.root);
     return c.json(saved);
@@ -287,8 +287,8 @@ export function createApp(opts: AppOptions) {
     return new Response(new Uint8Array(result.bytes), { headers: {
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="${result.filename}"`,
-      'X-Docs-Status': result.prov.status,
-      'X-Docs-Warnings': encode(),
+      'X-Lore-Status': result.prov.status,
+      'X-Lore-Warnings': encode(),
       'Cache-Control': 'no-store',
     } });
   });
@@ -328,8 +328,8 @@ export function createApp(opts: AppOptions) {
     if (url.pathname === '/' && url.searchParams.has('t')) {
       // The link is shown in a terminal and passed to the browser launcher, so other users
       // of a shared machine could see it. It works once; the browser then holds a different secret.
-      if (!sameSecret(url.searchParams.get('t'), token)) return c.text('This link is not valid. Run `docs` again to get a new one.', 401);
-      if (linkUsed || Date.now() > linkExpires) return c.text(`This link ${linkUsed ? 'has already been used' : 'has expired'}. Run \`docs\` again to get a new one.`, 401);
+      if (!sameSecret(url.searchParams.get('t'), token)) return c.text('This link is not valid. Run `lore` again to get a new one.', 401);
+      if (linkUsed || Date.now() > linkExpires) return c.text(`This link ${linkUsed ? 'has already been used' : 'has expired'}. Run \`lore\` again to get a new one.`, 401);
       linkUsed = true;
       c.header('Set-Cookie', `${COOKIE}=${session}; Path=/; HttpOnly; SameSite=Strict`);
       c.header('Cache-Control', 'no-store');

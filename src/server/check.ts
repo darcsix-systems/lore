@@ -1,4 +1,4 @@
-// `docs check`: finds broken links, includes, images and anchors by rendering every document with the normal pipeline.
+// `lore check`: finds broken links, includes, images and anchors by rendering every document with the normal pipeline.
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { MAX_DOC_BYTES, assetType } from './kinds.ts';

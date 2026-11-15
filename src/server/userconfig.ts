@@ -6,9 +6,9 @@ import { ID_RE, validateThemeDef, type ThemeDef } from '../shared/theme.ts';
 
 /** Where a person's own settings live. Never inside a docs repo, so they can't be committed by accident. */
 export function userConfigDir(env = process.env): string {
-  if (env.DOCS_TOOL_CONFIG_DIR) return path.resolve(env.DOCS_TOOL_CONFIG_DIR);
-  if (process.platform === 'win32') return path.join(env.APPDATA ?? path.join(homedir(), 'AppData', 'Roaming'), 'docs-tool');
-  return path.join(env.XDG_CONFIG_HOME || path.join(homedir(), '.config'), 'docs-tool');
+  if (env.LORE_CONFIG_DIR) return path.resolve(env.LORE_CONFIG_DIR);
+  if (process.platform === 'win32') return path.join(env.APPDATA ?? path.join(homedir(), 'AppData', 'Roaming'), 'lore');
+  return path.join(env.XDG_CONFIG_HOME || path.join(homedir(), '.config'), 'lore');
 }
 
 async function writeAtomic(file: string, text: string) {

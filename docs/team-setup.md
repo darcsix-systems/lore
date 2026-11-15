@@ -19,7 +19,7 @@ pdf:
   logo: assets/logo.svg         # SVG, PNG or JPEG, inside this repository
 ```
 
-**Repos.** A team repo counts as cloned when any open folder has a `.docs.yaml` with the same `id`. Otherwise the app lists it as “Not cloned” and shows `git clone <url>` for the person to copy. The tool never runs it. Only `https://`, `ssh://`, `git://` and `user@host:path` URLs are accepted, with no spaces, quotes or shell characters.
+**Repos.** A team repo counts as cloned when any open folder has a `.lore.yaml` with the same `id`. Otherwise the app lists it as “Not cloned” and shows `git clone <url>` for the person to copy. The tool never runs it. Only `https://`, `ssh://`, `git://` and `user@host:path` URLs are accepted, with no spaces, quotes or shell characters.
 
 **Theme.** The order is: the built-in theme, the team default, the person's own choice, then `--theme` for one run.
 
@@ -27,7 +27,7 @@ pdf:
 
 ## Docs repos
 
-Each docs repo should have a `.docs.yaml` with a stable `id`, because the id appears in cross-repo links and in every PDF's audit line:
+Each docs repo should have a `.lore.yaml` with a stable `id`, because the id appears in cross-repo links and in every PDF's audit line:
 
 ```yaml
 id: platform-docs
@@ -42,4 +42,4 @@ Until the repos are on a shared host, a bare repo on a network share or over SSH
 
 ## Checking in CI
 
-`docs check --strict` exits non-zero on any problem, and `--json` gives a report. A check in CI keeps links from rotting.
+`lore check --strict` exits non-zero on any problem, and `--json` gives a report. A check in CI keeps links from rotting.

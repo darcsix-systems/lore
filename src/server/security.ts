@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Context, MiddlewareHandler } from 'hono';
 
-export const COOKIE = 'docs_session';
+export const COOKIE = 'lore_session';
 
 export const newSecret = () => randomBytes(32).toString('base64url');
 

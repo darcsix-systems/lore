@@ -41,9 +41,9 @@ export function RepoPanel({ repos, onRepos, onOpen, onClose }: Props) {
             <li key={r.id}>
               <div className="repo-main">
                 <button className="link" onClick={() => onOpen(r.id)}>{r.name}</button>
-                <span className={`chip${r.tier === 'session' ? ' dirty' : ''}`} title={r.tier === 'session' ? 'Gone when docs stops' : undefined}>{TIER[r.tier]}</span>
+                <span className={`chip${r.tier === 'session' ? ' dirty' : ''}`} title={r.tier === 'session' ? 'Gone when lore stops' : undefined}>{TIER[r.tier]}</span>
                 {r.team && <span className="chip tag" title="Listed in the team config">Team</span>}
-                {!r.hasId && <span className="chip warn" title="No .docs.yaml id: the name comes from the folder, which can differ between machines. Links and PDF metadata rely on a stable id.">No id</span>}
+                {!r.hasId && <span className="chip warn" title="No .lore.yaml id: the name comes from the folder, which can differ between machines. Links and PDF metadata rely on a stable id.">No id</span>}
               </div>
               <div className="repo-actions">
                 {r.tier === 'session' && <button disabled={busy} onClick={() => run(async () => onRepos(await api.keepRepo(r.id)))}>Keep</button>}
@@ -59,7 +59,7 @@ export function RepoPanel({ repos, onRepos, onOpen, onClose }: Props) {
             <input id="repo-path" type="text" spellCheck={false} placeholder="/home/you/docs-checkout or ~/docs" value={path} onChange={e => setPath(e.target.value)} />
             <button type="submit" disabled={busy || !path.trim()}>Open</button>
           </div>
-          <small>Temporary repositories disappear when <code>docs</code> stops. Use Keep to remember one.</small>
+          <small>Temporary repositories disappear when <code>lore</code> stops. Use Keep to remember one.</small>
         </form>
 
         <form className="repo-add" onSubmit={e => { e.preventDefault(); void run(async () => { const r = await api.setWorkspace(workspace.trim() || null); onRepos(r.repos); setOverview(r.overview); }, workspace.trim() ? 'Workspace saved.' : 'Workspace cleared.'); }}>

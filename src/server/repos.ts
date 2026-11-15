@@ -14,9 +14,9 @@ export interface Repo {
   tier: RepoTier;
   /** Listed in the team config. */
   team: boolean;
-  /** The id comes from .docs.yaml (stable across machines), not the folder name. */
+  /** The id comes from .lore.yaml (stable across machines), not the folder name. */
   hasId: boolean;
-  /** Glob patterns from .docs.yaml `paths`; empty means the whole repo. */
+  /** Glob patterns from .lore.yaml `paths`; empty means the whole repo. */
   scope: string[];
 }
 
@@ -24,12 +24,12 @@ export const REPO_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[^a-z0-9]+|-+$/g, '') || 'repo';
 
 /**
- * Reads .docs.yaml. The file belongs to an untrusted repo, so only `id` and `paths` are
+ * Reads .lore.yaml. The file belongs to an untrusted repo, so only `id` and `paths` are
  * looked at, both are validated, and anything else in it is ignored.
  */
 export async function readRepoConfig(root: string): Promise<{ id: string | null; paths: string[] }> {
   try {
-    const raw = parse(await readFile(path.join(root, '.docs.yaml'), 'utf8'), { maxAliasCount: 0 }) as Record<string, unknown> | null;
+    const raw = parse(await readFile(path.join(root, '.lore.yaml'), 'utf8'), { maxAliasCount: 0 }) as Record<string, unknown> | null;
     const id = typeof raw?.id === 'string' && REPO_ID_RE.test(raw.id) ? raw.id : null;
     const paths = Array.isArray(raw?.paths)
       ? raw.paths.filter((p): p is string => typeof p === 'string' && p.length > 0 && p.length < 200 && !p.includes('\0')).slice(0, 50)
@@ -65,7 +65,7 @@ export function expandHome(p: string, home = process.env.HOME ?? process.env.USE
 const isDir = async (p: string) => { try { return (await stat(p)).isDirectory(); } catch { return false; } };
 
 export interface RepoSources {
-  /** The folder `docs` was run for, if any. */
+  /** The folder `lore` was run for, if any. */
   current?: string;
   /** --repo folders: gone when the process exits. */
   session?: string[];
@@ -175,7 +175,7 @@ const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'out', 'target', 've
 const MAX_FILES = 20_000;
 const MAX_DEPTH = 24;
 
-/** Lists documents. Symlinks, hidden directories and build output are skipped, and `.docs.yaml` paths limit the rest. */
+/** Lists documents. Symlinks, hidden directories and build output are skipped, and `.lore.yaml` paths limit the rest. */
 export async function buildTree(repo: Repo): Promise<TreeNode[]> {
   let count = 0;
   const inScope = scopeMatcher(repo.scope);

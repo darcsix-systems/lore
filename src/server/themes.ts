@@ -63,7 +63,7 @@ export class ThemeService {
   private builtin: ThemeDef[];
   private teamDefault: string | null;
   private user: UserConfigStore;
-  /** A theme chosen for this run only (docs --theme). Lasts until the user picks one in the app. */
+  /** A theme chosen for this run only (lore --theme). Lasts until the user picks one in the app. */
   private session: string | null;
   constructor(o: ThemeServiceOptions) { this.builtin = o.builtin; this.teamDefault = o.teamDefault; this.user = o.user; this.session = o.session ?? null; }
 

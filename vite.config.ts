@@ -2,8 +2,8 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 
-const devTarget = `http://127.0.0.1:${process.env.DOCS_DEV_PORT ?? 3000}`;
-const vitePort = process.env.DOCS_DEV_VITE_PORT ?? 5173;
+const devTarget = `http://127.0.0.1:${process.env.LORE_DEV_PORT ?? 3000}`;
+const vitePort = process.env.LORE_DEV_VITE_PORT ?? 5173;
 const ownOrigins = [`http://127.0.0.1:${vitePort}`, `http://localhost:${vitePort}`];
 
 export default defineConfig({

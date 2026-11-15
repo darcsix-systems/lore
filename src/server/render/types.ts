@@ -6,7 +6,7 @@ export interface RepoLookup {
   /** The clone command, for a team repo that has no local copy. */
   missing(id: string): string | undefined;
 }
-/** A problem found while rendering, collected only when the caller (`docs check`) asks for them. */
+/** A problem found while rendering, collected only when the caller (`lore check`) asks for them. */
 export interface CheckProblem {
   severity: 'error' | 'warning';
   kind: 'link' | 'image' | 'include' | 'repo-link' | 'anchor' | 'asciidoc' | 'remote';

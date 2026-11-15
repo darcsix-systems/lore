@@ -1,4 +1,4 @@
-export const USAGE = `usage: docs [dir] [--repo <dir>]... [--port <n>] [--theme <id>] [--no-open]`;
+export const USAGE = `usage: lore [dir] [--repo <dir>]... [--port <n>] [--theme <id>] [--no-open]`;
 
 export function parseArgs(argv: string[]) {
   let current: string | undefined;

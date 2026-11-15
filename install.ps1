@@ -1,5 +1,5 @@
-# Installs or updates docs-tool on Windows 11. Safe to re-run.
-# $env:DOCS_TOOL_ENGINE_MIRROR  alternative download host for the PDF engine
+# Installs or updates lore on Windows 11. Safe to re-run.
+# $env:LORE_ENGINE_MIRROR  alternative download host for the PDF engine
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
@@ -18,20 +18,20 @@ if ($LASTEXITCODE) { throw 'npm run build failed.' }
 $engine = Get-Content engine.json -Raw | ConvertFrom-Json
 Write-Host "Installing PDF engine $($engine.browser) $($engine.buildId)..."
 $install = @('--no-install', 'browsers', 'install', "$($engine.browser)@$($engine.buildId)", '--path', '.engine')
-if ($env:DOCS_TOOL_ENGINE_MIRROR) { $install += @('--base-url', $env:DOCS_TOOL_ENGINE_MIRROR) }
+if ($env:LORE_ENGINE_MIRROR) { $install += @('--base-url', $env:LORE_ENGINE_MIRROR) }
 npx @install | Out-Null
 if ($LASTEXITCODE) { throw 'PDF engine download failed.' }
 
-$binDir = Join-Path $env:LOCALAPPDATA 'docs-tool\bin'
+$binDir = Join-Path $env:LOCALAPPDATA 'lore\bin'
 New-Item -ItemType Directory -Force -Path $binDir | Out-Null
-Set-Content -Path (Join-Path $binDir 'docs.cmd') -Encoding ascii -Value "@node `"$PSScriptRoot\bin\docs.mjs`" %*"
+Set-Content -Path (Join-Path $binDir 'lore.cmd') -Encoding ascii -Value "@node `"$PSScriptRoot\bin\lore.mjs`" %*"
 
 $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
 if (($userPath -split ';') -notcontains $binDir) {
   [Environment]::SetEnvironmentVariable('Path', "$userPath;$binDir", 'User')
-  Write-Host "Added $binDir to your PATH. Open a new terminal to use the docs command."
+  Write-Host "Added $binDir to your PATH. Open a new terminal to use the lore command."
 }
 
-node bin/docs.mjs doctor
-if ($LASTEXITCODE) { throw 'docs doctor reported a problem.' }
-Write-Host 'Installed. Run: docs'
+node bin/lore.mjs doctor
+if ($LASTEXITCODE) { throw 'lore doctor reported a problem.' }
+Write-Host 'Installed. Run: lore'

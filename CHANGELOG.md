@@ -7,8 +7,8 @@ The first release. Tested on Linux only; Windows 11 and macOS are supported but 
 - **Viewer.** Markdown, AsciiDoc and HTML documents from any number of git repos, with tables, admonitions, code highlighting, maths and Mermaid. HTML is shown as authored, in a sandbox with scripts off. The server listens on 127.0.0.1 only, behind a one-use login link, and renders untrusted documents safely.
 - **Themes.** Built-in dark and light themes, a theme editor with live preview and a contrast check, and personal themes that can be exported.
 - **Repos.** The current folder, `--repo` for one session, saved repos, a workspace folder, and a team list with clone commands for repos not yet cloned. `repo://` links between repos.
-- **PDF export.** One official style, a cover, contents with page numbers, bookmarks and a footer with repo, file, branch, tag and commit. DRAFT marking when the document or anything it used differs from the commit. `docs export`, with `--strict`.
+- **PDF export.** One official style, a cover, contents with page numbers, bookmarks and a footer with repo, file, branch, tag and commit. DRAFT marking when the document or anything it used differs from the commit. `lore export`, with `--strict`.
 - **Authoring.** An editor with a live preview, scroll sync, safe saving with conflict prompts, outside changes picked up, and image paste.
 - **Search.** Full-text search across the open repos from `Ctrl+K`.
-- **`docs check`.** Finds broken links, anchors, images and includes, and AsciiDoc warnings. Exit status for scripts and CI.
+- **`lore check`.** Finds broken links, anchors, images and includes, and AsciiDoc warnings. Exit status for scripts and CI.
 - `npm run dev` for working on the tool.

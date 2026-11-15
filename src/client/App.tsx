@@ -142,7 +142,7 @@ export function App() {
     return () => removeEventListener('beforeunload', warn);
   }, [dirty]);
 
-  useEffect(() => { document.title = doc ? `${doc.title} · Docs` : 'Docs'; }, [doc]);
+  useEffect(() => { document.title = doc ? `${doc.title} · Lore` : 'Lore'; }, [doc]);
 
   const refresh = useCallback(async () => {
     if (!repoId) return;
@@ -205,7 +205,7 @@ export function App() {
     return deep.length ? deep : doc.headings;
   }, [doc]);
 
-  if (signedOut) return <div className="splash"><h1>Session ended</h1><p>This page needs the link printed by the <code>docs</code> command. Run it again to get a fresh link.</p></div>;
+  if (signedOut) return <div className="splash"><h1>Session ended</h1><p>This page needs the link printed by the <code>lore</code> command. Run it again to get a fresh link.</p></div>;
   if (!ready) return <div className="splash"><p>Loading…</p></div>;
 
   const crumbs = loc.path?.split('/') ?? [];

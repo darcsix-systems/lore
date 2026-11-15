@@ -5,12 +5,12 @@ This is for people changing the tool itself. To use it, read the [user guide](do
 ## Setting up
 
 ```sh
-git clone <this repo> && cd docs-tool
+git clone <this repo> && cd lore
 npm ci
-npm run build                 # needed once; the browser tests and the docs command use dist/
+npm run build                 # needed once; the browser tests and the lore command use dist/
 ```
 
-For the PDF tests and `docs export` you also need the pinned PDF engine, which `./install.sh` fetches. In a container run with `DOCS_NO_SANDBOX=1`.
+For the PDF tests and `lore export` you also need the pinned PDF engine, which `./install.sh` fetches. In a container run with `LORE_NO_SANDBOX=1`.
 
 ## Everyday commands
 
@@ -37,7 +37,7 @@ The short version:
 | PDF | `src/server/pdf/`, `pdf-style/` |
 | Everything that writes into a docs repo | `src/server/write.ts` and nowhere else |
 | Search | `src/server/search.ts` |
-| `docs check` | `src/server/check.ts`, `checkCli.ts` |
+| `lore check` | `src/server/check.ts`, `checkCli.ts` |
 | Browser app | `src/client/` |
 
 ## Rules worth repeating
@@ -55,7 +55,7 @@ These are checked by tests, and a change that breaks one needs a change to the p
 
 Add a test with every change. Security-relevant behaviour (traversal, symlinks, forged origins, hostile content) belongs in `tests/security.test.ts` or `tests/authoring.test.ts`. A change to PDF layout fails the golden test in `tests/golden/` until you regenerate it with `UPDATE_GOLDEN=1` and look at the diff.
 
-The tool's own documents are checked too: `docs check` on this repository must come back clean, and a test makes sure it does.
+The tool's own documents are checked too: `lore check` on this repository must come back clean, and a test makes sure it does.
 
 ## Other platforms
 
@@ -63,4 +63,4 @@ Windows 11 and macOS are untested. `spikes/phase0/fingerprint.mjs` exports the s
 
 ## Releasing
 
-Update [CHANGELOG.md](CHANGELOG.md), set `version` in `package.json`, run `npm test`, `npm run build && npm run e2e` and `docs check`, then tag the commit `vX.Y.Z`. People update with `git pull` and `./install.sh`.
+Update [CHANGELOG.md](CHANGELOG.md), set `version` in `package.json`, run `npm test`, `npm run build && npm run e2e` and `lore check`, then tag the commit `vX.Y.Z`. People update with `git pull` and `./install.sh`.

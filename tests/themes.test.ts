@@ -13,7 +13,7 @@ const themesDir = fileURLToPath(new URL('../themes/', import.meta.url));
 const def = (over: Record<string, unknown> = {}) => ({ id: 'mine', name: 'Mine', mode: 'dark', tokens: {}, ...over });
 
 let tmp: string;
-beforeEach(() => { tmp = mkdtempSync(path.join(tmpdir(), 'docs-tool-themes-')); });
+beforeEach(() => { tmp = mkdtempSync(path.join(tmpdir(), 'lore-themes-')); });
 afterEach(() => rmSync(tmp, { recursive: true, force: true }));
 
 async function service(opts: { team?: string | null; session?: string | null } = {}) {
@@ -200,8 +200,8 @@ describe('layers', () => {
 
 describe('where settings are stored', () => {
   it('uses the platform config folder, or the override', () => {
-    expect(userConfigDir({ DOCS_TOOL_CONFIG_DIR: '/x/y' } as never)).toBe('/x/y');
-    expect(userConfigDir({ XDG_CONFIG_HOME: '/xdg' } as never)).toBe(process.platform === 'win32' ? expect.any(String) : '/xdg/docs-tool');
+    expect(userConfigDir({ LORE_CONFIG_DIR: '/x/y' } as never)).toBe('/x/y');
+    expect(userConfigDir({ XDG_CONFIG_HOME: '/xdg' } as never)).toBe(process.platform === 'win32' ? expect.any(String) : '/xdg/lore');
   });
   it('writes only inside the config folder, and leaves no temporary files', async () => {
     const { svc, store } = await service();
@@ -233,7 +233,7 @@ describe('theme API', () => {
   afterEach(() => fx.cleanup());
   const json = (method: string, body?: unknown, extra: Record<string, string> = {}) => ({ method, body: body === undefined ? undefined : JSON.stringify(body), headers: { 'Content-Type': 'application/json', Origin: `http://${HOST}`, ...extra } });
   const call = async (t: Awaited<ReturnType<typeof makeApp>>, url: string, init: ReturnType<typeof json>, cookie = true) =>
-    t.app.request(`http://${HOST}${url}`, { ...init, headers: { Host: HOST, ...(cookie ? { Cookie: `docs_session=${t.session}` } : {}), ...init.headers } });
+    t.app.request(`http://${HOST}${url}`, { ...init, headers: { Host: HOST, ...(cookie ? { Cookie: `lore_session=${t.session}` } : {}), ...init.headers } });
 
   it('requires the session for reads and writes', async () => {
     const t = await makeApp(fx.repo);
@@ -287,7 +287,7 @@ describe('theme API', () => {
   it('is not influenced by anything in a docs repo', async () => {
     mkdirSync(path.join(fx.repo, 'themes'), { recursive: true });
     writeFileSync(path.join(fx.repo, 'themes', 'evil.json'), JSON.stringify(def({ id: 'evil' })));
-    writeFileSync(path.join(fx.repo, '.docs.yaml'), 'id: x\ntheme: evil\n');
+    writeFileSync(path.join(fx.repo, '.lore.yaml'), 'id: x\ntheme: evil\n');
     link(path.join(fx.outside, 'secret.txt'), path.join(fx.repo, 'themes', 'link.json'));
     const t = await makeApp(fx.repo);
     const s = await (await call(t, '/api/theme', json('GET'))).json() as { themes: Array<{ id: string }>; current: { id: string } };

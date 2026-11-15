@@ -110,7 +110,7 @@ function makeRegistry(rootReal: string, docDir: string, files?: Set<string>, war
 
 export async function renderAsciidoc(source: string, ctx: RenderContext): Promise<RenderResult> {
   const docDir = path.join(ctx.rootReal, path.posix.dirname(ctx.docPath));
-  // Asciidoctor's own warnings are normally dropped. `docs check` collects them with a logger of its own
+  // Asciidoctor's own warnings are normally dropped. `lore check` collects them with a logger of its own
   // for the length of this render; the check runs one document at a time, so they can't mix.
   const logger = ctx.problems ? adoc.MemoryLogger.create() : null;
   const previous = logger ? adoc.LoggerManager.getLogger() : null;

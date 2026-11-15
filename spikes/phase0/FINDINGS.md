@@ -14,8 +14,8 @@ Environment: Manjaro x86_64 with Node 26.10, and a clean `node:26-slim` (Debian)
 | Audit metadata | Works: cover, footer on every page, custom PDF Info fields |
 | HTML as authored | Works, with JavaScript off and the remote image blocked |
 | Draft handling | Editing the doc adds the watermark, and `--strict` refuses. An unrelated doc in the same repo stays clean. |
-| Non-repo, detached HEAD, missing `.docs.yaml` | Refused, recorded as "detached", and warned about, respectively |
-| Clean install | `install.sh` followed by `docs doctor` works in the Debian container, and re-running it works |
+| Non-repo, detached HEAD, missing `.lore.yaml` | Refused, recorded as "detached", and warned about, respectively |
+| Clean install | `install.sh` followed by `lore doctor` works in the Debian container, and re-running it works |
 | Same machine, repeat export | Text and positions identical. File hashes differ, because PDFs contain dates and IDs. |
 | Manjaro vs Debian, Markdown and AsciiDoc | **Same pages and text, 0 of 687 text runs moved** |
 | Manjaro vs Debian, HTML | **Differs**, because the doc's fonts resolve to different system fonts |
@@ -36,7 +36,7 @@ Environment: Manjaro x86_64 with Node 26.10, and a clean `node:26-slim` (Debian)
 
 - **HTML PDFs depend on system fonts.** Markdown and AsciiDoc are unaffected because every font is bundled. An HTML doc naming `Georgia, serif` renders differently per machine. Phase 4 should warn when an HTML doc's PDF uses non-bundled fonts.
 - **Engine size:** 278 MB on disk per install, more than the plan's estimate. `node_modules` is 370 MB, and should shrink once spike-only packages go.
-- **Engine system libraries:** minimal Linux installs need libraries such as `libnss3`. `docs doctor` detects this, but its message is only "Code: 127", so Phase 1 should explain it.
+- **Engine system libraries:** minimal Linux installs need libraries such as `libnss3`. `lore doctor` detects this, but its message is only "Code: 127", so Phase 1 should explain it.
 - **Docker's default networking failed on this machine,** so the container test used `--network host`. Worth knowing if the container fallback is ever needed.
 
 ## Finishing the cross-platform check

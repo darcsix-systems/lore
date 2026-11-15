@@ -1,8 +1,8 @@
-// npm run dev [-- <docs args>]
+// npm run dev [-- <lore args>]
 // Rebuilds and restarts the server when src/server changes, and serves the client from Vite with hot reload.
-//   server   http://127.0.0.1:3000   (DOCS_DEV_PORT)   the real server, from dist/server
-//   client   http://127.0.0.1:5173   (DOCS_DEV_VITE_PORT)   Vite, proxying /api and /raw to the server
-// Anything after `--` goes to `docs`, e.g. `npm run dev -- ~/work/platform-docs --repo ../other`.
+//   server   http://127.0.0.1:3000   (LORE_DEV_PORT)   the real server, from dist/server
+//   client   http://127.0.0.1:5173   (LORE_DEV_VITE_PORT)   Vite, proxying /api and /raw to the server
+// Anything after `--` goes to `lore`, e.g. `npm run dev -- ~/work/platform-docs --repo ../other`.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -11,13 +11,13 @@ import * as esbuild from 'esbuild';
 import { createServer } from 'vite';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const serverPort = Number(process.env.DOCS_DEV_PORT ?? 3000);
-const vitePort = Number(process.env.DOCS_DEV_VITE_PORT ?? 5173);
-process.env.DOCS_DEV_VITE_PORT = String(vitePort);     // vite.config.ts reads it
+const serverPort = Number(process.env.LORE_DEV_PORT ?? 3000);
+const vitePort = Number(process.env.LORE_DEV_VITE_PORT ?? 5173);
+process.env.LORE_DEV_VITE_PORT = String(vitePort);     // vite.config.ts reads it
 const userArgs = process.argv.slice(2);
 
 // The login link and session are fixed for this run, so restarting the server doesn't sign the browser out.
-const env = { ...process.env, DOCS_DEV_TOKEN: randomBytes(32).toString('base64url'), DOCS_DEV_SESSION: randomBytes(32).toString('base64url'), DOCS_DEV_PORT: String(serverPort) };
+const env = { ...process.env, LORE_DEV_TOKEN: randomBytes(32).toString('base64url'), LORE_DEV_SESSION: randomBytes(32).toString('base64url'), LORE_DEV_PORT: String(serverPort) };
 
 let child = null, stopping = false, restarting = Promise.resolve(), announced = false;
 
@@ -38,7 +38,7 @@ function startChild() {
     const lines = buf.split('\n'); buf = lines.pop();
     for (const line of lines) {
       // The server prints its own login link; the one to use in dev goes through Vite.
-      if (line.includes('/?t=') || line.includes('This link works once') || line.trim() === 'Docs are available at:') continue;
+      if (line.includes('/?t=') || line.includes('This link works once') || line.trim() === 'Lore is available at:') continue;
       console.log(line);
     }
   });
@@ -53,7 +53,7 @@ const restart = () => (restarting = restarting.then(async () => {
   startChild();
   if (!announced) {
     announced = true;
-    console.log(`\n[dev] open  http://127.0.0.1:${vitePort}/?t=${env.DOCS_DEV_TOKEN}\n[dev] server http://127.0.0.1:${serverPort} restarts on changes to src/server; the client reloads in place. Ctrl+C to stop.\n`);
+    console.log(`\n[dev] open  http://127.0.0.1:${vitePort}/?t=${env.LORE_DEV_TOKEN}\n[dev] server http://127.0.0.1:${serverPort} restarts on changes to src/server; the client reloads in place. Ctrl+C to stop.\n`);
   }
 }));
 

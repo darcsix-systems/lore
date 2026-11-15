@@ -16,7 +16,7 @@ export interface Fixture { dir: string; repo: string; outside: string; cleanup: 
 
 /** A git repo plus a sibling directory holding a secret that must never be served. */
 export function makeFixture(files: Record<string, string> = {}): Fixture {
-  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'docs-tool-')));
+  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'lore-')));
   const repo = path.join(dir, 'repo');
   const outside = path.join(dir, 'outside');
   mkdirSync(path.join(repo, 'docs'), { recursive: true });
@@ -50,7 +50,7 @@ export interface AppOptions {
 
 export async function makeApp(repoDir: string, extraOrOpts: string[] | AppOptions = [], themeOpts: Parameters<typeof createThemeService>[0] = {}) {
   const o: AppOptions = Array.isArray(extraOrOpts) ? { extra: extraOrOpts, theme: themeOpts } : extraOrOpts;
-  const configDir = o.configDir ?? scratchDir('docs-tool-cfg-');
+  const configDir = o.configDir ?? scratchDir('lore-cfg-');
   const store = new UserConfigStore(configDir);
   if (o.user) await store.write(o.user);
   const registry = new RepoRegistry({
@@ -60,7 +60,7 @@ export async function makeApp(repoDir: string, extraOrOpts: string[] | AppOption
   await registry.refresh();
   const repos = registry.repos;
   const { app, token, session } = createApp({ registry, store, themes: await createThemeService({ store, ...o.theme }), clientDir: new URL('../dist/client/', import.meta.url), port: () => PORT, token: 'test-login-token', session: 'test-session-secret' });
-  const headers = (more: Record<string, string> = {}) => ({ Host: HOST, Cookie: `docs_session=${session}`, ...more });
+  const headers = (more: Record<string, string> = {}) => ({ Host: HOST, Cookie: `lore_session=${session}`, ...more });
   const get = (url: string, more: Record<string, string> = {}) => app.request(`http://${HOST}${url}`, { headers: headers(more) });
   const send = (method: string, url: string, body?: unknown, more: Record<string, string> = {}) =>
     app.request(`http://${HOST}${url}`, { method, headers: headers({ Origin: `http://${HOST}`, 'Content-Type': 'application/json', ...more }), body: body === undefined ? undefined : JSON.stringify(body) });

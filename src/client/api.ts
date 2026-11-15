@@ -50,9 +50,9 @@ export interface PdfResult { blob: Blob; filename: string; status: 'clean' | 'dr
 export async function exportPdf(repo: string, path: string): Promise<PdfResult> {
   const res = await ok(await call(`/api/pdf/${encodeURIComponent(repo)}/${enc(path)}`, { method: 'POST' }));
   let warnings: string[] = [];
-  try { warnings = JSON.parse(decodeURIComponent(res.headers.get('X-Docs-Warnings') ?? '[]')) as string[]; } catch { /* none */ }
+  try { warnings = JSON.parse(decodeURIComponent(res.headers.get('X-Lore-Warnings') ?? '[]')) as string[]; } catch { /* none */ }
   const filename = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'document.pdf';
-  return { blob: await res.blob(), filename, status: res.headers.get('X-Docs-Status') === 'draft' ? 'draft' : 'clean', warnings };
+  return { blob: await res.blob(), filename, status: res.headers.get('X-Lore-Status') === 'draft' ? 'draft' : 'clean', warnings };
 }
 
 export const viewUrl = (repo: string, path: string, hash = '') =>
@@ -81,7 +81,7 @@ export async function saveSource(repo: string, path: string, source: string, bas
 
 export async function uploadImage(repo: string, docPath: string, file: Blob, name: string): Promise<ImageResponse> {
   const res = await call(`/api/image/${encodeURIComponent(repo)}/${enc(docPath)}`, {
-    method: 'POST', headers: { 'Content-Type': file.type || 'application/octet-stream', 'X-Docs-Filename': encodeURIComponent(name) }, body: file,
+    method: 'POST', headers: { 'Content-Type': file.type || 'application/octet-stream', 'X-Lore-Filename': encodeURIComponent(name) }, body: file,
   });
   return (await ok(res)).json() as Promise<ImageResponse>;
 }

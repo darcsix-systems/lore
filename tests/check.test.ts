@@ -13,7 +13,7 @@ const has = (path: string, re: RegExp, severity?: string) => issues(path).some(i
 
 beforeAll(async () => {
   fx = makeFixture({
-    '.docs.yaml': 'id: main-docs\n',
+    '.lore.yaml': 'id: main-docs\n',
     'clean.md': '# Clean\n\nSee [the guide](guide/intro.md#setup), [self](#clean), [asset](files/data.png) and ![ok](files/data.png).\n',
     'guide/intro.md': '# Intro\n\n## Setup\n\n<a id="custom-anchor"></a>text\n',
     'files/data.png': 'png',
@@ -33,7 +33,7 @@ beforeAll(async () => {
     'adoc/page.adoc': '= Page\n\n=== Skipped level\n\ninclude::missing-part.adoc[]\n\nSee <<no-target>> and <<_skipped_level>>.\n',
     'page.html': '<html><head><link rel="stylesheet" href="style.css"></head><body><img src="img/gone.png"><a href="https://example.com">x</a><a href="#top" id="top">t</a></body></html>',
   });
-  other = makeFixture({ '.docs.yaml': 'id: other-docs\n', 'page.md': '# Page\n\n## Real heading\n' });
+  other = makeFixture({ '.lore.yaml': 'id: other-docs\n', 'page.md': '# Page\n\n## Real heading\n' });
   registry = new RepoRegistry({ current: fx.repo, session: [other.repo] });
   await registry.refresh();
   const lookup = { find: (id: string) => registry.find(id), missing: () => undefined };
@@ -42,7 +42,7 @@ beforeAll(async () => {
 });
 afterAll(() => { fx.cleanup(); other.cleanup(); });
 
-describe('docs check', () => {
+describe('lore check', () => {
   it('finds nothing wrong in a clean document', () => {
     expect(issues('clean.md')).toEqual([]);
     expect(issues('guide/intro.md')).toEqual([]);
@@ -111,7 +111,7 @@ describe('the tool\'s own documents', () => {
     const reg = new RepoRegistry({ current: root });
     await reg.refresh();
     const mine = reg.repos[0]!;
-    expect(mine.id).toBe('docs-tool');
+    expect(mine.id).toBe('lore');
     const [r] = await checkRepos([mine], { find: id => reg.find(id), missing: () => undefined });
     expect(r!.documents).toBeGreaterThanOrEqual(6);
     expect(r!.issues).toEqual([]);

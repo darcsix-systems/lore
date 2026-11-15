@@ -14,7 +14,7 @@ const shots = path.join(root, 'out', 'e2e');
 mkdirSync(shots, { recursive: true });
 const git = (cwd, ...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...a], { cwd, stdio: 'pipe' });
 
-const dir = mkdtempSync(path.join(tmpdir(), 'docs-e2e-'));
+const dir = mkdtempSync(path.join(tmpdir(), 'lore-e2e-'));
 const repo = path.join(dir, 'sample-docs');
 cpSync(path.join(root, 'tests/fixtures/sample-docs'), repo, { recursive: true });
 writeFileSync(path.join(repo, 'xss.md'), '# XSS probe\n\n<script>window.__pwned = 1</script>\n<img src=x onerror="window.__pwned = 2">\n<a href="javascript:window.__pwned=3" id="evil">click</a>\n<iframe src="javascript:window.__pwned=4"></iframe>\n');
@@ -28,8 +28,8 @@ const teamFile = path.join(dir, 'team.yaml');
 writeFileSync(teamFile, 'theme:\n  default: modern-dark\n');
 const servers = [];
 async function startServer(extraArgs = [], env = {}) {
-  const server = spawn('node', [path.join(root, 'bin/docs.mjs'), repo, '--no-open', ...extraArgs], {
-    stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, DOCS_TOOL_CONFIG_DIR: cfgDir, DOCS_TOOL_TEAM_FILE: teamFile, ...env } });
+  const server = spawn('node', [path.join(root, 'bin/lore.mjs'), repo, '--no-open', ...extraArgs], {
+    stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, LORE_CONFIG_DIR: cfgDir, LORE_TEAM_FILE: teamFile, ...env } });
   servers.push(server);
   const url = await new Promise((resolve, reject) => {
     let out = '';
@@ -243,10 +243,10 @@ try {
     await p.goto(u, { waitUntil: 'networkidle2' }); await p.waitForSelector('.doc-host');
     const mode = await p.evaluate(() => document.documentElement.dataset.mode); await ctx.close(); return mode;
   };
-  const teamRun = await startServer([], { DOCS_TOOL_TEAM_FILE: light, DOCS_TOOL_CONFIG_DIR: fresh });
+  const teamRun = await startServer([], { LORE_TEAM_FILE: light, LORE_CONFIG_DIR: fresh });
   check('the team default applies when the person has no choice', (await themeOf(teamRun.url)) === 'light');
   teamRun.stop();
-  const sessionRun = await startServer(['--theme', 'modern-dark'], { DOCS_TOOL_TEAM_FILE: light, DOCS_TOOL_CONFIG_DIR: fresh });
+  const sessionRun = await startServer(['--theme', 'modern-dark'], { LORE_TEAM_FILE: light, LORE_CONFIG_DIR: fresh });
   check('--theme overrides it for one run', (await themeOf(sessionRun.url)) === 'dark');
   sessionRun.stop();
 
@@ -292,12 +292,12 @@ try {
     return r;
   };
   const hub = mk('hub', { 'links.md': '# Hub\n\n[to guide](repo://platform-docs/guide.md#top-of-guide)\n\n[to nowhere](repo://team-only/a.md)\n' });
-  const platform = mk('platform-checkout', { 'guide.md': '# Platform guide\n\nHello from the other repo.\n', '.docs.yaml': 'id: platform-docs\n' });
+  const platform = mk('platform-checkout', { 'guide.md': '# Platform guide\n\nHello from the other repo.\n', '.lore.yaml': 'id: platform-docs\n' });
   const spare = mk('spare-docs', { 'README.md': '# Spare\n' });
   const multiTeam = path.join(dir, 'multi-team.yaml');
   writeFileSync(multiTeam, 'repos:\n  - id: platform-docs\n    url: https://gitlab.example.com/acme/platform-docs.git\n  - id: team-only\n    url: git@gitlab.example.com:acme/team-only.git\n');
   const multiCfg = path.join(dir, 'config-multi');
-  const multiEnv = { DOCS_TOOL_TEAM_FILE: multiTeam, DOCS_TOOL_CONFIG_DIR: multiCfg };
+  const multiEnv = { LORE_TEAM_FILE: multiTeam, LORE_CONFIG_DIR: multiCfg };
   const multi = await startServer(['--repo', hub, '--repo', platform], multiEnv);
   const mctx = await browser.createBrowserContext();
   const mp = await mctx.newPage();
@@ -306,7 +306,7 @@ try {
   await mp.goto(multi.url, { waitUntil: 'networkidle2' });
   await mp.waitForSelector('.sidebar');
   const options = await mp.$$eval('select[aria-label="Repository"] option', o => o.map(x => x.value));
-  check('all repos open together, named by their .docs.yaml id', options.join() === 'sample-docs,hub,platform-docs', options.join());
+  check('all repos open together, named by their .lore.yaml id', options.join() === 'sample-docs,hub,platform-docs', options.join());
   const groups = await mp.$$eval('select[aria-label="Repository"] optgroup', g => g.map(x => x.label));
   check('the repo picker groups by where each repo came from', groups.join() === 'This folder,Temporary', groups.join());
 

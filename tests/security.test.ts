@@ -36,7 +36,7 @@ describe('session and headers', () => {
     }
   });
   it('rejects a wrong cookie and a wrong login token', async () => {
-    const bad = await t.app.request(`http://${HOST}/api/repos`, { headers: { Host: HOST, Cookie: 'docs_session=nope' } });
+    const bad = await t.app.request(`http://${HOST}/api/repos`, { headers: { Host: HOST, Cookie: 'lore_session=nope' } });
     expect(bad.status).toBe(401);
     const login = await t.app.request(`http://${HOST}/?t=wrong`, { headers: { Host: HOST } });
     expect(login.status).toBe(401);
@@ -55,7 +55,7 @@ describe('session and headers', () => {
     const fresh = await makeApp(fx.repo);
     const first = await fresh.app.request(`http://${HOST}/?t=${fresh.token}`, { headers: { Host: HOST } });
     const cookie = first.headers.get('set-cookie') ?? '';
-    expect(cookie).toContain(`docs_session=${fresh.session}`);
+    expect(cookie).toContain(`lore_session=${fresh.session}`);
     expect(cookie).not.toContain(fresh.token);
     const again = await fresh.app.request(`http://${HOST}/?t=${fresh.token}`, { headers: { Host: HOST } });
     expect(again.status).toBe(401);
@@ -63,7 +63,7 @@ describe('session and headers', () => {
     expect(await again.text()).toContain('already been used');
   });
   it('the link secret cannot be used as a session cookie', async () => {
-    const res = await t.app.request(`http://${HOST}/api/repos`, { headers: { Host: HOST, Cookie: `docs_session=${t.token}` } });
+    const res = await t.app.request(`http://${HOST}/api/repos`, { headers: { Host: HOST, Cookie: `lore_session=${t.token}` } });
     expect(res.status).toBe(401);
   });
   it('an unused link expires', async () => {
@@ -76,7 +76,7 @@ describe('session and headers', () => {
   });
   it('refuses unexpected Host headers (DNS rebinding)', async () => {
     for (const host of ['evil.example', `evil.example:${PORT}`, '127.0.0.1', `127.0.0.1.evil.example:${PORT}`, '']) {
-      const res = await t.app.request(`http://${HOST}/api/repos`, { headers: { Host: host, Cookie: `docs_session=${t.session}` } });
+      const res = await t.app.request(`http://${HOST}/api/repos`, { headers: { Host: host, Cookie: `lore_session=${t.session}` } });
       expect(res.status, `Host: ${host}`).toBe(403);
     }
     expect((await t.get('/api/repos', { Host: `localhost:${PORT}` })).status).toBe(200);

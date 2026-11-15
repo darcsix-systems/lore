@@ -4,44 +4,44 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-docs-tool is a local-first app for viewing, authoring and exporting Markdown, AsciiDoc and HTML docs held in other git repos. `PLAN.md` is the design and phase plan. Phase 0 results are in `spikes/phase0/FINDINGS.md`.
+Lore is a local-first app for viewing, authoring and exporting Markdown, AsciiDoc and HTML docs held in other git repos. `PLAN.md` is the design and phase plan. Phase 0 results are in `spikes/phase0/FINDINGS.md`.
 
-All phases exist: the PDF spike (`spikes/phase0/`, now only samples and the cross-platform comparison scripts), the secure viewer, theming, multi-repo, PDF export, authoring, and search with `docs check`. The first release is 0.1.0 (`CHANGELOG.md`); user and contributor docs are `README.md`, `docs/` and `CONTRIBUTING.md`.
+All phases exist: the PDF spike (`spikes/phase0/`, now only samples and the cross-platform comparison scripts), the secure viewer, theming, multi-repo, PDF export, authoring, and search with `lore check`. The first release is 0.1.0 (`CHANGELOG.md`); user and contributor docs are `README.md`, `docs/` and `CONTRIBUTING.md`.
 
 ## Commands
 
 ```
-./install.sh                    # install or update: npm ci, build, PDF engine, link `docs` into ~/.local/bin
+./install.sh                    # install or update: npm ci, build, PDF engine, link `lore` into ~/.local/bin
 npm run build                   # esbuild (server) + vite (client) into dist/
 npm test                        # vitest: unit and security tests
 npm run e2e                     # browser checks against a copy of tests/fixtures/sample-docs (needs a build)
 npm run typecheck
-npm run dev [-- <docs args>]       # server rebuilds and restarts on change; client on Vite with hot reload (see below)
+npm run dev [-- <lore args>]       # server rebuilds and restarts on change; client on Vite with hot reload (see below)
 npx vitest run tests/render.test.ts -t "includes"     # one file or test
-node bin/docs.mjs [dir] [--repo <dir>]... [--port n] [--theme id] [--no-open]   # the viewer
-node bin/docs.mjs doctor
-node bin/docs.mjs export <file> [-o out.pdf] [--strict]            # PDF export (the same code as the app's PDF button)
-node bin/docs.mjs check [dir] [--repo <dir>]... [--json] [--strict]   # broken links, anchors, images, includes (exit 1 on errors)
+node bin/lore.mjs [dir] [--repo <dir>]... [--port n] [--theme id] [--no-open]   # the viewer
+node bin/lore.mjs doctor
+node bin/lore.mjs export <file> [-o out.pdf] [--strict]            # PDF export (the same code as the app's PDF button)
+node bin/lore.mjs check [dir] [--repo <dir>]... [--json] [--strict]   # broken links, anchors, images, includes (exit 1 on errors)
 ```
 
-`npm run dev` (`scripts/dev.mjs`) runs the server from `dist/server` on port 3000 and Vite on 5173, and prints the login link to open (it goes through Vite). Arguments after `--` go to `docs`. `DOCS_DEV_PORT` and `DOCS_DEV_VITE_PORT` change the ports. Vite's proxy (`vite.config.ts`) rewrites `Host`, and rewrites `Origin` only when it is Vite's own, so the server's checks still refuse a forged one. The dev run sets `DOCS_DEV_TOKEN` and `DOCS_DEV_SESSION` (both 32+ characters) so a restart doesn't sign the browser out; `cli.ts` honours them only when both are given. The page is served by Vite in dev, so the app's CSP is not applied there: check CSP-sensitive changes with `npm run build && npm run e2e`.
+`npm run dev` (`scripts/dev.mjs`) runs the server from `dist/server` on port 3000 and Vite on 5173, and prints the login link to open (it goes through Vite). Arguments after `--` go to `lore`. `LORE_DEV_PORT` and `LORE_DEV_VITE_PORT` change the ports. Vite's proxy (`vite.config.ts`) rewrites `Host`, and rewrites `Origin` only when it is Vite's own, so the server's checks still refuse a forged one. The dev run sets `LORE_DEV_TOKEN` and `LORE_DEV_SESSION` (both 32+ characters) so a restart doesn't sign the browser out; `cli.ts` honours them only when both are given. The page is served by Vite in dev, so the app's CSP is not applied there: check CSP-sensitive changes with `npm run build && npm run e2e`.
 
-`DOCS_TOOL_BIN_DIR` changes where `docs` is linked. `DOCS_TOOL_CONFIG_DIR` and `DOCS_TOOL_TEAM_FILE` point the app at other settings and team-default files (used by tests). `DOCS_NO_SANDBOX=1` is needed to run the PDF engine as root (containers).
+`LORE_BIN_DIR` changes where `lore` is linked. `LORE_CONFIG_DIR` and `LORE_TEAM_FILE` point the app at other settings and team-default files (used by tests). `LORE_NO_SANDBOX=1` is needed to run the PDF engine as root (containers).
 
 ## Architecture
 
 - `src/server/app.ts` is the Hono app: host/origin guard, single-use login link exchanged for a session cookie, read-only JSON API under `/api`, sandboxed HTML under `/raw/<capability>/`, and the built client for everything else (`/view/*` is a client route whatever its extension). `cli.ts` starts it on 127.0.0.1; `args.ts` parses arguments.
 - `src/server/render/` is the pipeline. Markdown (remark) and AsciiDoc (Asciidoctor.js, with our own include processor) both become hast, go through `sanitize.ts`, then trusted steps: heading ids, link and image rewriting (`links.ts`), KaTeX, Shiki, Mermaid marking. Order matters: nothing that emits markup may run before `rehype-sanitize`.
 - `src/server/repos.ts` holds `RepoRegistry`: current, temporary (`--repo` or the UI), saved and workspace repos, and team repos with no local copy ("Not cloned"). `team.ts` reads the team repo list. `repo://<id>/<path>` links resolve in `render/links.ts` through `ctx.repos`.
-- `src/server/pdf/` makes PDFs: `export.ts` (render, print through the pinned engine in two passes for the contents numbers, stamp metadata), `provenance.ts` (read-only git facts and the draft check), `page.ts` (the HTML template), `engine.ts`, `team.ts` (the `pdf:` block). It reuses the render pipeline with `target: 'pdf'`. `exportCli.ts` is `docs export`; it is a second esbuild entry.
+- `src/server/pdf/` makes PDFs: `export.ts` (render, print through the pinned engine in two passes for the contents numbers, stamp metadata), `provenance.ts` (read-only git facts and the draft check), `page.ts` (the HTML template), `engine.ts`, `team.ts` (the `pdf:` block). It reuses the render pipeline with `target: 'pdf'`. `exportCli.ts` is `lore export`; it is a second esbuild entry.
 - Authoring: `src/server/write.ts` is the only code that writes into a docs repo (`saveDocument`, `saveImage`). The routes are `/api/source` (read, save), `/api/preview` (render unsaved text), `/api/image` (paste) and `/api/events` (a server-sent stream that polls the open file and git state). The client side is `Editor.tsx` (CodeMirror 6), `EditPane.tsx` (split view, save, conflicts, image paste) and `scrollSync.ts`.
 - Search: `src/server/search.ts` (`SearchService`, MiniSearch) keeps one index per repo folder. It lists files with `buildTree` and reads them through `resolveSafe`, so it sees exactly what the sidebar shows. A file is re-read only when its size or modified time changes, and the scan is repeated at most every 2 seconds. Text extraction is by pattern, never by rendering. `/api/search` returns plain-text snippets; the client marks matches by splitting text, never with HTML. UI: `SearchPanel.tsx`.
-- `docs check`: `src/server/check.ts` renders every document with `ctx.problems`, `ctx.refs` and `ctx.lineNumbers` set; the render code reports into them (`report` in `render/links.ts`, the include processor and a per-render Asciidoctor `MemoryLogger` in `render/asciidoc.ts`), and anchors are checked after all documents are rendered. It is a third esbuild entry (`checkCli.ts`). Normal rendering leaves those fields unset and pays nothing. Anything new that can be broken in a document should report a `CheckProblem`.
+- `lore check`: `src/server/check.ts` renders every document with `ctx.problems`, `ctx.refs` and `ctx.lineNumbers` set; the render code reports into them (`report` in `render/links.ts`, the include processor and a per-render Asciidoctor `MemoryLogger` in `render/asciidoc.ts`), and anchors are checked after all documents are rendered. It is a third esbuild entry (`checkCli.ts`). Normal rendering leaves those fields unset and pays nothing. Anything new that can be broken in a document should report a `CheckProblem`.
 - `src/server/paths.ts` (`resolveSafe`) is the only way to turn a user-supplied path into a file. It follows symlinks and rejects anything outside the repo or inside `.git`.
 - `src/server/git.ts` is the only place git runs; see the rules below.
 - `src/client/` is React. Documents render into a shadow root (`DocView.tsx`) using `content.css`; app styles are `app.css`. Both read `--t-*` CSS variables built from `themes/*.json` tokens (`/api/theme`).
 - Theming: a theme is a set of design tokens (`TOKENS` in `src/shared/theme.ts` is the single list; the editor, validation and contrast report are all driven by it). `src/server/themes.ts` resolves layers: built-in tokens, then `extends`, then the theme itself; the chosen theme comes from `--theme` (session), else the person's choice, else `config/team.yaml`, else `modern-dark`. Themes only ever affect screen output; PDF styling must not read them.
-- `src/server/userconfig.ts` writes only inside the person's config folder (`~/.config/docs-tool`, `%APPDATA%\docs-tool` on Windows): `config.yaml` (theme, saved repos, workspace) and `themes/<id>.json`. Change settings with `UserConfigStore.update`, never read-then-`write`, so concurrent changes don't overwrite each other.
+- `src/server/userconfig.ts` writes only inside the person's config folder (`~/.config/lore`, `%APPDATA%\lore` on Windows): `config.yaml` (theme, saved repos, workspace) and `themes/<id>.json`. Change settings with `UserConfigStore.update`, never read-then-`write`, so concurrent changes don't overwrite each other.
 - `src/shared/` holds the types and pure code both sides use (`api.ts`, `theme.ts`).
 
 ## Rules that aren't obvious
@@ -50,7 +50,7 @@ node bin/docs.mjs check [dir] [--repo <dir>]... [--json] [--strict]   # broken l
 - The PDF style lives in `pdf-style/` and must never gain a UI, CLI or config override. Nothing in `src/server/pdf/` may import themes, user config or repo config (a test checks), and `pdf-style/official.css` must not use `--t-*` variables.
 - Text that lands in PDF page margins goes through `cssString` in `pdf/page.ts`, because it sits inside a `<style>` element and comes from untrusted documents.
 - A PDF is DRAFT when the document or any file it used differs from the commit, including untracked and ignored files. Anything new the render reads must be added to `ctx.files`, or the check will miss it.
-- Docs repos are untrusted: never run their code, and don't let them set themes or PDF options. `.docs.yaml` may only supply `id` and `paths`.
+- Docs repos are untrusted: never run their code, and don't let them set themes or PDF options. `.lore.yaml` may only supply `id` and `paths`.
 - Team clone URLs are only ever displayed as a command; the tool never runs `git clone`.
 - The only writes are theme and repo settings in the person's own config folder (`userconfig.ts`), and, from the editor, `write.ts` into a docs repo. `write.ts` may replace the text of an existing `.md` or `.adoc` file, and add a new image; nothing else. A test fails if another file imports a writing function from `node:fs`.
 - A save must carry the hash of the version the editor started from; if the file differs, it is refused with 409 and nothing is written, unless the person chose to overwrite. Saves go to a temporary sibling file, then rename, and are serialised per file.

@@ -2,7 +2,7 @@
 theme:
   default: modern-dark
 
-# Repos every team member should have. A repo is "cloned" once any open folder's .docs.yaml has the same id;
+# Repos every team member should have. A repo is "cloned" once any open folder's .lore.yaml has the same id;
 # otherwise the app shows the clone command to copy. It never runs it. Plain https://, ssh:// or git@host:path URLs only.
 # repos:
 #   - id: platform-docs

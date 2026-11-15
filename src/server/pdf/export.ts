@@ -135,10 +135,10 @@ async function stamp(bytes: Buffer, title: string, prov: Provenance): Promise<Bu
   pdf.setTitle(title, { showInWindowTitleBar: true });
   pdf.setSubject(`${prov.repo}/${prov.path}`);
   pdf.setKeywords([prov.repo, prov.branch, prov.tag, prov.commit].filter(Boolean));
-  pdf.setCreator('docs-tool');
+  pdf.setCreator('lore');
   const info = pdf.context.lookup(pdf.context.trailerInfo.Info) as PDFDict;
   // Hex strings carry any character; a plain string would garble non-Latin names.
-  for (const [k, v] of Object.entries({ DocsRepo: prov.repo, DocsPath: prov.path, DocsCommit: prov.commit, DocsBranch: prov.branch, DocsTag: prov.tag, DocsStatus: prov.status })) {
+  for (const [k, v] of Object.entries({ LoreRepo: prov.repo, LorePath: prov.path, LoreCommit: prov.commit, LoreBranch: prov.branch, LoreTag: prov.tag, LoreStatus: prov.status })) {
     info.set(PDFName.of(k), PDFHexString.fromText(v));
   }
   return Buffer.from(await pdf.save({ useObjectStreams: false }));
@@ -228,7 +228,7 @@ async function run(repo: ExportRepo, relPath: string, opts: ExportOptions): Prom
   } finally { await browser.close(); }
 
   if (opts.strict && prov.status !== 'clean') throw new PdfError(`Refused by --strict: the document or something it uses has uncommitted changes. ${warnings.find(w => w.startsWith('Draft:')) ?? ''}`.trim(), 422);
-  if (!repo.hasId) warnings.push(`${repo.name} has no .docs.yaml id, so its folder name is used in the PDF. Add an id so the PDF stays traceable if the folder is renamed.`);
+  if (!repo.hasId) warnings.push(`${repo.name} has no .lore.yaml id, so its folder name is used in the PDF. Add an id so the PDF stays traceable if the folder is renamed.`);
   for (const b of blocked) warnings.push(`Blocked: ${b}`);
   const unique = [...new Set(warnings)];
   const shown = unique.slice(0, MAX_WARNINGS);

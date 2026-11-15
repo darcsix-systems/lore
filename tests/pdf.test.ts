@@ -17,7 +17,7 @@ const suite = haveEngine ? describe : describe.skip;
 
 const dirs: string[] = [];
 const scratch = () => {
-  const d = realpathSync(mkdtempSync(path.join(tmpdir(), 'docs-pdf-')));
+  const d = realpathSync(mkdtempSync(path.join(tmpdir(), 'lore-pdf-')));
   dirs.push(d);
   return d;
 };
@@ -34,7 +34,7 @@ const commit = (root: string) => { git(root, 'add', '-A'); git(root, 'commit', '
 const makeRepo = (files: Record<string, string>, opts: { id?: string; name?: string; tag?: string[] } = {}) => {
   const root = path.join(scratch(), opts.name ?? 'docs-checkout');
   mkdirSync(root, { recursive: true });
-  write(root, { ...(opts.id ? { '.docs.yaml': `id: ${opts.id}\n` } : {}), ...files });
+  write(root, { ...(opts.id ? { '.lore.yaml': `id: ${opts.id}\n` } : {}), ...files });
   git(root, 'init', '-q', '-b', 'main');
   commit(root);
   for (const t of opts.tag ?? []) git(root, 'tag', t);
@@ -122,13 +122,13 @@ suite('PDF export', () => {
       const sha = out.prov.commit;
       expect(sha).toMatch(/^[0-9a-f]{40}$/);
       for (const p of x.pages.slice(1)) expect(p.text).toContain(`team-docs · docs/guide.md · main · v2.1, v2.1-rc · ${sha.slice(0, 12)}`);
-      expect(x.custom).toMatchObject({ DocsRepo: 'team-docs', DocsPath: 'docs/guide.md', DocsCommit: sha, DocsBranch: 'main', DocsTag: 'v2.1, v2.1-rc', DocsStatus: 'clean' });
+      expect(x.custom).toMatchObject({ LoreRepo: 'team-docs', LorePath: 'docs/guide.md', LoreCommit: sha, LoreBranch: 'main', LoreTag: 'v2.1, v2.1-rc', LoreStatus: 'clean' });
       expect(x.info.Title).toBe('The Guide');
       expect(x.info.Subject).toBe('team-docs/docs/guide.md');
     });
-    it('uses the .docs.yaml id, not the folder name, and does not warn about it', () => {
+    it('uses the .lore.yaml id, not the folder name, and does not warn about it', () => {
       expect(out.prov.repo).toBe('team-docs');
-      expect(out.warnings.join('\n')).not.toContain('.docs.yaml');
+      expect(out.warnings.join('\n')).not.toContain('.lore.yaml');
     });
     it('does not carry names, emails or URLs', () => {
       expect(x.text).not.toMatch(/@|https?:\/\/(?!example\.org)/);
@@ -152,7 +152,7 @@ suite('PDF export', () => {
       git(root, 'tag', 'old'); write(root, { 'b.md': 'more' }); commit(root);
       const out = await run(root, 'a.md');
       expect(out.prov.tag).toBe('');
-      expect((await extract(out.bytes)).custom.DocsTag).toBe('');
+      expect((await extract(out.bytes)).custom.LoreTag).toBe('');
     });
     it('says detached when HEAD is not on a branch', async () => {
       const root = makeRepo({ 'a.md': '# A\n\ntext' }, { id: 'r' });
@@ -179,7 +179,7 @@ suite('PDF export', () => {
       const out = await run(root, 'docs/a.md');
       const x = await extract(out.bytes);
       expect(out.prov.status).toBe('draft');
-      expect(x.custom.DocsStatus).toBe('draft');
+      expect(x.custom.LoreStatus).toBe('draft');
       expect(x.text).toContain('DRAFT');
       for (const p of x.pages.slice(1)) expect(p.text).toContain('DRAFT');
       expect(out.warnings.join('\n')).toContain('docs/a.md');
@@ -236,11 +236,11 @@ suite('PDF export', () => {
       git(root, 'init', '-q', '-b', 'main');
       expect((await failure(exportDocument({ name: 'empty', root, hasId: false }, 'a.md', { team: NO_TEAM }))).message).toContain('no commits');
     });
-    it('warns, but exports, when the repo has no .docs.yaml id', async () => {
+    it('warns, but exports, when the repo has no .lore.yaml id', async () => {
       const root = makeRepo({ 'a.md': '# A\n\ntext' }, { name: 'Some Folder' });
       const out = await run(root, 'a.md');
       expect(out.prov.repo).toBe('Some Folder');
-      expect(out.warnings.join('\n')).toContain('no .docs.yaml id');
+      expect(out.warnings.join('\n')).toContain('no .lore.yaml id');
     });
   });
 
@@ -303,7 +303,7 @@ suite('PDF export', () => {
       expect(x.text).not.toContain('SCRIPT RAN');
       expect(x.text).not.toContain('Contents');
       expect(x.text).toContain(`r · notes.html · main · ${out.prov.commit.slice(0, 12)}`);
-      expect(x.custom).toMatchObject({ DocsRepo: 'r', DocsPath: 'notes.html', DocsStatus: 'clean' });
+      expect(x.custom).toMatchObject({ LoreRepo: 'r', LorePath: 'notes.html', LoreStatus: 'clean' });
       expect(x.info.Title).toBe('Release Notes');
     });
     it('warns about blocked remote resources and about fonts that come from the computer', async () => {
@@ -386,14 +386,14 @@ suite('PDF export', () => {
       const root = makeRepo({ 'a.md': '# A\n\ntext' }, { name: 'Plain Name' });
       const t = await makeApp(root);
       const id = t.repos[0]!.id;
-      expect((await t.app.request(`http://127.0.0.1:4321/api/pdf/${id}/a.md`, { method: 'POST', headers: { Host: '127.0.0.1:4321', Cookie: `docs_session=${t.session}` } })).status).toBe(403);
+      expect((await t.app.request(`http://127.0.0.1:4321/api/pdf/${id}/a.md`, { method: 'POST', headers: { Host: '127.0.0.1:4321', Cookie: `lore_session=${t.session}` } })).status).toBe(403);
       expect((await t.get(`/api/pdf/${id}/a.md`)).status).toBeGreaterThanOrEqual(400);     // GET is not an export
       const res = await t.send('POST', `/api/pdf/${id}/a.md`);
       expect(res.status).toBe(200);
       expect(res.headers.get('content-type')).toBe('application/pdf');
       expect(res.headers.get('content-disposition')).toBe('attachment; filename="a.pdf"');
-      expect(res.headers.get('x-docs-status')).toBe('clean');
-      expect(JSON.parse(decodeURIComponent(res.headers.get('x-docs-warnings')!)).join()).toContain('no .docs.yaml id');
+      expect(res.headers.get('x-lore-status')).toBe('clean');
+      expect(JSON.parse(decodeURIComponent(res.headers.get('x-lore-warnings')!)).join()).toContain('no .lore.yaml id');
       expect(Buffer.from(await res.arrayBuffer()).subarray(0, 5).toString()).toBe('%PDF-');
     });
     it('explains refusals as JSON', async () => {
