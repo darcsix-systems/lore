@@ -56,7 +56,10 @@ export function buildPage({ title, html, headings, prov, team, pages }: PageInpu
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>
 <link rel="stylesheet" href="/katex/katex.min.css"><link rel="stylesheet" href="/style/official.css">
 <style>${pageRules(title, prov, true)}</style>
-<script src="/mermaid/mermaid.min.js"></script></head><body>
+<script src="/mermaid/mermaid.min.js"></script>
+<script>/* Mermaid draws every diagram itself when the page finishes loading, unless startOnLoad is already off. This must run
+   before that moment, not after the fonts load, or the library renders with its default theme and font and our run() finds nothing to do. */
+mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'strict', fontFamily: 'Inter, sans-serif' });</script></head><body>
 ${prov.status === 'draft' ? '<div class="draft-mark">DRAFT</div>' : ''}
 <section class="cover">${team.logo ? `<img class="logo" alt="" src="${team.logo.dataUri}">` : ''}${team.organisation ? `<div class="org">${esc(team.organisation)}</div>` : ''}<h1>${esc(title)}</h1>
 <dl>${meta.filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl></section>
@@ -64,7 +67,6 @@ ${tocHtml}
 <main>${withoutTitleHeading(html, title, headings)}</main>
 <script>(async () => {
   await Promise.all(['400 16px Inter', '600 16px Inter', '700 16px Inter', '16px "JetBrains Mono"'].map(f => document.fonts.load(f)));
-  mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'strict', fontFamily: 'Inter, sans-serif' });
   await mermaid.run();
   await document.fonts.ready;
   window.__ready = true;

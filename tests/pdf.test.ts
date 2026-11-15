@@ -6,7 +6,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { enginePath } from '../src/server/pdf/engine.ts';
 import { exportDocument, type ExportOptions, type ExportRepo } from '../src/server/pdf/export.ts';
 import { PdfError } from '../src/server/pdf/errors.ts';
-import { cssString } from '../src/server/pdf/page.ts';
+import { buildPage, cssString } from '../src/server/pdf/page.ts';
 import { loadPdfTeam } from '../src/server/pdf/team.ts';
 import { RepoRegistry } from '../src/server/repos.ts';
 import { git, makeApp } from './helpers.ts';
@@ -62,6 +62,26 @@ async function extract(bytes: Uint8Array): Promise<Extract> {
   const meta = await doc.getMetadata();
   return { pages, info: meta.info as Record<string, any>, custom: ((c: unknown) => (c instanceof Map ? Object.fromEntries(c) : c ?? {}))((meta.info as any).Custom) as Record<string, string>, text: pages.map(p => p.text).join('\n') };
 }
+
+// Mermaid draws every diagram by itself when the page finishes loading, unless startOnLoad is already off. If our own
+// setup waits for fonts first, a loaded machine can fire the load event in between, and the diagram is then drawn with
+// the library's default theme and font while our own run() finds nothing to do. That made PDFs differ from run to run.
+// It only shows under load, so the order is checked in the page itself.
+describe('the PDF page script', () => {
+  const page = buildPage({
+    title: 'T', html: '<pre class="mermaid">flowchart LR\n  A --> B</pre>', headings: [], team: NO_TEAM,
+    prov: { repo: 'r', path: 'a.md', commit: 'a'.repeat(40), branch: 'main', tag: '', status: 'clean' },
+  });
+  const head = page.slice(0, page.indexOf('</head>'));
+  const body = page.slice(page.indexOf('</head>'));
+  it('turns off Mermaid\'s render-on-load in the head, straight after the library loads', () => {
+    expect(head).toMatch(/mermaid\.min\.js[\s\S]*mermaid\.initialize\(\{[^}]*startOnLoad: false[^}]*theme: 'neutral'/);
+  });
+  it('leaves only the fonts and run() to the part that waits', () => {
+    expect(body).not.toContain('mermaid.initialize');
+    expect(body).toMatch(/document\.fonts\.load[\s\S]*mermaid\.run\(\)/);
+  });
+});
 
 suite('PDF export', () => {
   describe('a clean Markdown document', () => {
