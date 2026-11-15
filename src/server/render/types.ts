@@ -6,6 +6,17 @@ export interface RepoLookup {
   /** The clone command, for a team repo that has no local copy. */
   missing(id: string): string | undefined;
 }
+/** A problem found while rendering, collected only when the caller (`docs check`) asks for them. */
+export interface CheckProblem {
+  severity: 'error' | 'warning';
+  kind: 'link' | 'image' | 'include' | 'repo-link' | 'anchor' | 'asciidoc' | 'remote';
+  message: string;
+  /** Line in the source file, when known (Markdown only). */
+  line?: number;
+}
+/** A link to a place inside a document, to be checked once every document has been rendered. */
+export interface AnchorRef { repoId: string; rel: string; fragment: string; line?: number }
+
 export interface RenderContext {
   repos?: RepoLookup;
   repoId: string;
@@ -23,5 +34,11 @@ export interface RenderContext {
   warnings?: string[];
   /** Mark top-level blocks with their source line (`data-source-line`), for scroll sync in the editor. Markdown only. */
   sourceLines?: boolean;
+  /** When set, problems are added here (see CheckProblem). Leave unset for normal rendering. */
+  problems?: CheckProblem[];
+  /** When set, links to document fragments are added here, to be checked later. */
+  refs?: AnchorRef[];
+  /** Positions in the HTML tree are lines of the source (true for Markdown), so problems can say where. */
+  lineNumbers?: boolean;
 }
 export interface RenderResult { title: string; html: string; headings: Heading[]; blocked: string[] }

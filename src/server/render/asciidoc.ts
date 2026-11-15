@@ -15,7 +15,7 @@ import { highlightCode } from './highlight.ts';
 import { collectHeadings } from './headings.ts';
 import { mathFromDelimiters } from './math.ts';
 import { KATEX_OPTIONS } from './markdown.ts';
-import type { RenderContext, RenderResult } from './types.ts';
+import type { CheckProblem, RenderContext, RenderResult } from './types.ts';
 
 const adoc = asciidoctor as any;
 adoc.LoggerManager.setLogger(new adoc.NullLogger());
@@ -74,13 +74,14 @@ function selectLines(lines: string[], attrs: Record<string, string>): { lines: s
  * Replaces Asciidoctor's include handling. Includes are resolved from the real
  * path of the including file and must stay inside the repo, symlinks included.
  */
-function makeRegistry(rootReal: string, docDir: string, files?: Set<string>, warnings?: string[]) {
+function makeRegistry(rootReal: string, docDir: string, files?: Set<string>, warnings?: string[], problems?: CheckProblem[]) {
   return adoc.Extensions.create('docs-includes', function (this: any) {
     this.includeProcessor(function (this: any) {
       this.handles(() => true);
       this.process(async (_doc: unknown, reader: any, target: string, attrs: Record<string, string>) => {
         const unresolved = (why: string) => {
           warnings?.push(`Include not resolved (${why}): ${target}`);
+          problems?.push({ severity: 'error', kind: 'include', message: `Include not resolved (${why}): ${target}` });
           reader.pushInclude([`Unresolved include (${why}): ${target}`], null, null, 1, {});
         };
         if (reader.includeStack.length >= MAX_INCLUDE_DEPTH) return unresolved('too deep');
@@ -109,20 +110,37 @@ function makeRegistry(rootReal: string, docDir: string, files?: Set<string>, war
 
 export async function renderAsciidoc(source: string, ctx: RenderContext): Promise<RenderResult> {
   const docDir = path.join(ctx.rootReal, path.posix.dirname(ctx.docPath));
-  const doc = await adoc.load(source, {
-    safe: 'safe',
-    base_dir: ctx.rootReal,
-    standalone: false,
-    extension_registry: makeRegistry(ctx.rootReal, docDir, ctx.files, ctx.warnings),
-    attributes: {
-      showtitle: '', sectlinks: '', experimental: '', stem: 'latexmath',
-      // null both unsets and locks, so a document can't switch these back on.
-      'data-uri': null,           // would inline files, bypassing the repo checks
-      'allow-uri-read': null,
-      'source-highlighter': null,
-    },
-  });
-  const converted: string = await doc.convert();
+  // Asciidoctor's own warnings are normally dropped. `docs check` collects them with a logger of its own
+  // for the length of this render; the check runs one document at a time, so they can't mix.
+  const logger = ctx.problems ? adoc.MemoryLogger.create() : null;
+  const previous = logger ? adoc.LoggerManager.getLogger() : null;
+  if (logger) adoc.LoggerManager.setLogger(logger);
+  let converted: string;
+  let doc: any;
+  try {
+    doc = await adoc.load(source, {
+      safe: 'safe',
+      base_dir: ctx.rootReal,
+      standalone: false,
+      extension_registry: makeRegistry(ctx.rootReal, docDir, ctx.files, ctx.warnings, ctx.problems),
+      attributes: {
+        showtitle: '', sectlinks: '', experimental: '', stem: 'latexmath',
+        // null both unsets and locks, so a document can't switch these back on.
+        'data-uri': null,           // would inline files, bypassing the repo checks
+        'allow-uri-read': null,
+        'source-highlighter': null,
+      },
+    });
+    converted = await doc.convert();
+  } finally {
+    if (previous) adoc.LoggerManager.setLogger(previous);
+  }
+  for (const m of logger?.getMessages() ?? []) {
+    const text = String(m.getText?.() ?? m.message?.text ?? m.message ?? '');
+    const severity = String(m.getSeverity?.() ?? m.severity ?? '');
+    const line = m.getSourceLocation?.()?.getLineNumber?.();
+    if (text) ctx.problems?.push({ severity: /ERROR|FATAL/.test(severity) ? 'error' : 'warning', kind: 'asciidoc', message: text, line: typeof line === 'number' ? line : undefined });
+  }
   const headings: Heading[] = [];
 
   const file = await unified()
