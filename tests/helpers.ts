@@ -3,7 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, realpathSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createApp } from '../src/server/app.ts';
-import { openRepos } from '../src/server/repos.ts';
+import { RepoRegistry } from '../src/server/repos.ts';
+import { UserConfigStore } from '../src/server/userconfig.ts';
 import { createThemeService } from '../src/server/themeSetup.ts';
 
 export const git = (cwd: string, ...args: string[]) =>
@@ -36,10 +37,31 @@ export const commitAll = (repo: string) => { git(repo, 'add', '-A'); git(repo, '
 export const PORT = 4321;
 export const HOST = `127.0.0.1:${PORT}`;
 
-export async function makeApp(repoDir: string, extra: string[] = [], themeOpts: Parameters<typeof createThemeService>[0] = {}) {
-  const repos = await openRepos([repoDir, ...extra]);
-  const { app, token, session } = createApp({ repos, themes: await createThemeService({ configDir: mkdtempSync(path.join(tmpdir(), 'docs-tool-cfg-')), ...themeOpts }), clientDir: new URL('../dist/client/', import.meta.url), port: () => PORT, token: 'test-login-token', session: 'test-session-secret' });
+export interface AppOptions {
+  /** Folders opened as temporary (--repo) repos. */
+  extra?: string[];
+  theme?: Parameters<typeof createThemeService>[0];
+  team?: Array<{ id: string; url: string }>;
+  /** The person's settings file contents, written before the app starts. */
+  user?: { repos?: string[]; workspace?: string };
+  configDir?: string;
+}
+
+export async function makeApp(repoDir: string, extraOrOpts: string[] | AppOptions = [], themeOpts: Parameters<typeof createThemeService>[0] = {}) {
+  const o: AppOptions = Array.isArray(extraOrOpts) ? { extra: extraOrOpts, theme: themeOpts } : extraOrOpts;
+  const configDir = o.configDir ?? mkdtempSync(path.join(tmpdir(), 'docs-tool-cfg-'));
+  const store = new UserConfigStore(configDir);
+  if (o.user) await store.write(o.user);
+  const registry = new RepoRegistry({
+    current: repoDir, session: o.extra ?? [], team: o.team ?? [],
+    settings: async () => { const c = await store.read(); return { repos: c.repos ?? [], workspace: c.workspace ?? null }; },
+  });
+  await registry.refresh();
+  const repos = registry.repos;
+  const { app, token, session } = createApp({ registry, store, themes: await createThemeService({ store, ...o.theme }), clientDir: new URL('../dist/client/', import.meta.url), port: () => PORT, token: 'test-login-token', session: 'test-session-secret' });
   const headers = (more: Record<string, string> = {}) => ({ Host: HOST, Cookie: `docs_session=${session}`, ...more });
   const get = (url: string, more: Record<string, string> = {}) => app.request(`http://${HOST}${url}`, { headers: headers(more) });
-  return { app, token, session, repos, headers, get };
+  const send = (method: string, url: string, body?: unknown, more: Record<string, string> = {}) =>
+    app.request(`http://${HOST}${url}`, { method, headers: headers({ Origin: `http://${HOST}`, 'Content-Type': 'application/json', ...more }), body: body === undefined ? undefined : JSON.stringify(body) });
+  return { app, token, session, registry, repos, headers, get, send, store, configDir };
 }

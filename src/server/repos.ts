@@ -1,45 +1,184 @@
-import { readFile, readdir, realpath } from 'node:fs/promises';
+import { readFile, readdir, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
-import type { TreeNode } from '../shared/api.ts';
+import { parse } from 'yaml';
+import type { NotClonedRepo, RepoTier, TreeNode } from '../shared/api.ts';
 import { findGitRoot } from './git.ts';
 import { docKind } from './kinds.ts';
 
-export interface Repo { id: string; name: string; root: string; isGit: boolean }
-
-const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[^a-z0-9]+|-+$/g, '') || 'repo';
-
-async function configuredId(root: string): Promise<string | null> {
-  try {
-    const text = await readFile(path.join(root, '.docs.yaml'), 'utf8');
-    const id = text.match(/^id:\s*["']?([^\s"'#]+)/m)?.[1];
-    return id && ID_RE.test(id) ? id : null;
-  } catch { return null; }
+export interface Repo {
+  id: string;
+  name: string;
+  root: string;
+  isGit: boolean;
+  /** How this repo came to be open. */
+  tier: RepoTier;
+  /** Listed in the team config. */
+  team: boolean;
+  /** The id comes from .docs.yaml (stable across machines), not the folder name. */
+  hasId: boolean;
+  /** Glob patterns from .docs.yaml `paths`; empty means the whole repo. */
+  scope: string[];
 }
 
-/** Opens each directory as a repo, using its enclosing git repo when there is one. */
-export async function openRepos(dirs: string[]): Promise<Repo[]> {
-  const repos: Repo[] = [];
-  for (const dir of dirs) {
-    const start = await realpath(path.resolve(dir));
-    const gitRoot = await findGitRoot(start);
-    const root = await realpath(gitRoot ?? start);
-    if (repos.some(r => r.root === root)) continue;
-    let id = (await configuredId(root)) ?? slug(path.basename(root));
-    const base = id;
-    for (let n = 2; repos.some(r => r.id === id); n++) id = `${base}-${n}`;
-    repos.push({ id, name: path.basename(root), root, isGit: gitRoot !== null });
+export const REPO_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[^a-z0-9]+|-+$/g, '') || 'repo';
+
+/**
+ * Reads .docs.yaml. The file belongs to an untrusted repo, so only `id` and `paths` are
+ * looked at, both are validated, and anything else in it is ignored.
+ */
+export async function readRepoConfig(root: string): Promise<{ id: string | null; paths: string[] }> {
+  try {
+    const raw = parse(await readFile(path.join(root, '.docs.yaml'), 'utf8'), { maxAliasCount: 0 }) as Record<string, unknown> | null;
+    const id = typeof raw?.id === 'string' && REPO_ID_RE.test(raw.id) ? raw.id : null;
+    const paths = Array.isArray(raw?.paths)
+      ? raw.paths.filter((p): p is string => typeof p === 'string' && p.length > 0 && p.length < 200 && !p.includes('\0')).slice(0, 50)
+      : [];
+    return { id, paths };
+  } catch { return { id: null, paths: [] }; }
+}
+
+/** Glob to regex: `*` within a folder, `**` across folders, `?` one character. A plain folder name covers what is inside it. */
+export function scopeMatcher(patterns: string[]): (rel: string) => boolean {
+  if (patterns.length === 0) return () => true;
+  const res = patterns.map(p => {
+    const clean = p.replace(/^\.?\//, '').replace(/\/+$/, '');
+    let src = '';
+    for (let i = 0; i < clean.length; i++) {
+      const ch = clean[i]!;
+      if (ch === '*') {
+        if (clean[i + 1] === '*') { i++; if (clean[i + 1] === '/') { i++; src += '(?:.*/)?'; } else src += '.*'; }
+        else src += '[^/]*';
+      } else if (ch === '?') src += '[^/]';
+      else src += ch.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+    }
+    return new RegExp(`^${src}(?:/.*)?$`);
+  });
+  return rel => res.some(r => r.test(rel));
+}
+
+/** A folder may be given with a leading ~. */
+export function expandHome(p: string, home = process.env.HOME ?? process.env.USERPROFILE ?? ''): string {
+  return home && (p === '~' || p.startsWith('~/') || p.startsWith('~\\')) ? path.join(home, p.slice(1)) : p;
+}
+
+const isDir = async (p: string) => { try { return (await stat(p)).isDirectory(); } catch { return false; } };
+
+export interface RepoSources {
+  /** The folder `docs` was run for, if any. */
+  current?: string;
+  /** --repo folders: gone when the process exits. */
+  session?: string[];
+}
+export interface RepoSettings { repos: string[]; workspace: string | null }
+export interface TeamRepo { id: string; url: string }
+
+/**
+ * Every repo that is open, from all four tiers. Held in memory, so session repos vanish with the process.
+ * The first tier to name a folder wins: current, then session, then the person's list, then the workspace.
+ */
+export class RepoRegistry {
+  private session: string[];
+  private current: string | undefined;
+  private snapshot: { repos: Repo[]; notCloned: NotClonedRepo[]; problems: string[] } = { repos: [], notCloned: [], problems: [] };
+  private readonly settings: () => Promise<RepoSettings>;
+  private readonly team: TeamRepo[];
+  private readonly teamProblems: string[];
+
+  constructor(opts: RepoSources & { settings?: () => Promise<RepoSettings>; team?: TeamRepo[]; teamProblems?: string[] }) {
+    this.current = opts.current;
+    this.session = [...(opts.session ?? [])];
+    this.settings = opts.settings ?? (async () => ({ repos: [], workspace: null }));
+    this.team = opts.team ?? [];
+    this.teamProblems = opts.teamProblems ?? [];
   }
-  return repos;
+
+  get repos() { return this.snapshot.repos; }
+  get notCloned() { return this.snapshot.notCloned; }
+  get problems() { return this.snapshot.problems; }
+  find(id: string) { return this.snapshot.repos.find(r => r.id === id); }
+
+  async addSession(dir: string): Promise<Repo> {
+    const abs = path.resolve(expandHome(dir));
+    if (!(await isDir(abs))) throw new RepoError(`Not a folder: ${dir}`);
+    if (!this.session.includes(abs)) this.session.push(abs);
+    await this.refresh();
+    const real = await this.rootOf(abs);
+    const repo = this.snapshot.repos.find(r => r.root === real.root);
+    if (!repo) throw new RepoError('Could not open that folder');
+    return repo;
+  }
+  /** Stops showing a temporary repo. Returns false if it was not one. */
+  async dropSession(root: string): Promise<boolean> {
+    const keep: string[] = [];
+    for (const d of this.session) {
+      const same = await this.rootOf(d).then(r => r.root === root, () => false);
+      if (!same) keep.push(d);
+    }
+    const dropped = keep.length !== this.session.length;
+    this.session = keep;
+    if (dropped) await this.refresh();
+    return dropped;
+  }
+
+  private async rootOf(dir: string): Promise<{ root: string; isGit: boolean }> {
+    const start = await realpath(dir);
+    const gitRoot = await findGitRoot(start);
+    return { root: await realpath(gitRoot ?? start), isGit: gitRoot !== null };
+  }
+
+  /** Re-reads the person's settings and scans the workspace. Cheap enough to run on every repo listing. */
+  async refresh(): Promise<void> {
+    const problems: string[] = [...this.teamProblems];
+    const cfg = await this.settings();
+    const candidates: Array<{ dir: string; tier: RepoTier; scanned?: boolean }> = [];
+    if (this.current) candidates.push({ dir: this.current, tier: 'current' });
+    for (const dir of this.session) candidates.push({ dir, tier: 'session' });
+    for (const dir of cfg.repos) candidates.push({ dir, tier: 'user' });
+    if (cfg.workspace) {
+      const ws = path.resolve(expandHome(cfg.workspace));
+      try {
+        const names = (await readdir(ws, { withFileTypes: true })).filter(e => e.isDirectory() && !e.name.startsWith('.')).map(e => e.name).sort();
+        for (const name of names) {
+          // A git checkout has a .git entry. Folders reached through symlinks are not followed.
+          if (await stat(path.join(ws, name, '.git')).then(() => true, () => false)) candidates.push({ dir: path.join(ws, name), tier: 'user', scanned: true });
+        }
+      } catch { problems.push(`Workspace folder not found: ${cfg.workspace}`); }
+    }
+
+    const teamIds = new Set(this.team.map(t => t.id));
+    const repos: Repo[] = [];
+    for (const { dir, tier, scanned } of candidates) {
+      let located;
+      try { located = await this.rootOf(path.resolve(expandHome(dir))); }
+      catch { if (!scanned) problems.push(`Folder not found: ${dir}`); continue; }
+      const { root, isGit } = located;
+      if (repos.some(r => r.root === root)) continue;
+      const conf = await readRepoConfig(root);
+      let id = conf.id ?? slug(path.basename(root));
+      const base = id;
+      for (let n = 2; repos.some(r => r.id === id); n++) id = `${base}-${n}`;
+      repos.push({ id, name: conf.id ?? path.basename(root), root, isGit, tier, team: teamIds.has(id), hasId: conf.id !== null, scope: conf.paths });
+    }
+    const notCloned = this.team.filter(t => !repos.some(r => r.id === t.id))
+      .map(t => ({ id: t.id, url: t.url, command: `git clone ${t.url}` }));
+    this.snapshot = { repos, notCloned, problems };
+  }
+}
+
+export class RepoError extends Error {
+  status: 400 | 403 | 404;
+  constructor(message: string, status: 400 | 403 | 404 = 400) { super(message); this.status = status; }
 }
 
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'out', 'target', 'vendor']);
 const MAX_FILES = 20_000;
 const MAX_DEPTH = 24;
 
-/** Lists documents. Symlinks, hidden directories and build output are skipped. */
+/** Lists documents. Symlinks, hidden directories and build output are skipped, and `.docs.yaml` paths limit the rest. */
 export async function buildTree(repo: Repo): Promise<TreeNode[]> {
   let count = 0;
+  const inScope = scopeMatcher(repo.scope);
   const walk = async (rel: string, depth: number): Promise<TreeNode[]> => {
     if (depth > MAX_DEPTH) return [];
     let entries;
@@ -54,7 +193,7 @@ export async function buildTree(repo: Repo): Promise<TreeNode[]> {
         if (children.length) dirs.push({ name: e.name, path: childRel, type: 'dir', children });
       } else if (e.isFile()) {
         const kind = docKind(e.name);
-        if (kind && count++ < MAX_FILES) files.push({ name: e.name, path: childRel, type: 'file', kind });
+        if (kind && inScope(childRel) && count++ < MAX_FILES) files.push({ name: e.name, path: childRel, type: 'file', kind });
       }
     }
     const byName = (a: TreeNode, b: TreeNode) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });

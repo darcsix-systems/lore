@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { DocResponse, GitState, RepoInfo, ThemeState, TreeNode } from '../shared/api.ts';
-import { ApiError, api, parseLocation, viewUrl } from './api.ts';
+import type { DocResponse, GitState, ThemeState, TreeNode } from '../shared/api.ts';
+import { ApiError, api, parseLocation, viewUrl, type RepoRow } from './api.ts';
 import { DocView } from './DocView.tsx';
 import { GitChip } from './GitChip.tsx';
-import { MenuIcon, PaletteIcon, RefreshIcon } from './icons.tsx';
+import { FolderIcon, MenuIcon, PaletteIcon, RefreshIcon } from './icons.tsx';
+import { RepoPanel } from './RepoPanel.tsx';
 import { Sidebar } from './Sidebar.tsx';
 import { ThemePanel, type Preview } from './ThemePanel.tsx';
 import { applyTheme } from './theme.ts';
-
-type RepoRow = RepoInfo & { git: GitState | null };
 
 const firstDoc = (nodes: TreeNode[]): string | undefined => {
   const readme = nodes.find(n => n.type === 'file' && /^(readme|index)\./i.test(n.name));
@@ -39,6 +38,7 @@ export function App() {
   const [themeState, setThemeState] = useState<ThemeState | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);   // unsaved edits from the theme panel
   const [themePanel, setThemePanel] = useState(false);
+  const [repoPanel, setRepoPanel] = useState(false);
   const [themeKey, setThemeKey] = useState('');
 
   const fail = useCallback((e: unknown) => {
@@ -137,11 +137,19 @@ export function App() {
     <div className={`app${menu ? ' menu-open' : ''}`}>
       <aside className="sidebar">
         <div className="brand">
-          {repos.length > 1
-            ? <select value={repoId} onChange={e => navigate(`/view/${encodeURIComponent(e.target.value)}`)} aria-label="Repository">
-                {repos.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
-              </select>
-            : <strong>{repoInfo?.name}</strong>}
+          <div className="repo-pick">
+            {repos.length > 1
+              ? <select value={repoId} onChange={e => navigate(`/view/${encodeURIComponent(e.target.value)}`)} aria-label="Repository">
+                  {(['current', 'session', 'user'] as const).map(tier => {
+                    const rows = repos.filter(r => r.tier === tier);
+                    return rows.length ? <optgroup key={tier} label={{ current: 'This folder', session: 'Temporary', user: 'Yours' }[tier]}>
+                      {rows.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+                    </optgroup> : null;
+                  })}
+                </select>
+              : <strong>{repoInfo?.name}</strong>}
+            <button className={`icon${repoPanel ? ' on' : ''}`} onClick={() => setRepoPanel(o => !o)} aria-label="Manage repositories" aria-expanded={repoPanel} title="Repositories"><FolderIcon open={false} /></button>
+          </div>
         </div>
         {repoId && <Sidebar repo={repoId} tree={tree} current={loc.path} open={open} filter={filter} onFilter={setFilter}
           onToggle={p => setOpen(o => { const n = new Set(o); n.has(p) ? n.delete(p) : n.add(p); return n; })} onNavigate={navigate} />}
@@ -178,6 +186,7 @@ export function App() {
         </div>
       </div>
 
+      {repoPanel && <RepoPanel repos={repos} onRepos={setRepos} onOpen={id => { navigate(`/view/${encodeURIComponent(id)}`); setRepoPanel(false); }} onClose={() => setRepoPanel(false)} />}
       {themePanel && themeState && <ThemePanel state={themeState} onState={setThemeState} onPreview={setPreview} onClose={() => { setPreview(null); setThemePanel(false); }} />}
 
       {toc.length > 1 && (

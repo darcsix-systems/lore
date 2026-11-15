@@ -101,7 +101,7 @@ export class ThemeService {
   async select(id: string | null) {
     if (id !== null) { const { all } = await this.all(); if (!all.some(t => t.id === id)) throw new ThemeError('No such theme', 404); }
     this.session = null;
-    await this.user.write({ ...(await this.user.read()), theme: id ?? undefined });
+    await this.user.update(c => ({ ...c, theme: id ?? undefined }));
   }
 
   async save(input: unknown) {
@@ -127,6 +127,6 @@ export class ThemeService {
     const dependants = all.filter(t => t.extends === id).map(t => t.name);
     if (dependants.length) throw new ThemeError(`Used by ${dependants.join(', ')}. Change or delete those first.`, 409);
     await this.user.deleteTheme(id);
-    if ((await this.user.read()).theme === id) await this.user.write({});
+    await this.user.update(c => c.theme === id ? { ...c, theme: undefined } : c);
   }
 }

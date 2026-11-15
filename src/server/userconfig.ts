@@ -18,7 +18,7 @@ async function writeAtomic(file: string, text: string) {
   await rename(tmp, file);
 }
 
-export interface UserConfig { theme?: string }
+export interface UserConfig { theme?: string; /** Folders the person keeps. */ repos?: string[]; /** A folder whose git checkouts all appear. */ workspace?: string }
 
 export class UserConfigStore {
   readonly dir: string;
@@ -28,15 +28,29 @@ export class UserConfigStore {
 
   async read(): Promise<UserConfig> {
     try {
-      const raw = parse(await readFile(this.file, 'utf8')) as Record<string, unknown> | null;
+      const raw = parse(await readFile(this.file, 'utf8'), { maxAliasCount: 0 }) as Record<string, unknown> | null;
       const theme = raw?.theme;
-      return { theme: typeof theme === 'string' && ID_RE.test(theme) ? theme : undefined };
+      const folder = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length < 1000 && !v.includes('\0');
+      return {
+        theme: typeof theme === 'string' && ID_RE.test(theme) ? theme : undefined,
+        repos: Array.isArray(raw?.repos) ? raw.repos.filter(folder) : undefined,
+        workspace: folder(raw?.workspace) ? raw.workspace : undefined,
+      };
     } catch { return {}; }
   }
   async write(cfg: UserConfig) {
     const clean: Record<string, unknown> = {};
     if (cfg.theme) clean.theme = cfg.theme;
+    if (cfg.workspace) clean.workspace = cfg.workspace;
+    if (cfg.repos?.length) clean.repos = cfg.repos;
     await writeAtomic(this.file, stringify(clean));
+  }
+  private queue: Promise<unknown> = Promise.resolve();
+  /** Changes some settings and keeps the rest. Updates run one at a time so none are lost. */
+  update(change: (cfg: UserConfig) => UserConfig): Promise<UserConfig> {
+    const run = this.queue.then(async () => { const next = change(await this.read()); await this.write(next); return next; });
+    this.queue = run.catch(() => undefined);
+    return run;
   }
 
   /** Valid themes, plus a note for each file that could not be used. */

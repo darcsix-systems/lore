@@ -1,12 +1,12 @@
 import type { DocKind } from '../../shared/api.ts';
 import { renderAsciidoc } from './asciidoc.ts';
 import { renderMarkdown } from './markdown.ts';
-import type { RenderContext, RenderResult } from './types.ts';
+import type { RenderContext, RenderResult, RepoLookup } from './types.ts';
 
-export type { RenderContext, RenderResult } from './types.ts';
+export type { RenderContext, RenderResult, RepoLookup } from './types.ts';
 
-export function newContext(repoId: string, rootReal: string, docPath: string): RenderContext {
-  return { repoId, rootReal, docPath, blocked: [] };
+export function newContext(repoId: string, rootReal: string, docPath: string, repos?: RepoLookup): RenderContext {
+  return { repoId, rootReal, docPath, blocked: [], repos };
 }
 
 export function renderDocument(kind: Exclude<DocKind, 'html'>, source: string, ctx: RenderContext): Promise<RenderResult> {

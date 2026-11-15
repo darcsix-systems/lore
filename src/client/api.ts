@@ -1,5 +1,7 @@
-import type { DocResponse, GitState, RepoInfo, ThemeState, TreeNode } from '../shared/api.ts';
+import type { DocResponse, GitState, RepoInfo, RepoOverview, ThemeState, TreeNode } from '../shared/api.ts';
 import type { ResolvedTheme, ThemeDef } from '../shared/theme.ts';
+
+export type RepoRow = RepoInfo & { git: GitState | null };
 
 export class ApiError extends Error {
   status: number;
@@ -17,13 +19,18 @@ async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
 }
 
 const get = <T,>(url: string) => request<T>(url);
-const send = <T,>(method: 'PUT' | 'DELETE', url: string, body?: unknown) =>
+const send = <T,>(method: 'POST' | 'PUT' | 'DELETE', url: string, body?: unknown) =>
   request<T>(url, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
 
 const enc = (p: string) => p.split('/').map(encodeURIComponent).join('/');
 
 export const api = {
-  repos: () => get<Array<RepoInfo & { git: GitState | null }>>('/api/repos'),
+  repos: () => get<RepoRow[]>('/api/repos'),
+  repoOverview: () => get<RepoOverview>('/api/repo-overview'),
+  addRepo: (path: string, keep: boolean) => send<RepoRow[]>('POST', '/api/repos', { path, keep }),
+  keepRepo: (id: string) => send<RepoRow[]>('POST', `/api/repos/${encodeURIComponent(id)}/keep`),
+  removeRepo: (id: string) => send<RepoRow[]>('DELETE', `/api/repos/${encodeURIComponent(id)}`),
+  setWorkspace: (path: string | null) => send<{ repos: RepoRow[]; overview: RepoOverview }>('PUT', '/api/workspace', { path }),
   theme: () => get<ThemeState>('/api/theme'),
   themeDetail: (id: string) => get<{ def: ThemeDef; resolved: ResolvedTheme; source: 'built-in' | 'user' }>(`/api/themes/${encodeURIComponent(id)}`),
   selectTheme: (id: string | null) => send<ThemeState>('PUT', '/api/theme/selection', { id }),

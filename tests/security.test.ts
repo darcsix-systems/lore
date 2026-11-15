@@ -69,7 +69,7 @@ describe('session and headers', () => {
   it('an unused link expires', async () => {
     const { createApp } = await import('../src/server/app.ts');
     const { createThemeService } = await import('../src/server/themeSetup.ts');
-    const { app } = createApp({ repos: t.repos, themes: await createThemeService({ configDir: fx.dir }), clientDir: new URL('../dist/client/', import.meta.url), port: () => PORT, token: 'x-token', linkLifetimeMs: -1 });
+    const { app } = createApp({ registry: t.registry, store: t.store, themes: await createThemeService({ configDir: fx.dir }), clientDir: new URL('../dist/client/', import.meta.url), port: () => PORT, token: 'x-token', linkLifetimeMs: -1 });
     const res = await app.request(`http://${HOST}/?t=x-token`, { headers: { Host: HOST } });
     expect(res.status).toBe(401);
     expect(await res.text()).toContain('expired');

@@ -11,7 +11,11 @@ export interface GitState {
   changed: GitChange[];
   truncated: boolean;
 }
-export interface RepoInfo { id: string; name: string; isGit: boolean }
+export type RepoTier = 'current' | 'session' | 'user';
+export interface RepoInfo { id: string; name: string; isGit: boolean; tier: RepoTier; team: boolean; hasId: boolean }
+/** A team repo with no local copy. The command is shown for the person to run; the tool never runs it. */
+export interface NotClonedRepo { id: string; url: string; command: string }
+export interface RepoOverview { workspace: string | null; notCloned: NotClonedRepo[]; problems: string[] }
 export interface TreeNode {
   name: string;
   path: string;

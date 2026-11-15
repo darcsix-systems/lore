@@ -149,11 +149,11 @@ try {
   probing = true;
   const hostile = await page.evaluate(async origin => {
     const r1 = await fetch(`${origin}/api/repos`, { headers: { Accept: 'application/json' } });
-    const r2 = await fetch(`${origin}/api/repos`, { method: 'POST' }).catch(() => ({ status: 0 }));
+    const r2 = await fetch(`${origin}/api/doc/sample-docs/README.md`, { method: 'POST' }).catch(() => ({ status: 0 }));
     return { get: r1.status, post: r2.status };
   }, origin);
   probing = false;
-  check('the API is read-only: GET works, POST has no route', hostile.get === 200 && hostile.post === 404, JSON.stringify(hostile));
+  check('the document API is read-only: GET works, POST has no route', hostile.get === 200 && hostile.post === 404, JSON.stringify(hostile));
 
   check('the sandbox blocked the page script and the CSP blocked the remote image', expected.some(e => /sandboxed/.test(e)) && expected.some(e => /tracker\.png/.test(e)), expected.join('\n   '));
 
@@ -248,6 +248,76 @@ try {
   const sessionRun = await startServer(['--theme', 'modern-dark'], { DOCS_TOOL_TEAM_FILE: light, DOCS_TOOL_CONFIG_DIR: fresh });
   check('--theme overrides it for one run', (await themeOf(sessionRun.url)) === 'dark');
   sessionRun.stop();
+
+  // Multi-repo: temporary, kept, and team repos; not-cloned hints; links between repos.
+  const mk = (name, files) => {
+    const r = path.join(dir, name);
+    for (const [rel, text] of Object.entries(files)) { mkdirSync(path.dirname(path.join(r, rel)), { recursive: true }); writeFileSync(path.join(r, rel), text); }
+    git(r, 'init', '-q', '-b', 'main'); git(r, 'add', '-A'); git(r, 'commit', '-q', '-m', 'x');
+    return r;
+  };
+  const hub = mk('hub', { 'links.md': '# Hub\n\n[to guide](repo://platform-docs/guide.md#top-of-guide)\n\n[to nowhere](repo://team-only/a.md)\n' });
+  const platform = mk('platform-checkout', { 'guide.md': '# Platform guide\n\nHello from the other repo.\n', '.docs.yaml': 'id: platform-docs\n' });
+  const spare = mk('spare-docs', { 'README.md': '# Spare\n' });
+  const multiTeam = path.join(dir, 'multi-team.yaml');
+  writeFileSync(multiTeam, 'repos:\n  - id: platform-docs\n    url: https://gitlab.example.com/acme/platform-docs.git\n  - id: team-only\n    url: git@gitlab.example.com:acme/team-only.git\n');
+  const multiCfg = path.join(dir, 'config-multi');
+  const multiEnv = { DOCS_TOOL_TEAM_FILE: multiTeam, DOCS_TOOL_CONFIG_DIR: multiCfg };
+  const multi = await startServer(['--repo', hub, '--repo', platform], multiEnv);
+  const mctx = await browser.createBrowserContext();
+  const mp = await mctx.newPage();
+  const mproblems = [];
+  mp.on('pageerror', e => mproblems.push(e.message));
+  await mp.goto(multi.url, { waitUntil: 'networkidle0' });
+  await mp.waitForSelector('.sidebar');
+  const options = await mp.$$eval('select[aria-label="Repository"] option', o => o.map(x => x.value));
+  check('all repos open together, named by their .docs.yaml id', options.join() === 'sample-docs,hub,platform-docs', options.join());
+  const groups = await mp.$$eval('select[aria-label="Repository"] optgroup', g => g.map(x => x.label));
+  check('the repo picker groups by where each repo came from', groups.join() === 'This folder,Temporary', groups.join());
+
+  await mp.click('button[aria-label="Manage repositories"]');
+  await mp.waitForSelector('.repo-panel .not-cloned');
+  const notCloned = await mp.$eval('.repo-panel .not-cloned', el => el.textContent);
+  check('a team repo with no local copy is shown as not cloned, with its command', notCloned.includes('team-only') && notCloned.includes('git clone git@gitlab.example.com:acme/team-only.git'), notCloned);
+  check('a team repo that is cloned is not listed as missing', !notCloned.includes('platform-docs'));
+  check('the cloned team repo is marked as a team repo', (await mp.$$eval('.repo-panel .chip.tag', e => e.length)) === 1);
+  await mp.screenshot({ path: path.join(shots, 'repos-panel.png') });
+  await mp.click('button[aria-label="Close"]');
+
+  await mp.goto(new URL(`/view/hub/links.md`, multi.url).href.replace(/\?.*/, ''), { waitUntil: 'networkidle0' });
+  await mp.waitForSelector('.doc-host');
+  const hrefs = await mp.evaluate(() => [...document.querySelector('.doc-host').shadowRoot.querySelectorAll('a')].map(a => [a.textContent, a.getAttribute('href'), a.className]));
+  check('a repo:// link points at the other repo', hrefs.find(h => h[0] === 'to guide')?.[1] === '/view/platform-docs/guide.md#top-of-guide', JSON.stringify(hrefs));
+  check('a link to an uncloned repo is disabled', hrefs.find(h => h[0] === 'to nowhere')?.[2].includes('broken-link'));
+  await mp.evaluate(() => [...document.querySelector('.doc-host').shadowRoot.querySelectorAll('a')].find(a => a.textContent === 'to guide').click());
+  await mp.waitForFunction(() => document.querySelector('.doc-host')?.shadowRoot?.textContent.includes('Hello from the other repo'));
+  check('following it opens the other repo without a page reload', new URL(mp.url()).pathname === '/view/platform-docs/guide.md');
+
+  // A temporary repo, then keep it.
+  await mp.click('button[aria-label="Manage repositories"]');
+  await mp.type('#repo-path', spare);
+  await mp.click('.repo-add button[type=submit]');
+  await mp.waitForFunction(() => [...document.querySelectorAll('.repo-list li')].some(li => li.textContent.includes('spare-docs')));
+  check('a folder can be opened as a temporary repo', true);
+  const kept = () => { try { return readFileSync(path.join(multiCfg, 'config.yaml'), 'utf8'); } catch { return ''; } };
+  check('a temporary repo is not saved', !kept().includes('spare-docs'));
+  await mp.waitForFunction(() => { const b = [...document.querySelectorAll('.repo-list li')].find(li => li.textContent.includes('spare-docs'))?.querySelector('.repo-actions button'); return b && !b.disabled; });
+  await mp.evaluate(() => [...document.querySelectorAll('.repo-list li')].find(li => li.textContent.includes('spare-docs')).querySelector('.repo-actions button').click());
+  await mp.waitForFunction(() => [...document.querySelectorAll('.repo-list li')].some(li => li.textContent.includes('spare-docs') && li.textContent.includes('Yours')))
+  check('Keep saves it to the person\'s settings', kept().includes('spare-docs'), kept());
+  await mctx.close();
+  multi.stop();
+
+  // A temporary repo given on the command line disappears; a kept one stays.
+  const again = await startServer(['--repo', hub], multiEnv);
+  const actx = await browser.createBrowserContext(); const ap = await actx.newPage();
+  await ap.goto(again.url, { waitUntil: 'networkidle0' }); await ap.waitForSelector('.sidebar');
+  const after = await ap.$$eval('select[aria-label="Repository"] option', o => o.map(x => x.value));
+  check('after a restart the kept repo is back and the temporary ones are gone', after.join() === 'sample-docs,hub,spare-docs', after.join());
+  check('repos from every tier left the docs repos untouched', [hub, platform, spare].every(r => execFileSync('git', ['-C', r, 'status', '--porcelain']).toString().trim() === ''));
+  check('no page errors in the multi-repo run', mproblems.length === 0, mproblems.join('; '));
+  await actx.close();
+  again.stop();
 
   // 9. Nothing was blocked by the page's own security policy, and nothing logged errors.
   const csp = await page.evaluate(() => window.__csp);

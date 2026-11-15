@@ -37,6 +37,26 @@ function broken(el: Element, why: string) {
   el.properties.title = why;
 }
 
+/** repo://<id>/<path>#fragment: a link into another open repository. */
+async function crossRepo(ctx: RenderContext, el: Element, href: string) {
+  const m = href.match(/^repo:\/\/([^/?#]+)(?:\/([^?#]*))?(?:\?[^#]*)?(#.*)?$/i);
+  if (!m) return broken(el, 'Not a valid repo:// link');
+  let id: string, rel: string;
+  try { id = decodeURIComponent(m[1]!); rel = path.posix.normalize(decodeURIComponent(m[2] ?? '')); } catch { return broken(el, 'Not a valid repo:// link'); }
+  if (rel === '..' || rel.startsWith('../') || path.posix.isAbsolute(rel)) return broken(el, 'Link leaves the repository');
+  if (rel === '.') rel = '';
+  const target = ctx.repos?.find(id);
+  if (!target) {
+    const clone = ctx.repos?.missing(id);
+    return broken(el, clone ? `${id} is not cloned on this machine. To read it, run: ${clone}` : `Repository ${id} is not open`);
+  }
+  const fragment = m[3] ?? '';
+  if (!docKind(rel)) return broken(el, 'A repo:// link must point to a document');
+  if (!(await exists(target.root, rel))) return broken(el, `Not found: ${id}/${rel}`);
+  el.properties.href = `/view/${encodeURIComponent(target.id)}/${enc(rel)}${fragment}`;
+  el.properties.dataDoc = '';
+}
+
 /** Points links and images at the app, and refuses to load remote resources. */
 export function rewriteLinks(ctx: RenderContext) {
   return async (tree: Root) => {
@@ -48,6 +68,7 @@ export function rewriteLinks(ctx: RenderContext) {
           if (href.startsWith('#')) { el.properties.dataAnchor = ''; return; }
           if (href.startsWith('//')) return broken(el, 'Protocol-relative link removed');
           const scheme = href.match(SCHEME)?.[1]?.toLowerCase();
+          if (scheme === 'repo') return crossRepo(ctx, el, href);
           if (scheme) {
             if (scheme === 'http' || scheme === 'https') { el.properties.target = '_blank'; el.properties.rel = ['noopener', 'noreferrer']; }
             return;

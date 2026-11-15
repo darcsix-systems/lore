@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 docs-tool is a local-first app for viewing, authoring and exporting Markdown, AsciiDoc and HTML docs held in other git repos. `PLAN.md` is the design and phase plan. Phase 0 results are in `spikes/phase0/FINDINGS.md`.
 
-Phases 0 to 2 exist: the PDF spike (`spikes/phase0/`, throwaway), the secure viewer and theming. Multi-repo, the PDF button, authoring and search are later phases.
+Phases 0 to 3 exist: the PDF spike (`spikes/phase0/`, throwaway), the secure viewer, theming and multi-repo. The PDF button, authoring and search are later phases.
 
 ## Commands
 
@@ -28,19 +28,21 @@ node bin/docs.mjs export <file> [-o out.pdf] [--strict]            # Phase 0 spi
 
 - `src/server/app.ts` is the Hono app: host/origin guard, single-use login link exchanged for a session cookie, read-only JSON API under `/api`, sandboxed HTML under `/raw/<capability>/`, and the built client for everything else (`/view/*` is a client route whatever its extension). `cli.ts` starts it on 127.0.0.1; `args.ts` parses arguments.
 - `src/server/render/` is the pipeline. Markdown (remark) and AsciiDoc (Asciidoctor.js, with our own include processor) both become hast, go through `sanitize.ts`, then trusted steps: heading ids, link and image rewriting (`links.ts`), KaTeX, Shiki, Mermaid marking. Order matters: nothing that emits markup may run before `rehype-sanitize`.
+- `src/server/repos.ts` holds `RepoRegistry`: current, temporary (`--repo` or the UI), saved and workspace repos, and team repos with no local copy ("Not cloned"). `team.ts` reads the team repo list. `repo://<id>/<path>` links resolve in `render/links.ts` through `ctx.repos`.
 - `src/server/paths.ts` (`resolveSafe`) is the only way to turn a user-supplied path into a file. It follows symlinks and rejects anything outside the repo or inside `.git`.
 - `src/server/git.ts` is the only place git runs; see the rules below.
 - `src/client/` is React. Documents render into a shadow root (`DocView.tsx`) using `content.css`; app styles are `app.css`. Both read `--t-*` CSS variables built from `themes/*.json` tokens (`/api/theme`).
 - Theming: a theme is a set of design tokens (`TOKENS` in `src/shared/theme.ts` is the single list; the editor, validation and contrast report are all driven by it). `src/server/themes.ts` resolves layers: built-in tokens, then `extends`, then the theme itself; the chosen theme comes from `--theme` (session), else the person's choice, else `config/team.yaml`, else `modern-dark`. Themes only ever affect screen output; PDF styling must not read them.
-- `src/server/userconfig.ts` is the only code that writes files, and only inside the person's config folder (`~/.config/docs-tool`, `%APPDATA%\docs-tool` on Windows): `config.yaml` and `themes/<id>.json`.
+- `src/server/userconfig.ts` is the only code that writes files, and only inside the person's config folder (`~/.config/docs-tool`, `%APPDATA%\docs-tool` on Windows): `config.yaml` (theme, saved repos, workspace) and `themes/<id>.json`. Change settings with `UserConfigStore.update`, never read-then-`write`, so concurrent changes don't overwrite each other.
 - `src/shared/` holds the types and pure code both sides use (`api.ts`, `theme.ts`).
 
 ## Rules that aren't obvious
 
 - The tool only reads git state. The allowed commands are in `ALLOWED` in `src/server/git.ts` and `PLAN.md` section 2; a test enforces it. Never add one that changes a repo or uses the network.
 - The PDF style lives in `pdf-style/` and must never gain a UI, CLI or config override.
-- Docs repos are untrusted: never run their code, and don't let them set themes or PDF options.
-- The app writes nothing except theme settings in the person's own config folder. Never write into a docs repo.
+- Docs repos are untrusted: never run their code, and don't let them set themes or PDF options. `.docs.yaml` may only supply `id` and `paths`.
+- Team clone URLs are only ever displayed as a command; the tool never runs `git clone`.
+- The app writes nothing except theme and repo settings in the person's own config folder. Never write into a docs repo.
 - Theme values become CSS, so every token is validated by type (`validateTokenValue`) on the server and in the editor; unknown tokens are refused, and custom CSS is limited (`validateCustomCss`).
 - Serve nothing outside `resolveSafe`, and no file types beyond those in `src/server/kinds.ts`.
 - The page CSP forbids inline script. Don't add inline `<script>` or `eval`-style code to the client.

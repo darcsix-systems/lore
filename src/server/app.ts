@@ -1,22 +1,25 @@
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import type { DocResponse, FileStatus, GitState, RepoInfo } from '../shared/api.ts';
+import type { DocResponse, FileStatus, GitState, RepoInfo, RepoOverview } from '../shared/api.ts';
 import { gitState } from './git.ts';
 import { ASSET_TYPES, HTML_TYPE, RAW_EXTRA_TYPES, assetType, docKind } from './kinds.ts';
 import { PathError, resolveSafe } from './paths.ts';
 import { renderDocument, newContext } from './render/index.ts';
-import { buildTree, type Repo } from './repos.ts';
+import { RepoError, buildTree, expandHome, type Repo, type RepoRegistry } from './repos.ts';
 import { COOKIE, RAW_CSP, cookieValue, hostAndOrigin, newSecret, noStore, sameSecret, securityHeaders } from './security.ts';
 import { clientFile } from './static.ts';
 import { mountThemeRoutes } from './themeRoutes.ts';
 import { ThemeError, type ThemeService } from './themes.ts';
+import type { UserConfigStore } from './userconfig.ts';
 
 const MAX_DOC_BYTES = 2_000_000;
 
 export interface AppOptions {
-  repos: Repo[];
+  registry: RepoRegistry;
+  /** The person's settings file, shared with the theme service so writes don't race. */
+  store: UserConfigStore;
   themes: ThemeService;
   clientDir: URL;
   /** Port the server listens on; set before the first request. */
@@ -37,7 +40,7 @@ export function createApp(opts: AppOptions) {
   const rawToken = newSecret();          // capability for the sandboxed document frames
   const app = new Hono();
   const repoById = (id: string) => {
-    const r = opts.repos.find(x => x.id === id);
+    const r = opts.registry.find(id);
     if (!r) throw new PathError('Unknown repository', 404);
     return r;
   };
@@ -45,10 +48,10 @@ export function createApp(opts: AppOptions) {
   // Short-lived cache so tree and status requests don't each run git.
   const gitCache = new Map<string, { at: number; state: Promise<GitState> }>();
   const gitFor = (repo: Repo, fresh = false) => {
-    const hit = gitCache.get(repo.id);
+    const hit = gitCache.get(repo.root);
     if (!fresh && hit && Date.now() - hit.at < 1500) return hit.state;
     const state = gitState(repo.root);
-    gitCache.set(repo.id, { at: Date.now(), state });
+    gitCache.set(repo.root, { at: Date.now(), state });
     return state;
   };
 
@@ -59,7 +62,7 @@ export function createApp(opts: AppOptions) {
   app.use('*', securityHeaders);
 
   app.onError((err, c) => {
-    if (err instanceof PathError || err instanceof ThemeError) return c.json({ error: err.message }, err.status);
+    if (err instanceof PathError || err instanceof ThemeError || err instanceof RepoError) return c.json({ error: err.message }, err.status);
     console.error(err);
     return c.json({ error: 'Internal error' }, 500);
   });
@@ -71,7 +74,11 @@ export function createApp(opts: AppOptions) {
     await next();
   });
 
-  // ---- API (read-only) ----
+  // ---- API ----
+  const repoLookup = {
+    find: (id: string) => opts.registry.find(id),
+    missing: (id: string) => opts.registry.notCloned.find(m => m.id === id)?.command,
+  };
   const splitPath = (c: Context, prefix: string): { repo: Repo; rel: string } => {
     const rest = c.req.path.slice(prefix.length);
     const slash = rest.indexOf('/');
@@ -83,11 +90,69 @@ export function createApp(opts: AppOptions) {
     return { repo: repoById(id), rel };
   };
 
-  app.get('/api/repos', async c => {
-    const infos: Array<RepoInfo & { git: GitState | null }> = await Promise.all(opts.repos.map(async r => ({
-      id: r.id, name: r.name, isGit: r.isGit, git: r.isGit ? await gitFor(r) : null,
+  const repoRows = async () => {
+    await opts.registry.refresh();
+    return Promise.all(opts.registry.repos.map(async (r): Promise<RepoInfo & { git: GitState | null }> => ({
+      id: r.id, name: r.name, isGit: r.isGit, tier: r.tier, team: r.team, hasId: r.hasId, git: r.isGit ? await gitFor(r) : null,
     })));
-    return c.json(infos);
+  };
+  app.get('/api/repos', async c => c.json(await repoRows()));
+  const overview = async (): Promise<RepoOverview> => {
+    await opts.registry.refresh();
+    return { workspace: (await opts.store.read()).workspace ?? null, notCloned: opts.registry.notCloned, problems: opts.registry.problems };
+  };
+  app.get('/api/repo-overview', async c => c.json(await overview()));
+
+  // The person's own repo settings. These change only the in-memory list and their own config file.
+  const body = async (c: Context): Promise<Record<string, unknown>> => {
+    if (!(c.req.header('content-type') ?? '').toLowerCase().startsWith('application/json')) throw new RepoError('Send JSON');
+    const text = await c.req.text();
+    if (text.length > 10_000) throw new RepoError('That is too large');
+    try { const v = JSON.parse(text); if (v && typeof v === 'object') return v as Record<string, unknown>; } catch { /* below */ }
+    throw new RepoError('That is not valid JSON');
+  };
+  const folder = (v: unknown) => {
+    if (typeof v !== 'string' || !v.trim() || v.length > 1000 || v.includes('\0')) throw new RepoError('Give a folder path');
+    const p = expandHome(v.trim());
+    if (!path.isAbsolute(p)) throw new RepoError('Give a full path, such as /home/you/docs or ~/docs');
+    return p;
+  };
+  const keepRoot = (root: string) => opts.store.update(cfg => ({ ...cfg, repos: [...new Set([...(cfg.repos ?? []), root])] }));
+
+  app.post('/api/repos', async c => {
+    const b = await body(c);
+    const repo = await opts.registry.addSession(folder(b.path));
+    if (b.keep === true) { await keepRoot(repo.root); await opts.registry.dropSession(repo.root); }
+    return c.json(await repoRows());
+  });
+  app.post('/api/repos/:id/keep', async c => {
+    const repo = repoById(c.req.param('id'));
+    if (repo.tier !== 'session') throw new RepoError('Only a temporary repository can be kept', 400);
+    await keepRoot(repo.root);
+    await opts.registry.dropSession(repo.root);
+    return c.json(await repoRows());
+  });
+  app.delete('/api/repos/:id', async c => {
+    const repo = repoById(c.req.param('id'));
+    if (!(await opts.registry.dropSession(repo.root))) {
+      const cfg = await opts.store.read();
+      const keep: string[] = [];
+      for (const dir of cfg.repos ?? []) if (await realpath(expandHome(dir)).catch(() => dir) !== repo.root) keep.push(dir);
+      if (keep.length === (cfg.repos ?? []).length) throw new RepoError('This repository comes from the folder docs was run in or from your workspace, so it can only be hidden by changing those', 403);
+      await opts.store.update(cur => ({ ...cur, repos: keep }));
+      await opts.registry.refresh();
+    }
+    return c.json(await repoRows());
+  });
+  app.put('/api/workspace', async c => {
+    const b = await body(c);
+    if (b.path === null || b.path === '') await opts.store.update(cur => ({ ...cur, workspace: undefined }));
+    else {
+      const dir = folder(b.path);
+      if (!(await stat(dir).then(i => i.isDirectory(), () => false))) throw new RepoError(`Not a folder: ${dir}`);
+      await opts.store.update(cur => ({ ...cur, workspace: dir }));
+    }
+    return c.json({ repos: await repoRows(), overview: await overview() });
   });
   mountThemeRoutes(app, opts.themes);
   app.get('/api/git/:repo', async c => {
@@ -120,7 +185,7 @@ export function createApp(opts: AppOptions) {
       return c.json(body);
     }
     const source = await readFile(abs, 'utf8');
-    const result = await renderDocument(kind, source, newContext(repo.id, repo.root, safeRel));
+    const result = await renderDocument(kind, source, newContext(repo.id, repo.root, safeRel, repoLookup));
     const body: DocResponse = { ...base, kind, title: result.title, html: result.html, headings: result.headings, blocked: result.blocked };
     return c.json(body);
   });

@@ -307,9 +307,20 @@ Decisions made while building it:
 - **Diagrams** bake colours into their SVG, so they are redrawn when the theme changes, after editing settles.
 - **Not done:** per-document themes (themes belong to a person, not a document), and fonts beyond what is installed or bundled.
 
-**Phase 3: Multi-repo (S).**
+**Phase 3: Multi-repo (S).** Complete on Linux. Windows 11 and macOS are untested.
 - All tiers, workspace scan, "Not cloned" hints, `.docs.yaml`, cross-repo links.
 - *Exit:* team, personal and temporary repos all work, and temporary repos disappear on exit.
+- *Result:* met on Linux. 190 unit and security tests and the browser checks pass, including a restart that keeps a saved repo and drops temporary ones.
+
+Decisions made while building it:
+- **Tiers:** `RepoRegistry` merges them in memory. The first tier to name a folder wins: the folder `docs` was run in, then `--repo` and UI-opened (temporary), then the person's saved repos and workspace. Team config holds no paths, only ids and clone URLs, so a team repo is "cloned" when any open repo's `.docs.yaml` id matches. That is why a stable id matters.
+- **Workspace scan:** the immediate subfolders that have a `.git` entry, re-read on every repo listing, so a repo cloned later appears without a restart. Hidden folders and symlinks are not followed.
+- **UI changes are the second write path.** The app now also writes `repos:` and `workspace:` in the person's `config.yaml`, still only there, still behind the session cookie and same-origin check. All writes go through one queue in `UserConfigStore.update` so a theme change can't erase repo settings. Keep promotes a temporary repo; Forget removes a saved one. The current folder and workspace repos can't be removed from the UI.
+- **`.docs.yaml` is untrusted input.** Only `id` and `paths` are read, both validated, with YAML aliases off. `paths` limits what the tree shows (`*`, `**`, `?` and plain folder names; no braces). It is not an access boundary: links and the API can still open any document in the repo.
+- **Cross-repo links:** `repo://<id>/<path>#fragment`, for documents only, in Markdown and AsciiDoc. The id must be an open repo; an uncloned team repo gives a disabled link that says what to clone. Images can't use `repo://`.
+- **Clone URLs** are shown as `git clone <url>` for the person to copy, so the team file only accepts `https://`, `ssh://`, `git://` or `user@host:path` forms with no spaces, quotes or shell characters.
+- **Running `docs` bare** from a folder that isn't a git repo skips that folder when the person has saved repos or a workspace, instead of walking their home folder.
+- **Not done:** the `docs doctor` check for repos without an id (the UI shows a "No id" badge now), and promoting a temporary repo's folder to the team tier (that is a commit to `config/team.yaml`).
 
 **Phase 4: PDF export (M).**
 - Official style, audit metadata, draft handling, HTML path, non-bundled font warning, UI button, `docs export`.

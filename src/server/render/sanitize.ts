@@ -42,7 +42,7 @@ export const schema: Options = {
     section: [['dataFootnotes', true]],
   },
   protocols: {
-    href: ['http', 'https', 'mailto'],
+    href: ['http', 'https', 'mailto', 'repo'],   // repo:// is resolved (or removed) by rewriteLinks
     src: ['http', 'https', 'data'],
     cite: ['http', 'https'],
   },

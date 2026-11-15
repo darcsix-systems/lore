@@ -1,9 +1,13 @@
 import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import type { AddressInfo } from 'node:net';
 import { serve } from '@hono/node-server';
 import { USAGE, parseArgs } from './args.ts';
 import { createApp } from './app.ts';
-import { openRepos } from './repos.ts';
+import { findGitRoot } from './git.ts';
+import { RepoRegistry } from './repos.ts';
+import { loadTeamRepos } from './team.ts';
+import { UserConfigStore, userConfigDir } from './userconfig.ts';
 import { createThemeService } from './themeSetup.ts';
 
 function openBrowser(url: string) {
@@ -16,17 +20,32 @@ function openBrowser(url: string) {
 }
 
 export async function main(argv: string[]) {
-  const { dirs, port, open, theme } = parseArgs(argv);
-  const repos = await openRepos(dirs);
+  const args = parseArgs(argv);
+  const { port, open, theme } = args;
+  const here = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
+  const store = new UserConfigStore(userConfigDir());
+  const team = await loadTeamRepos(process.env.DOCS_TOOL_TEAM_FILE ?? here('../../config/team.yaml'));
+  const settings = async () => { const c = await store.read(); return { repos: c.repos ?? [], workspace: c.workspace ?? null }; };
+  // Run bare from a folder that is not a repo (a home folder, say), and the person's own repos are what they want to see.
+  let current = args.current ?? process.cwd();
+  if (args.current === undefined && !(await findGitRoot(current))) {
+    const s = await settings();
+    if (s.repos.length || s.workspace || args.session.length) current = '';
+  }
+  const registry = new RepoRegistry({ current: current || undefined, session: args.session, settings, team: team.repos, teamProblems: team.problems });
+  await registry.refresh();
+  if (registry.repos.length === 0) throw new Error('no repositories found. Run docs inside a docs repo, or give a directory.');
   let listening = port;
   const { app, token } = createApp({
-    repos, themes: await createThemeService({ session: theme }), clientDir: new URL('../client/', import.meta.url), port: () => listening,
+    registry, store, themes: await createThemeService({ session: theme, store }), clientDir: new URL('../client/', import.meta.url), port: () => listening,
   });
   // Hono's lightweight global Response breaks libraries that use the real one (Shiki's WASM loader).
   const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port, overrideGlobalObjects: false }, info => {
     listening = (info as AddressInfo).port;
     const url = `http://127.0.0.1:${listening}/?t=${token}`;
-    for (const r of repos) console.log(`${r.id}: ${r.root}${r.isGit ? '' : '  (not a git repository)'}`);
+    for (const r of registry.repos) console.log(`${r.id}: ${r.root}${r.isGit ? '' : '  (not a git repository)'}`);
+    for (const m of registry.notCloned) console.log(`${m.id}: not cloned. ${m.command}`);
+    for (const p of registry.problems) console.log(`note: ${p}`);
     console.log(`\nDocs are available at:\n  ${url}\n\nThis link works once, for the first browser that opens it. Press Ctrl+C to stop.`);
     if (open) openBrowser(url);
   });
