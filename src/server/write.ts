@@ -5,10 +5,9 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { chmod, lstat, mkdir, open, readFile, realpath, rename, stat, unlink } from 'node:fs/promises';
 import path from 'node:path';
-import { docKind } from './kinds.ts';
+import { MAX_DOC_BYTES, docKind } from './kinds.ts';
 import { PathError, parseRelPath, resolveSafe } from './paths.ts';
 
-export const MAX_SOURCE_BYTES = 2_000_000;
 export const MAX_IMAGE_BYTES = 10_000_000;
 export const DEFAULT_IMAGE_FOLDER = 'images';
 
@@ -33,14 +32,14 @@ export async function readSource(rootReal: string, rel: string) {
   const kind = editableKind(safe);
   const info = await stat(abs);
   if (!info.isFile()) throw new PathError('Not a document', 404);
-  if (info.size > MAX_SOURCE_BYTES) throw new PathError('Document is too large to edit', 400);
+  if (info.size > MAX_DOC_BYTES) throw new PathError('Document is too large to edit', 400);
   const source = await readFile(abs, 'utf8');
-  return { path: safe, kind, source, hash: hashSource(source), mtimeMs: info.mtimeMs };
+  return { path: safe, kind, source, hash: hashSource(source) };
 }
 
 function checkText(text: unknown): string {
   if (typeof text !== 'string') throw new PathError('Send the document text');
-  if (Buffer.byteLength(text) > MAX_SOURCE_BYTES) throw new PathError('Document is too large to save', 400);
+  if (Buffer.byteLength(text) > MAX_DOC_BYTES) throw new PathError('Document is too large to save', 400);
   if (text.includes('\0')) throw new PathError('Documents cannot contain NUL characters');
   return text;
 }
@@ -87,8 +86,7 @@ export async function saveDocument(rootReal: string, rel: string, text: unknown,
       await unlink(tmp).catch(() => undefined);
       throw e;
     }
-    const info = await stat(abs);
-    return { path: safe, hash: hashSource(content), mtimeMs: info.mtimeMs };
+    return { path: safe, hash: hashSource(content) };
   });
 }
 

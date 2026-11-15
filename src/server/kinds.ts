@@ -10,6 +10,9 @@ export function docKind(file: string): DocKind | null {
   return DOC_EXT[path.extname(file).toLowerCase()] ?? null;
 }
 
+/** The largest document the tool will render, edit, index or export. */
+export const MAX_DOC_BYTES = 2_000_000;
+
 /** Files the app will serve besides documents. Everything else is refused. */
 export const ASSET_TYPES: Record<string, string> = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif',

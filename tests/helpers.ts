@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { scratchDir } from './tmp.ts';
 import { createApp } from '../src/server/app.ts';
 import { RepoRegistry } from '../src/server/repos.ts';
 import { UserConfigStore } from '../src/server/userconfig.ts';
@@ -49,7 +50,7 @@ export interface AppOptions {
 
 export async function makeApp(repoDir: string, extraOrOpts: string[] | AppOptions = [], themeOpts: Parameters<typeof createThemeService>[0] = {}) {
   const o: AppOptions = Array.isArray(extraOrOpts) ? { extra: extraOrOpts, theme: themeOpts } : extraOrOpts;
-  const configDir = o.configDir ?? mkdtempSync(path.join(tmpdir(), 'docs-tool-cfg-'));
+  const configDir = o.configDir ?? scratchDir('docs-tool-cfg-');
   const store = new UserConfigStore(configDir);
   if (o.user) await store.write(o.user);
   const registry = new RepoRegistry({

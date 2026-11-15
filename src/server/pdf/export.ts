@@ -4,7 +4,7 @@ import { PDFDocument, PDFHexString, PDFName, type PDFDict } from 'pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { Browser, Page } from 'puppeteer-core';
 import type { DocKind } from '../../shared/api.ts';
-import { ASSET_TYPES, HTML_TYPE, RAW_EXTRA_TYPES, docKind } from '../kinds.ts';
+import { ASSET_TYPES, HTML_TYPE, MAX_DOC_BYTES, RAW_EXTRA_TYPES, docKind } from '../kinds.ts';
 import { PathError, resolveSafe } from '../paths.ts';
 import { newContext, renderDocument } from '../render/index.ts';
 import { TOOL_ROOT } from '../toolRoot.ts';
@@ -14,7 +14,6 @@ import { DRAFT_MARK_CSS, ORIGIN, buildPage, pageRules, tocHeadings } from './pag
 import { changedFiles, readGitFacts, type Provenance } from './provenance.ts';
 import type { PdfTeam } from './team.ts';
 
-const MAX_DOC_BYTES = 2_000_000;
 const PRINT_TIMEOUT_MS = 120_000;
 const MAX_WARNINGS = 20;
 

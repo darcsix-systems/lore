@@ -1,14 +1,12 @@
 // `docs check`: finds broken links, includes, images and anchors by rendering every document with the normal pipeline.
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { assetType } from './kinds.ts';
+import { MAX_DOC_BYTES, assetType } from './kinds.ts';
 import { resolveSafe } from './paths.ts';
 import { newContext, renderDocument, type RepoLookup } from './render/index.ts';
 import type { AnchorRef, CheckProblem } from './render/types.ts';
 import { buildTree, type Repo } from './repos.ts';
 import type { TreeNode } from '../shared/api.ts';
-
-const MAX_DOC_BYTES = 2_000_000;
 
 export interface CheckIssue extends CheckProblem { repo: string; path: string }
 export interface CheckResult { repo: string; name: string; documents: number; issues: CheckIssue[] }

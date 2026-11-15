@@ -61,5 +61,6 @@ node bin/docs.mjs check [dir] [--repo <dir>]... [--json] [--strict]   # broken l
 - The page CSP forbids inline script. Don't add inline `<script>` or `eval`-style code to the client.
 - `@hono/node-server` must keep `overrideGlobalObjects: false`, or Shiki's WASM loader breaks.
 - Asciidoctor attributes are locked off with `null`, not `false`.
+- `yauzl` looks unused but is an optional peer dependency of `@puppeteer/browsers`, which needs it to unpack the PDF engine in `./install.sh`. Keep it.
 - `engine.json` pins the PDF engine. PDF fonts must be static (not variable) and bundled.
 - Node's type stripping is not used: avoid TypeScript parameter properties and enums so files stay loadable either way.

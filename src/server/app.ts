@@ -5,7 +5,7 @@ import { streamSSE } from 'hono/streaming';
 import type { Context } from 'hono';
 import type { ChangeEvent, ConflictResponse, DocResponse, FileStatus, GitState, RepoInfo, RepoOverview } from '../shared/api.ts';
 import { gitState } from './git.ts';
-import { ASSET_TYPES, HTML_TYPE, RAW_EXTRA_TYPES, assetType, docKind } from './kinds.ts';
+import { ASSET_TYPES, HTML_TYPE, MAX_DOC_BYTES, RAW_EXTRA_TYPES, assetType, docKind } from './kinds.ts';
 import { PathError, resolveSafe } from './paths.ts';
 import { PdfError } from './pdf/errors.ts';
 import { exportDocument } from './pdf/export.ts';
@@ -18,9 +18,8 @@ import { clientFile } from './static.ts';
 import { mountThemeRoutes } from './themeRoutes.ts';
 import { ThemeError, type ThemeService } from './themes.ts';
 import type { UserConfigStore } from './userconfig.ts';
-import { ConflictError, MAX_IMAGE_BYTES, MAX_SOURCE_BYTES, editableKind, hashSource, readSource, saveDocument, saveImage } from './write.ts';
+import { ConflictError, MAX_IMAGE_BYTES, editableKind, hashSource, readSource, saveDocument, saveImage } from './write.ts';
 
-const MAX_DOC_BYTES = 2_000_000;
 
 export interface AppOptions {
   registry: RepoRegistry;
@@ -113,14 +112,16 @@ export function createApp(opts: AppOptions) {
   };
   app.get('/api/repo-overview', async c => c.json(await overview()));
 
-  // The person's own repo settings. These change only the in-memory list and their own config file.
-  const body = async (c: Context): Promise<Record<string, unknown>> => {
-    if (!(c.req.header('content-type') ?? '').toLowerCase().startsWith('application/json')) throw new RepoError('Send JSON');
+  // Reads a JSON object from the request body. Used by every route that takes one.
+  const jsonBody = async (c: Context, limit: number): Promise<Record<string, unknown>> => {
+    if (!(c.req.header('content-type') ?? '').toLowerCase().startsWith('application/json')) throw new PathError('Send JSON');
     const text = await c.req.text();
-    if (text.length > 10_000) throw new RepoError('That is too large');
+    if (text.length > limit) throw new PathError('That is too large', 400);
     try { const v = JSON.parse(text); if (v && typeof v === 'object') return v as Record<string, unknown>; } catch { /* below */ }
-    throw new RepoError('That is not valid JSON');
+    throw new PathError('That is not valid JSON');
   };
+
+  // The person's own repo settings. These change only the in-memory list and their own config file.
   const folder = (v: unknown) => {
     if (typeof v !== 'string' || !v.trim() || v.length > 1000 || v.includes('\0')) throw new RepoError('Give a folder path');
     const p = expandHome(v.trim());
@@ -130,7 +131,7 @@ export function createApp(opts: AppOptions) {
   const keepRoot = (root: string) => opts.store.update(cfg => ({ ...cfg, repos: [...new Set([...(cfg.repos ?? []), root])] }));
 
   app.post('/api/repos', async c => {
-    const b = await body(c);
+    const b = await jsonBody(c, 10_000);
     const repo = await opts.registry.addSession(folder(b.path));
     if (b.keep === true) { await keepRoot(repo.root); await opts.registry.dropSession(repo.root); }
     return c.json(await repoRows());
@@ -155,7 +156,7 @@ export function createApp(opts: AppOptions) {
     return c.json(await repoRows());
   });
   app.put('/api/workspace', async c => {
-    const b = await body(c);
+    const b = await jsonBody(c, 10_000);
     if (b.path === null || b.path === '') await opts.store.update(cur => ({ ...cur, workspace: undefined }));
     else {
       const dir = folder(b.path);
@@ -185,7 +186,7 @@ export function createApp(opts: AppOptions) {
       const entry = (await gitFor(repo)).changed.find(ch => ch.path === safeRel);
       fileStatus = !entry ? 'clean' : entry.code === '??' ? 'untracked' : 'modified';
     }
-    const base = { repo: repo.id, path: safeRel, mtimeMs: info.mtimeMs, fileStatus };
+    const base = { repo: repo.id, path: safeRel, fileStatus };
     const encode = (p: string) => p.split('/').map(encodeURIComponent).join('/');
 
     if (kind === 'html') {
@@ -211,14 +212,6 @@ export function createApp(opts: AppOptions) {
   });
 
   // ---- Authoring. These are the only routes that write into a repo; see write.ts. ----
-  const jsonBody = async (c: Context, limit: number): Promise<Record<string, unknown>> => {
-    if (!(c.req.header('content-type') ?? '').toLowerCase().startsWith('application/json')) throw new PathError('Send JSON');
-    const text = await c.req.text();
-    if (text.length > limit) throw new PathError('That is too large', 400);
-    try { const v = JSON.parse(text); if (v && typeof v === 'object') return v as Record<string, unknown>; } catch { /* below */ }
-    throw new PathError('That is not valid JSON');
-  };
-
   app.get('/api/source/*', async c => {
     const { repo, rel } = splitPath(c, '/api/source/');
     const s = await readSource(repo.root, rel);
@@ -226,7 +219,7 @@ export function createApp(opts: AppOptions) {
   });
   app.put('/api/source/*', async c => {
     const { repo, rel } = splitPath(c, '/api/source/');
-    const b = await jsonBody(c, MAX_SOURCE_BYTES * 2 + 1000);
+    const b = await jsonBody(c, MAX_DOC_BYTES * 2 + 1000);
     const saved = await saveDocument(repo.root, rel, b.source, b.baseHash, b.overwrite === true);
     gitCache.delete(repo.root);
     return c.json(saved);
@@ -235,14 +228,14 @@ export function createApp(opts: AppOptions) {
   // Renders text that is not saved yet, with the same pipeline as viewing, so the preview matches.
   app.post('/api/preview/*', async c => {
     const { repo, rel } = splitPath(c, '/api/preview/');
-    const b = await jsonBody(c, MAX_SOURCE_BYTES * 2 + 1000);
-    if (typeof b.source !== 'string' || b.source.length > MAX_SOURCE_BYTES) throw new PathError('Send the document text');
+    const b = await jsonBody(c, MAX_DOC_BYTES * 2 + 1000);
+    if (typeof b.source !== 'string' || b.source.length > MAX_DOC_BYTES) throw new PathError('Send the document text');
     const { rel: safeRel } = await resolveSafe(repo.root, rel);
     const kind = editableKind(safeRel);
     const ctx = newContext(repo.id, repo.root, safeRel, repoLookup);
     ctx.sourceLines = true;
     const result = await renderDocument(kind, b.source, ctx);
-    const doc: DocResponse = { repo: repo.id, path: safeRel, mtimeMs: 0, fileStatus: 'unknown', kind, title: result.title, html: result.html, headings: result.headings, blocked: result.blocked };
+    const doc: DocResponse = { repo: repo.id, path: safeRel, fileStatus: 'unknown', kind, title: result.title, html: result.html, headings: result.headings, blocked: result.blocked };
     return c.json(doc);
   });
 
@@ -270,7 +263,7 @@ export function createApp(opts: AppOptions) {
         let doc: ChangeEvent['doc'] = null;
         try {
           const { abs, rel: safe } = await resolveSafe(repo.root, rel);
-          if (docKind(safe)) { const text = await readFile(abs); doc = { hash: hashSource(text), mtimeMs: (await stat(abs)).mtimeMs }; }
+          if (docKind(safe)) doc = { hash: hashSource(await readFile(abs)) };
         } catch { /* deleted or moved: reported as no document */ }
         if (repo.isGit && gitTick++ % 3 === 0) {
           const g = await gitFor(repo, true);

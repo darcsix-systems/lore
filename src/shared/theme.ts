@@ -46,7 +46,6 @@ export const TOKENS: TokenSpec[] = [
   t('Typography', 'content-width', 'Reading width', 'length', 'For example 880px.'),
   t('Shape', 'radius', 'Corner radius', 'length'),
 ];
-export const TOKEN_KEYS = new Set(TOKENS.map(x => x.key));
 export const specOf = (key: string) => TOKENS.find(x => x.key === key);
 
 export interface ThemeDef {

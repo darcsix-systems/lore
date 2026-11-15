@@ -26,7 +26,7 @@ export interface TreeNode {
 export interface Heading { level: number; id: string; text: string }
 export type FileStatus = 'clean' | 'modified' | 'untracked' | 'unknown';
 
-interface DocBase { repo: string; path: string; title: string; mtimeMs: number; fileStatus: FileStatus }
+interface DocBase { repo: string; path: string; title: string; fileStatus: FileStatus }
 export interface RenderedDoc extends DocBase {
   kind: 'markdown' | 'asciidoc';
   html: string;
@@ -52,13 +52,13 @@ export interface ThemeState {
 }
 
 /** The text of an editable document and the version it came from. */
-export interface SourceResponse { repo: string; path: string; kind: 'markdown' | 'asciidoc'; source: string; hash: string; mtimeMs: number }
-export interface SaveResponse { path: string; hash: string; mtimeMs: number }
+export interface SourceResponse { repo: string; path: string; kind: 'markdown' | 'asciidoc'; source: string; hash: string }
+export interface SaveResponse { path: string; hash: string }
 /** Returned with status 409 when the file changed on disk after the editor loaded it. */
 export interface ConflictResponse { error: string; conflict: { source: string; hash: string } }
 export interface ImageResponse { /** Repo-relative path of the saved file. */ path: string; /** Path to write in the document. */ relative: string; type: string }
 /** Messages on the change stream (`/api/events/...`). */
-export interface ChangeEvent { doc: { hash: string; mtimeMs: number } | null; git: string }
+export interface ChangeEvent { doc: { hash: string } | null; git: string }
 
 export interface SearchResult { repo: string; repoName: string; path: string; kind: DocKind; title: string; /** Plain text around the first match. Never HTML. */ snippet: string }
 export interface SearchResponse { results: SearchResult[]; /** The words that matched, for highlighting. */ terms: string[] }

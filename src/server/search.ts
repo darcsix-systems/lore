@@ -2,10 +2,10 @@
 import { readFile, stat } from 'node:fs/promises';
 import MiniSearch from 'minisearch';
 import type { DocKind, SearchResponse, SearchResult, TreeNode } from '../shared/api.ts';
+import { MAX_DOC_BYTES } from './kinds.ts';
 import { resolveSafe } from './paths.ts';
 import { buildTree, type Repo } from './repos.ts';
 
-const MAX_DOC_BYTES = 2_000_000;
 const MAX_BODY_CHARS = 300_000;
 export const MAX_QUERY = 200;
 
