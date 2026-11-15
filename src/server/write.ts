@@ -6,7 +6,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { chmod, lstat, mkdir, open, readFile, realpath, rename, stat, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { MAX_DOC_BYTES, docKind } from './kinds.ts';
-import { PathError, parseRelPath, resolveSafe } from './paths.ts';
+import { PathError, inside, parseRelPath, resolveSafe } from './paths.ts';
 
 export const MAX_IMAGE_BYTES = 10_000_000;
 export const DEFAULT_IMAGE_FOLDER = 'images';
@@ -119,7 +119,7 @@ async function ensureFolder(rootReal: string, segments: string[]): Promise<strin
     if (!info) await mkdir(next);
     else if (!info.isDirectory() && !info.isSymbolicLink()) throw new PathError(`${seg} is not a folder`);
     const real = await realpath(next);
-    if (real !== rootReal && !real.startsWith(rootReal + path.sep)) throw new PathError('Path leaves the repository', 403);
+    if (!inside(rootReal, real)) throw new PathError('Path leaves the repository', 403);
     dir = real;
   }
   return dir;

@@ -43,7 +43,7 @@ export function SearchPanel({ repos, repoId, onOpen, onClose, onError }: Props) 
         .finally(() => { if (!stale) setBusy(false); });
     }, 150);
     return () => { stale = true; clearTimeout(timer); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Runs when the query, scope or repo changes. `onError` is only called here, so it is not a trigger.
   }, [q, scope, repoId]);
 
   useEffect(() => { list.current?.children[active]?.scrollIntoView({ block: 'nearest' }); }, [active]);

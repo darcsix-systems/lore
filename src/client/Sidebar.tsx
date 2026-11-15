@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { TreeNode } from '../shared/api.ts';
+import { treeFiles } from '../shared/tree.ts';
 import { viewUrl } from './api.ts';
 import { FileIcon, FolderIcon, SearchIcon } from './icons.tsx';
 
@@ -14,15 +15,10 @@ interface Props {
   onNavigate: (url: string) => void;
 }
 
-const flatten = (nodes: TreeNode[], out: TreeNode[] = []) => {
-  for (const n of nodes) n.type === 'file' ? out.push(n) : flatten(n.children ?? [], out);
-  return out;
-};
-
 export function Sidebar({ repo, tree, current, open, filter, onFilter, onToggle, onNavigate }: Props) {
   const matches = useMemo(() => {
     const q = filter.trim().toLowerCase();
-    return q ? flatten(tree).filter(f => f.path.toLowerCase().includes(q)) : null;
+    return q ? treeFiles(tree).filter(f => f.path.toLowerCase().includes(q)) : null;
   }, [tree, filter]);
 
   const link = (n: TreeNode, label: string, depth: number) => {

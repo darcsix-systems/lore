@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DocResponse, GitState, ThemeState, TreeNode } from '../shared/api.ts';
+import { treeFiles } from '../shared/tree.ts';
 import { ApiError, api, exportPdf, parseLocation, viewUrl, watchChanges, type PdfResult, type RepoRow } from './api.ts';
 import { DocView } from './DocView.tsx';
 import { EditPane, type EditPaneHandle } from './EditPane.tsx';
@@ -20,7 +21,6 @@ const firstDoc = (nodes: TreeNode[]): string | undefined => {
     if (inner) return inner;
   }
 };
-const count = (nodes: TreeNode[]): number => nodes.reduce((n, x) => n + (x.type === 'file' ? 1 : count(x.children ?? [])), 0);
 const ancestors = (p: string) => p.split('/').slice(0, -1).map((_, i, a) => a.slice(0, i + 1).join('/'));
 
 export function App() {
@@ -104,13 +104,13 @@ export function App() {
       if (stale) return;
       if (treeRepo.current !== repoId) {
         treeRepo.current = repoId;
-        setOpen(new Set(count(nodes) < 40 ? nodes.flatMap(function all(n): string[] { return n.type === 'dir' ? [n.path, ...(n.children ?? []).flatMap(all)] : []; }) : []));
+        setOpen(new Set(treeFiles(nodes).length < 40 ? nodes.flatMap(function all(n): string[] { return n.type === 'dir' ? [n.path, ...(n.children ?? []).flatMap(all)] : []; }) : []));
         setFilter('');
       }
       if (!loc.path) { const first = firstDoc(nodes); if (first) navigate(viewUrl(repoId, first), true); }
     }).catch(fail);
     return () => { stale = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Runs when the repo changes. `loc.path` and `navigate` are read only to pick a first document, and must not reload the tree.
   }, [repoId, ready]);
 
   const loadDoc = useCallback(async (id: string, path: string) => {

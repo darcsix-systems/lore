@@ -87,7 +87,6 @@ export function Editor({ ref, initial, kind, onChange, onSave, onImage, onScroll
     v.scrollDOM.addEventListener('scroll', scrolled, { passive: true });
     return () => { v.scrollDOM.removeEventListener('scroll', scrolled); v.destroy(); view.current = null; };
     // The editor is created once per document; `initial` is only its starting text.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind]);
 
   useImperativeHandle(ref, () => ({

@@ -58,7 +58,7 @@ export function ThemePanel({ state, onState, onPreview, onClose }: Props) {
       setDetail(d); setTokens(d.resolved.tokens); setName(d.def.name); setCss(d.def.customCss ?? ''); onPreview(null);
     }).catch(e => !stale && setMessage({ kind: 'error', text: (e as Error).message }));
     return () => { stale = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Runs when the chosen theme or its resolved tokens change. `onPreview` is only called here, so it is not a trigger.
   }, [current.id, state.current.tokens]);
 
   const saved = detail?.resolved.tokens ?? {};

@@ -40,7 +40,6 @@ export function DocView({ doc, hash, onNavigate, onAnchor, onActiveHeading, cust
       if (!live && version.current === mine && hash.length > 1) find(root, hash.slice(1))?.scrollIntoView();
     });
     // Only re-render when the content changes, not when the URL hash does.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc]);
 
   useEffect(() => {

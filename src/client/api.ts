@@ -8,15 +8,15 @@ export class ApiError extends Error {
   constructor(message: string, status: number) { super(message); this.status = status; }
 }
 
-async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(url, { credentials: 'same-origin', cache: 'no-store', ...init });
-  if (!res.ok) {
-    let message = res.statusText;
-    try { message = ((await res.json()) as { error?: string }).error ?? message; } catch { /* not JSON */ }
-    throw new ApiError(message, res.status);
-  }
-  return res.json() as Promise<T>;
+/** Returns the response if it succeeded, otherwise throws an ApiError carrying the server's message. */
+async function ok(res: Response): Promise<Response> {
+  if (res.ok) return res;
+  let message = res.statusText;
+  try { message = ((await res.json()) as { error?: string }).error ?? message; } catch { /* not JSON */ }
+  throw new ApiError(message, res.status);
 }
+const call = (url: string, init: RequestInit = {}) => fetch(url, { credentials: 'same-origin', cache: 'no-store', ...init });
+const request = async <T,>(url: string, init: RequestInit = {}): Promise<T> => (await ok(await call(url, init))).json() as Promise<T>;
 
 const get = <T,>(url: string) => request<T>(url);
 const send = <T,>(method: 'POST' | 'PUT' | 'DELETE', url: string, body?: unknown) =>
@@ -48,12 +48,7 @@ export interface PdfResult { blob: Blob; filename: string; status: 'clean' | 'dr
 
 /** Asks the server to make a PDF of one document. */
 export async function exportPdf(repo: string, path: string): Promise<PdfResult> {
-  const res = await fetch(`/api/pdf/${encodeURIComponent(repo)}/${enc(path)}`, { method: 'POST', credentials: 'same-origin', cache: 'no-store' });
-  if (!res.ok) {
-    let message = res.statusText;
-    try { message = ((await res.json()) as { error?: string }).error ?? message; } catch { /* not JSON */ }
-    throw new ApiError(message, res.status);
-  }
+  const res = await ok(await call(`/api/pdf/${encodeURIComponent(repo)}/${enc(path)}`, { method: 'POST' }));
   let warnings: string[] = [];
   try { warnings = JSON.parse(decodeURIComponent(res.headers.get('X-Docs-Warnings') ?? '[]')) as string[]; } catch { /* none */ }
   const filename = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'document.pdf';
@@ -77,30 +72,18 @@ export class ConflictError extends Error {
 }
 
 export async function saveSource(repo: string, path: string, source: string, baseHash: string, overwrite = false): Promise<SaveResponse> {
-  const res = await fetch(`/api/source/${encodeURIComponent(repo)}/${enc(path)}`, {
-    method: 'PUT', credentials: 'same-origin', cache: 'no-store',
-    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source, baseHash, overwrite }),
+  const res = await call(`/api/source/${encodeURIComponent(repo)}/${enc(path)}`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source, baseHash, overwrite }),
   });
   if (res.status === 409) throw new ConflictError(((await res.json()) as ConflictResponse).conflict);
-  if (!res.ok) {
-    let message = res.statusText;
-    try { message = ((await res.json()) as { error?: string }).error ?? message; } catch { /* not JSON */ }
-    throw new ApiError(message, res.status);
-  }
-  return res.json() as Promise<SaveResponse>;
+  return (await ok(res)).json() as Promise<SaveResponse>;
 }
 
 export async function uploadImage(repo: string, docPath: string, file: Blob, name: string): Promise<ImageResponse> {
-  const res = await fetch(`/api/image/${encodeURIComponent(repo)}/${enc(docPath)}`, {
-    method: 'POST', credentials: 'same-origin', cache: 'no-store',
-    headers: { 'Content-Type': file.type || 'application/octet-stream', 'X-Docs-Filename': encodeURIComponent(name) }, body: file,
+  const res = await call(`/api/image/${encodeURIComponent(repo)}/${enc(docPath)}`, {
+    method: 'POST', headers: { 'Content-Type': file.type || 'application/octet-stream', 'X-Docs-Filename': encodeURIComponent(name) }, body: file,
   });
-  if (!res.ok) {
-    let message = res.statusText;
-    try { message = ((await res.json()) as { error?: string }).error ?? message; } catch { /* not JSON */ }
-    throw new ApiError(message, res.status);
-  }
-  return res.json() as Promise<ImageResponse>;
+  return (await ok(res)).json() as Promise<ImageResponse>;
 }
 
 /** Follows changes made outside the app. The browser reconnects by itself if the stream drops. */

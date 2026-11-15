@@ -21,7 +21,8 @@ export function parseRelPath(input: string): string[] {
   return segments;
 }
 
-const inside = (root: string, p: string) => p === root || p.startsWith(root + path.sep);
+/** True when `p` is `root` or something under it. Both must already be real paths. */
+export const inside = (root: string, p: string) => p === root || p.startsWith(root + path.sep);
 
 /**
  * Resolves a repo-relative path to a real file inside the repo.

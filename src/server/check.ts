@@ -6,12 +6,11 @@ import { resolveSafe } from './paths.ts';
 import { newContext, renderDocument, type RepoLookup } from './render/index.ts';
 import type { AnchorRef, CheckProblem } from './render/types.ts';
 import { buildTree, type Repo } from './repos.ts';
-import type { TreeNode } from '../shared/api.ts';
+import { treeFiles } from '../shared/tree.ts';
 
 export interface CheckIssue extends CheckProblem { repo: string; path: string }
 export interface CheckResult { repo: string; name: string; documents: number; issues: CheckIssue[] }
 
-const files = (nodes: TreeNode[]): TreeNode[] => nodes.flatMap(n => n.type === 'file' ? [n] : files(n.children ?? []));
 const unescape = (s: string) => s.replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const idsIn = (html: string) => new Set([...html.matchAll(/\s(?:id|name)=(?:"([^"]*)"|'([^']*)')/g)].map(m => unescape(m[1] ?? m[2] ?? '')));
 const decode = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
@@ -35,7 +34,7 @@ export async function checkRepos(repos: Repo[], lookup: RepoLookup): Promise<Che
   const pending: Array<AnchorRef & { from: string; fromPath: string }> = [];
 
   for (const repo of repos) {
-    const docs = files(await buildTree(repo));
+    const docs = treeFiles(await buildTree(repo));
     const issues: CheckIssue[] = [];
     const add = (rel: string, p: CheckProblem) => issues.push({ repo: repo.id, path: rel, ...p });
 

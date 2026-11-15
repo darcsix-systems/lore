@@ -104,13 +104,13 @@ Typst is the only option that is truly deterministic, but it can't render HTML a
 
 ```
 Browser UI (React, CodeMirror)
-   │  HTTP + WebSocket, 127.0.0.1, session token
+   │  HTTP and server-sent events, 127.0.0.1, session cookie
 Local server (Node, Hono)
    ├─ Repo service      registry, file tree, read-only git state
    ├─ Render pipeline   Markdown and AsciiDoc → shared HTML tree → target output
    ├─ Theme service     resolves layered screen themes
-   ├─ Search service    per-repo index, cached by content hash
-   ├─ Watcher           file and HEAD changes → WebSocket → UI refresh
+   ├─ Search service    per-repo index, refreshed when a file's size or time changes
+   ├─ Watcher           polls the open file and git state → event stream → UI refresh
    └─ PDF service       fixed style → pinned Chromium → metadata stamping
 ```
 
@@ -126,7 +126,7 @@ AsciiDoc → Asciidoctor.js ─┘      → Shiki, KaTeX, Mermaid
 HTML → link rewrite for local assets only → sandboxed iframe, or PDF with audit footer
 ```
 
-Render results are cached by content hash, pipeline version and target.
+There is no render cache: output depends on which linked files exist, so a content-hash key would go stale. Revisit it if rendering becomes slow.
 
 | Concern | Choice |
 |---|---|
@@ -139,7 +139,7 @@ Render results are cached by content hash, pipeline version and target.
 | Code, maths, diagrams | Shiki, KaTeX, Mermaid |
 | Search | MiniSearch |
 | PDF | puppeteer-core with pinned `chrome-headless-shell`, native page-margin boxes, two-pass TOC, pdf-lib for metadata |
-| Tests | Vitest, Playwright |
+| Tests | Vitest, and puppeteer-core with the pinned engine for the browser checks |
 
 **Tool repo layout:**
 
@@ -149,8 +149,12 @@ bin/                      docs launcher
 config/team.yaml          team defaults
 themes/                   screen themes, default "modern-dark"
 pdf-style/                official PDF style
-fonts/                    bundled open-licence fonts
-src/{server,server/render,client,shared}/   (pdf and cli code arrives in Phase 4)
+scripts/                  dev runner (npm run dev)
+docs/                     user guide and team setup
+spikes/                   Phase 0 samples and cross-platform comparison scripts
+tests/                    unit, security and browser checks
+src/{server,server/render,server/pdf,client,shared}/
+                          fonts come from the @fontsource packages, not a folder here
 ```
 
 ### Installer
@@ -217,9 +221,9 @@ Themes belong to a person, not a document, so a doc can't impose its look on rea
 
 ### Live preview
 
-The editor sends changes (debounced by about 150 ms) to the same pipeline used for viewing, so the preview matches final output. The DOM is patched with morphdom to keep scroll position. Scroll sync uses source-line data from remark and Asciidoctor's sourcemap option.
+The editor sends changes (debounced by about 150 ms) to the same pipeline used for viewing, so the preview matches final output. The preview's HTML is replaced rather than patched, and the scroll position is kept. Scroll sync uses `data-source-line` marks on Markdown blocks, and proportion for AsciiDoc, which has no line data in its output.
 
-Saves from any external editor also refresh the preview, through the file watcher. Switching branches outside the tool refreshes the open doc and git status. If the open file changes on disk while it has unsaved edits, the user is prompted. Pasted images are saved to a configured assets folder.
+Saves from any external editor also refresh the editor and the viewer, through the change stream. Switching branches outside the tool refreshes the open doc and git status. If the open file changes on disk while it has unsaved edits, the user is prompted. Pasted images are saved in an `images` folder next to the document.
 
 ## 7. PDF export
 

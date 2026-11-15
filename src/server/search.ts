@@ -1,7 +1,8 @@
 // Full-text search over the documents of the open repos. Read-only: it lists and reads files exactly as the viewer does.
 import { readFile, stat } from 'node:fs/promises';
 import MiniSearch from 'minisearch';
-import type { DocKind, SearchResponse, SearchResult, TreeNode } from '../shared/api.ts';
+import type { DocKind, SearchResponse, SearchResult } from '../shared/api.ts';
+import { treeFiles } from '../shared/tree.ts';
 import { MAX_DOC_BYTES } from './kinds.ts';
 import { resolveSafe } from './paths.ts';
 import { buildTree, type Repo } from './repos.ts';
@@ -67,7 +68,6 @@ export function snippet(body: string, terms: string[], radius = 90): string {
 
 interface Entry { id: string; path: string; kind: DocKind; title: string; headings: string; body: string; sig: string }
 
-const flatten = (nodes: TreeNode[]): TreeNode[] => nodes.flatMap(n => n.type === 'file' ? [n] : flatten(n.children ?? []));
 const newIndex = () => new MiniSearch<Entry>({
   fields: ['title', 'headings', 'body', 'path'],
   storeFields: ['path', 'kind', 'title'],
@@ -92,7 +92,7 @@ class RepoIndex {
   }
 
   private async refresh() {
-    const nodes = flatten(await buildTree(this.repo));
+    const nodes = treeFiles(await buildTree(this.repo));
     const seen = new Set<string>();
     for (const node of nodes) {
       seen.add(node.path);

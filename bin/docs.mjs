@@ -19,6 +19,12 @@ async function enginePath() {
 
 const [cmd, ...args] = process.argv.slice(2);
 
+function needBuild(file) {
+  if (existsSync(file)) return;
+  console.error('The app is not built. Run ./install.sh (or npm run build in the tool folder).');
+  process.exit(1);
+}
+
 async function doctor() {
   let ok = true;
   const check = (name, pass, detail = '') => { console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}${detail ? `: ${detail}` : ''}`); ok &&= pass; };
@@ -49,15 +55,15 @@ async function doctor() {
 
 if (cmd === 'doctor') await doctor();
 else if (cmd === 'export') {
-  if (!existsSync(exporter)) { console.error('The app is not built. Run ./install.sh (or npm run build in the tool folder).'); process.exit(1); }
+  needBuild(exporter);
   process.argv.splice(2, 1);          // the exporter reads its own arguments
   await import(exporter);
 } else if (cmd === 'check') {
-  if (!existsSync(checker)) { console.error('The app is not built. Run ./install.sh (or npm run build in the tool folder).'); process.exit(1); }
+  needBuild(checker);
   process.argv.splice(2, 1);
   await import(checker);
 } else if (cmd === undefined || cmd === '-h' || cmd === '--help' || cmd.startsWith('-') || existsSync(cmd) || cmd === '.') {
-  if (!existsSync(app)) { console.error('The app is not built. Run ./install.sh (or npm run build in the tool folder).'); process.exit(1); }
+  needBuild(app);
   await import(app);
 } else {
   console.error(`unknown command or directory: ${cmd}\nusage: docs [dir] [--repo <dir>] [--port <n>] [--no-open] | docs check [dir] | docs doctor | docs export <file>`);

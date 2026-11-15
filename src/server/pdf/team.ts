@@ -1,6 +1,7 @@
 import { readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { parse } from 'yaml';
+import { inside } from '../paths.ts';
 import { TOOL_ROOT } from '../toolRoot.ts';
 
 /** The organisation details for the cover, from the `pdf:` block of the tool's own team config. */
@@ -22,7 +23,7 @@ export async function loadPdfTeam(file: string, toolRoot = TOOL_ROOT): Promise<P
       const rootReal = await realpath(toolRoot);
       const real = await realpath(path.resolve(rootReal, pdf.logo));
       const type = LOGO_TYPES[path.extname(real).toLowerCase()];
-      if (!real.startsWith(rootReal + path.sep)) problems.push('team.yaml: the PDF logo must be inside the tool folder');
+      if (!inside(rootReal, real)) problems.push('team.yaml: the PDF logo must be inside the tool folder');
       else if (!type) problems.push('team.yaml: the PDF logo must be an SVG, PNG or JPEG');
       else if ((await stat(real)).size > MAX_LOGO) problems.push('team.yaml: the PDF logo is larger than 500 KB');
       else logo = { dataUri: `data:${type};base64,${(await readFile(real)).toString('base64')}` };

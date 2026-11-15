@@ -5,7 +5,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { Browser, Page } from 'puppeteer-core';
 import type { DocKind } from '../../shared/api.ts';
 import { ASSET_TYPES, HTML_TYPE, MAX_DOC_BYTES, RAW_EXTRA_TYPES, docKind } from '../kinds.ts';
-import { PathError, resolveSafe } from '../paths.ts';
+import { PathError, inside, resolveSafe } from '../paths.ts';
 import { newContext, renderDocument } from '../render/index.ts';
 import { TOOL_ROOT } from '../toolRoot.ts';
 import { launchEngine, oneAtATime } from './engine.ts';
@@ -30,7 +30,8 @@ const TOOL_TYPES: Record<string, string> = {
   '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.svg': 'image/svg+xml',
 };
 const enc = (p: string) => p.split('/').map(encodeURIComponent).join('/');
-const inside = (root: string, p: string) => p.startsWith(root + path.sep);
+/** Strictly under `root`: the folder itself does not count. */
+const within = (root: string, p: string) => p !== root && inside(root, p);
 
 export interface ExportRepo { name: string; root: string; hasId: boolean }
 export interface ExportOptions { team: Pick<PdfTeam, 'organisation' | 'logo'>; strict?: boolean }
@@ -61,7 +62,7 @@ async function serve(page: Page, s: Serve) {
         if (!p.startsWith(`${prefix}/`)) continue;
         const file = path.resolve(dir, p.slice(prefix.length + 1));
         const type = TOOL_TYPES[path.extname(file).toLowerCase()];
-        if (!inside(dir, file) || !type) break;
+        if (!within(dir, file) || !type) break;
         return await req.respond({ status: 200, contentType: type, body: await readFile(file) });
       }
       if (p.startsWith('doc/')) {

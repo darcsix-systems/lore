@@ -64,7 +64,7 @@ export function EditPane({ ref, repo, path, kind, diskHash, customCss, themeKey,
       setText(s.source); setInitial(s.source); setDirty(false); onDirty(false);
     }).catch(e => { if (!stale) onError(e); });
     return () => { stale = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Runs when the document changes. The callbacks are only called here, so they are not triggers.
   }, [repo, path]);
 
   const change = useCallback((value: string) => {
@@ -84,7 +84,7 @@ export function EditPane({ ref, repo, path, kind, diskHash, customCss, themeKey,
       }).catch(e => { if (!stale) setPreviewError((e as Error).message); });
     }, preview ? 150 : 0);
     return () => { stale = true; clearTimeout(timer); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Runs when the text or document changes. `preview` is read only to skip the delay for the first render.
   }, [text, initial, repo, path]);
 
   const doSave = useCallback(async (overwrite = false): Promise<boolean> => {
@@ -114,7 +114,7 @@ export function EditPane({ ref, repo, path, kind, diskHash, customCss, themeKey,
     if (!dirty) {
       void api.source(repo, path).then(s => { adopt(s.source, s.hash); setNote('Reloaded: the file changed on disk'); }).catch(onError);
     } else setExternal(diskHash);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Runs only when the disk version changes. `dirty` and the rest are read at that moment, not triggers.
   }, [diskHash]);
 
   const takeTheirs = async () => {
