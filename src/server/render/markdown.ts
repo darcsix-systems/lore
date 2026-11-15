@@ -10,6 +10,7 @@ import rehypeSlug from 'rehype-slug';
 import rehypeKatex from 'rehype-katex';
 import rehypeStringify from 'rehype-stringify';
 import type { Root as MdRoot } from 'mdast';
+import type { Root as HastRoot } from 'hast';
 import { visit } from 'unist-util-visit';
 import path from 'node:path';
 import type { Heading } from '../../shared/api.ts';
@@ -20,6 +21,15 @@ import { collectHeadings } from './headings.ts';
 import type { RenderContext, RenderResult } from './types.ts';
 
 export const KATEX_OPTIONS = { output: 'htmlAndMathml', throwOnError: false, strict: 'ignore', maxExpand: 500 } as const;
+
+/** Trusted step, after sanitising: records where each top-level block starts in the source. */
+const markSourceLines = (ctx: RenderContext) => () => (tree: HastRoot) => {
+  if (!ctx.sourceLines) return;
+  for (const node of tree.children) {
+    const line = node.type === 'element' ? node.position?.start.line : undefined;
+    if (node.type === 'element' && line) node.properties = { ...node.properties, dataSourceLine: String(line) };
+  }
+};
 
 export async function renderMarkdown(source: string, ctx: RenderContext): Promise<RenderResult> {
   const headings: Heading[] = [];
@@ -42,6 +52,7 @@ export async function renderMarkdown(source: string, ctx: RenderContext): Promis
     .use(rehypeRaw)
     .use(rehypeSanitize, schema)         // everything after this point is trusted code
     .use(rehypeSlug)
+    .use(markSourceLines(ctx))
     .use(rewriteLinks, ctx)
     .use(rehypeKatex, KATEX_OPTIONS)
     .use(highlightCode)

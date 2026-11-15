@@ -50,3 +50,12 @@ export interface ThemeState {
   themes: ThemeSummary[];
   problems: string[];
 }
+
+/** The text of an editable document and the version it came from. */
+export interface SourceResponse { repo: string; path: string; kind: 'markdown' | 'asciidoc'; source: string; hash: string; mtimeMs: number }
+export interface SaveResponse { path: string; hash: string; mtimeMs: number }
+/** Returned with status 409 when the file changed on disk after the editor loaded it. */
+export interface ConflictResponse { error: string; conflict: { source: string; hash: string } }
+export interface ImageResponse { /** Repo-relative path of the saved file. */ path: string; /** Path to write in the document. */ relative: string; type: string }
+/** Messages on the change stream (`/api/events/...`). */
+export interface ChangeEvent { doc: { hash: string; mtimeMs: number } | null; git: string }

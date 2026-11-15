@@ -1,4 +1,4 @@
-import type { DocResponse, GitState, RepoInfo, RepoOverview, ThemeState, TreeNode } from '../shared/api.ts';
+import type { ChangeEvent, ConflictResponse, DocResponse, GitState, ImageResponse, SaveResponse, SourceResponse, RepoInfo, RepoOverview, ThemeState, TreeNode } from '../shared/api.ts';
 import type { ResolvedTheme, ThemeDef } from '../shared/theme.ts';
 
 export type RepoRow = RepoInfo & { git: GitState | null };
@@ -38,6 +38,8 @@ export const api = {
   deleteTheme: (id: string) => send<ThemeState>('DELETE', `/api/themes/${encodeURIComponent(id)}`),
   tree: (repo: string) => get<TreeNode[]>(`/api/tree/${encodeURIComponent(repo)}`),
   git: (repo: string) => get<GitState | null>(`/api/git/${encodeURIComponent(repo)}`),
+  source: (repo: string, path: string) => get<SourceResponse>(`/api/source/${encodeURIComponent(repo)}/${enc(path)}`),
+  preview: (repo: string, path: string, source: string) => send<DocResponse>('POST', `/api/preview/${encodeURIComponent(repo)}/${enc(path)}`, { source }),
   doc: (repo: string, path: string) => get<DocResponse>(`/api/doc/${encodeURIComponent(repo)}/${enc(path)}`),
 };
 
@@ -65,4 +67,44 @@ export function parseLocation(loc: Pick<Location, 'pathname' | 'hash'> = locatio
   if (!m) return { hash: loc.hash };
   try { return { repo: decodeURIComponent(m[1]!), path: m[2] ? decodeURIComponent(m[2]) : undefined, hash: loc.hash }; }
   catch { return { hash: loc.hash }; }
+}
+
+/** Raised by `saveSource` when the file changed on disk after it was loaded. */
+export class ConflictError extends Error {
+  current: ConflictResponse['conflict'];
+  constructor(current: ConflictResponse['conflict']) { super('The file changed on disk since you opened it'); this.current = current; }
+}
+
+export async function saveSource(repo: string, path: string, source: string, baseHash: string, overwrite = false): Promise<SaveResponse> {
+  const res = await fetch(`/api/source/${encodeURIComponent(repo)}/${enc(path)}`, {
+    method: 'PUT', credentials: 'same-origin', cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source, baseHash, overwrite }),
+  });
+  if (res.status === 409) throw new ConflictError(((await res.json()) as ConflictResponse).conflict);
+  if (!res.ok) {
+    let message = res.statusText;
+    try { message = ((await res.json()) as { error?: string }).error ?? message; } catch { /* not JSON */ }
+    throw new ApiError(message, res.status);
+  }
+  return res.json() as Promise<SaveResponse>;
+}
+
+export async function uploadImage(repo: string, docPath: string, file: Blob, name: string): Promise<ImageResponse> {
+  const res = await fetch(`/api/image/${encodeURIComponent(repo)}/${enc(docPath)}`, {
+    method: 'POST', credentials: 'same-origin', cache: 'no-store',
+    headers: { 'Content-Type': file.type || 'application/octet-stream', 'X-Docs-Filename': encodeURIComponent(name) }, body: file,
+  });
+  if (!res.ok) {
+    let message = res.statusText;
+    try { message = ((await res.json()) as { error?: string }).error ?? message; } catch { /* not JSON */ }
+    throw new ApiError(message, res.status);
+  }
+  return res.json() as Promise<ImageResponse>;
+}
+
+/** Follows changes made outside the app. The browser reconnects by itself if the stream drops. */
+export function watchChanges(repo: string, path: string | undefined, onChange: (e: ChangeEvent) => void): () => void {
+  const source = new EventSource(`/api/events/${encodeURIComponent(repo)}/${path ? enc(path) : ''}`);
+  source.onmessage = m => { try { onChange(JSON.parse(m.data) as ChangeEvent); } catch { /* ignore */ } };
+  return () => source.close();
 }

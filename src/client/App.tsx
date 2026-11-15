@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DocResponse, GitState, ThemeState, TreeNode } from '../shared/api.ts';
-import { ApiError, api, exportPdf, parseLocation, viewUrl, type PdfResult, type RepoRow } from './api.ts';
+import { ApiError, api, exportPdf, parseLocation, viewUrl, watchChanges, type PdfResult, type RepoRow } from './api.ts';
 import { DocView } from './DocView.tsx';
+import { EditPane, type EditPaneHandle } from './EditPane.tsx';
 import { GitChip } from './GitChip.tsx';
-import { FolderIcon, MenuIcon, PaletteIcon, PdfIcon, RefreshIcon } from './icons.tsx';
+import { EditIcon, FolderIcon, MenuIcon, PaletteIcon, PdfIcon, RefreshIcon } from './icons.tsx';
 import { RepoPanel } from './RepoPanel.tsx';
 import { Sidebar } from './Sidebar.tsx';
 import { ThemePanel, type Preview } from './ThemePanel.tsx';
@@ -47,7 +48,18 @@ export function App() {
     if (e instanceof ApiError && e.status === 401) setSignedOut(true); else setError((e as Error).message);
   }, []);
 
+  const [editing, setEditing] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [diskHash, setDiskHash] = useState<string | null | undefined>(undefined);
+  const editRef = useRef<EditPaneHandle>(null);
+  const dirtyRef = useRef(false);
+  dirtyRef.current = dirty;
+
   const navigate = useCallback((url: string, replace = false) => {
+    const target = new URL(url, location.href);
+    const sameDoc = target.pathname === location.pathname;
+    if (!sameDoc && dirtyRef.current && !confirm('You have unsaved changes. Leave without saving them?')) return;
+    if (!sameDoc) { setEditing(false); setDirty(false); }
     if (url !== location.pathname + location.search + location.hash) history[replace ? 'replaceState' : 'pushState'](null, '', url);
     setLoc(parseLocation()); setMenu(false); setError(null);
   }, []);
@@ -107,6 +119,14 @@ export function App() {
   useEffect(() => { if (repoId && loc.path && ready) void loadDoc(repoId, loc.path); }, [repoId, loc.path, ready, loadDoc]);
 
   useEffect(() => { if (loc.path) setOpen(o => new Set([...o, ...ancestors(loc.path!)])); }, [loc.path]);
+  // Warn before closing the tab with unsaved edits.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    addEventListener('beforeunload', warn);
+    return () => removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
   useEffect(() => { document.title = doc ? `${doc.title} · Docs` : 'Docs'; }, [doc]);
 
   const refresh = useCallback(async () => {
@@ -125,11 +145,33 @@ export function App() {
     return () => removeEventListener('focus', onFocus);
   }, [refresh]);
 
+  // Follow changes made outside the app: another editor, or a branch switch.
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+  const editingRef = useRef(false);
+  editingRef.current = editing;
+  useEffect(() => {
+    if (!repoId || !ready) return;
+    setDiskHash(undefined);
+    let first = true, lastDoc: string | null | undefined, lastGit = '';
+    return watchChanges(repoId, loc.path, ev => {
+      const hash = ev.doc?.hash ?? null;
+      const docChanged = !first && hash !== lastDoc, gitChanged = !first && ev.git !== lastGit;
+      first = false; lastDoc = hash; lastGit = ev.git;
+      setDiskHash(hash);
+      if ((docChanged && !editingRef.current) || gitChanged) void refreshRef.current();
+    });
+  }, [repoId, loc.path, ready]);
+
   // A note about an export belongs to the document it was made from.
   useEffect(() => { setExported(null); }, [repoId, loc.path]);
 
   const makePdf = useCallback(async () => {
     if (!repoId || !loc.path || exporting) return;
+    if (editing && dirtyRef.current) {
+      if (!confirm('A PDF is made from the saved file. Save your changes first?')) return;
+      if (!(await editRef.current?.save())) return;
+    }
     setExporting(true); setExported(null); setError(null);
     try {
       const r = await exportPdf(repoId, loc.path);
@@ -140,7 +182,7 @@ export function App() {
       setExported({ status: r.status, warnings: r.warnings, filename: r.filename });
     } catch (e) { fail(e); }
     finally { setExporting(false); }
-  }, [repoId, loc.path, exporting, fail]);
+  }, [repoId, loc.path, exporting, editing, fail]);
 
   const toc = useMemo(() => {
     if (!doc || doc.kind === 'html') return [];
@@ -182,6 +224,8 @@ export function App() {
           {doc && doc.fileStatus !== 'clean' && doc.fileStatus !== 'unknown' &&
             <span className="chip warn" title="Uncommitted changes: a PDF exported now would be marked DRAFT">{doc.fileStatus}</span>}
           <GitChip git={git} />
+          {doc && doc.kind !== 'html' && !editing &&
+            <button className="chip button" onClick={() => setEditing(true)} title="Edit this document with a live preview"><EditIcon />Edit</button>}
           <button className="chip button pdf-button" onClick={() => void makePdf()} disabled={!doc || exporting || !repoInfo?.isGit}
             title={!repoInfo?.isGit ? 'This folder is not a git repository, so a PDF could not be traced to its source' : 'Make a PDF in the official style. Uncommitted changes mark it DRAFT.'}>
             <PdfIcon />{exporting ? 'Making PDF…' : 'PDF'}
@@ -190,7 +234,7 @@ export function App() {
           <button className={`icon${themePanel ? ' on' : ''}`} onClick={() => setThemePanel(o => !o)} aria-label="Theme settings" aria-expanded={themePanel} title="Theme"><PaletteIcon /></button>
         </header>
 
-        <div className="scroll">
+        <div className={`scroll${editing ? ' editing' : ''}`}>
           {error && <div className="notice error" role="alert">{error}</div>}
           {exported && (
             <div className={`notice ${exported.status === 'draft' ? 'warn' : 'info'}`} role="status" data-testid="pdf-note">
@@ -198,13 +242,21 @@ export function App() {
               {exported.warnings.length > 0 && <ul>{exported.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>}
             </div>
           )}
+          {editing && doc && doc.kind !== 'html' && repoId && loc.path && (
+            <EditPane ref={editRef} repo={repoId} path={loc.path} kind={doc.kind} diskHash={diskHash} customCss={shown?.customCss ?? ''} themeKey={themeKey}
+              onDirty={setDirty} onSaved={() => void refresh()} onNavigate={navigate} onError={fail}
+              onClose={() => {
+                if (dirtyRef.current && !confirm('Discard your unsaved changes?')) return;
+                setEditing(false); setDirty(false); void refresh();
+              }} />
+          )}
           {doc?.kind === 'html' && (
             <div className="html-frame">
               <div className="notice info">Standalone HTML, shown as authored. Scripts and remote resources are disabled.</div>
               <iframe key={doc.rawUrl} title={doc.title} src={doc.rawUrl} sandbox="" referrerPolicy="no-referrer" />
             </div>
           )}
-          {doc && doc.kind !== 'html' && (
+          {doc && doc.kind !== 'html' && !editing && (
             <div className="page">
               {doc.blocked.length > 0 && <div className="notice info">{doc.blocked.length} remote {doc.blocked.length === 1 ? 'image was' : 'images were'} not loaded.</div>}
               <DocView doc={doc} hash={loc.hash} onNavigate={navigate} onAnchor={onAnchor} onActiveHeading={setActive} customCss={shown?.customCss ?? ''} themeKey={themeKey} />
@@ -218,7 +270,7 @@ export function App() {
       {repoPanel && <RepoPanel repos={repos} onRepos={setRepos} onOpen={id => { navigate(`/view/${encodeURIComponent(id)}`); setRepoPanel(false); }} onClose={() => setRepoPanel(false)} />}
       {themePanel && themeState && <ThemePanel state={themeState} onState={setThemeState} onPreview={setPreview} onClose={() => { setPreview(null); setThemePanel(false); }} />}
 
-      {toc.length > 1 && (
+      {toc.length > 1 && !editing && (
         <nav className="toc" aria-label="On this page">
           <h2>On this page</h2>
           <ul>{toc.map(h => (

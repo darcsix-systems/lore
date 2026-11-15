@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 docs-tool is a local-first app for viewing, authoring and exporting Markdown, AsciiDoc and HTML docs held in other git repos. `PLAN.md` is the design and phase plan. Phase 0 results are in `spikes/phase0/FINDINGS.md`.
 
-Phases 0 to 4 exist: the PDF spike (`spikes/phase0/`, now only samples and the cross-platform comparison scripts), the secure viewer, theming, multi-repo and PDF export. Authoring and search are later phases.
+Phases 0 to 5 exist: the PDF spike (`spikes/phase0/`, now only samples and the cross-platform comparison scripts), the secure viewer, theming, multi-repo, PDF export and authoring. Search and release are later phases.
 
 ## Commands
 
@@ -30,11 +30,12 @@ node bin/docs.mjs export <file> [-o out.pdf] [--strict]            # PDF export 
 - `src/server/render/` is the pipeline. Markdown (remark) and AsciiDoc (Asciidoctor.js, with our own include processor) both become hast, go through `sanitize.ts`, then trusted steps: heading ids, link and image rewriting (`links.ts`), KaTeX, Shiki, Mermaid marking. Order matters: nothing that emits markup may run before `rehype-sanitize`.
 - `src/server/repos.ts` holds `RepoRegistry`: current, temporary (`--repo` or the UI), saved and workspace repos, and team repos with no local copy ("Not cloned"). `team.ts` reads the team repo list. `repo://<id>/<path>` links resolve in `render/links.ts` through `ctx.repos`.
 - `src/server/pdf/` makes PDFs: `export.ts` (render, print through the pinned engine in two passes for the contents numbers, stamp metadata), `provenance.ts` (read-only git facts and the draft check), `page.ts` (the HTML template), `engine.ts`, `team.ts` (the `pdf:` block). It reuses the render pipeline with `target: 'pdf'`. `exportCli.ts` is `docs export`; it is a second esbuild entry.
+- Authoring: `src/server/write.ts` is the only code that writes into a docs repo (`saveDocument`, `saveImage`). The routes are `/api/source` (read, save), `/api/preview` (render unsaved text), `/api/image` (paste) and `/api/events` (a server-sent stream that polls the open file and git state). The client side is `Editor.tsx` (CodeMirror 6), `EditPane.tsx` (split view, save, conflicts, image paste) and `scrollSync.ts`.
 - `src/server/paths.ts` (`resolveSafe`) is the only way to turn a user-supplied path into a file. It follows symlinks and rejects anything outside the repo or inside `.git`.
 - `src/server/git.ts` is the only place git runs; see the rules below.
 - `src/client/` is React. Documents render into a shadow root (`DocView.tsx`) using `content.css`; app styles are `app.css`. Both read `--t-*` CSS variables built from `themes/*.json` tokens (`/api/theme`).
 - Theming: a theme is a set of design tokens (`TOKENS` in `src/shared/theme.ts` is the single list; the editor, validation and contrast report are all driven by it). `src/server/themes.ts` resolves layers: built-in tokens, then `extends`, then the theme itself; the chosen theme comes from `--theme` (session), else the person's choice, else `config/team.yaml`, else `modern-dark`. Themes only ever affect screen output; PDF styling must not read them.
-- `src/server/userconfig.ts` is the only code that writes files, and only inside the person's config folder (`~/.config/docs-tool`, `%APPDATA%\docs-tool` on Windows): `config.yaml` (theme, saved repos, workspace) and `themes/<id>.json`. Change settings with `UserConfigStore.update`, never read-then-`write`, so concurrent changes don't overwrite each other.
+- `src/server/userconfig.ts` writes only inside the person's config folder (`~/.config/docs-tool`, `%APPDATA%\docs-tool` on Windows): `config.yaml` (theme, saved repos, workspace) and `themes/<id>.json`. Change settings with `UserConfigStore.update`, never read-then-`write`, so concurrent changes don't overwrite each other.
 - `src/shared/` holds the types and pure code both sides use (`api.ts`, `theme.ts`).
 
 ## Rules that aren't obvious
@@ -45,7 +46,10 @@ node bin/docs.mjs export <file> [-o out.pdf] [--strict]            # PDF export 
 - A PDF is DRAFT when the document or any file it used differs from the commit, including untracked and ignored files. Anything new the render reads must be added to `ctx.files`, or the check will miss it.
 - Docs repos are untrusted: never run their code, and don't let them set themes or PDF options. `.docs.yaml` may only supply `id` and `paths`.
 - Team clone URLs are only ever displayed as a command; the tool never runs `git clone`.
-- The app writes nothing except theme and repo settings in the person's own config folder. Never write into a docs repo.
+- The only writes are theme and repo settings in the person's own config folder (`userconfig.ts`), and, from the editor, `write.ts` into a docs repo. `write.ts` may replace the text of an existing `.md` or `.adoc` file, and add a new image; nothing else. A test fails if another file imports a writing function from `node:fs`.
+- A save must carry the hash of the version the editor started from; if the file differs, it is refused with 409 and nothing is written, unless the person chose to overwrite. Saves go to a temporary sibling file, then rename, and are serialised per file.
+- Pasted images are identified by their bytes (PNG, JPEG, GIF, WebP; never SVG), get a sanitised unique name, never replace a file, and go in `images/` beside the document. Folders are checked step by step so a symlink can't lead out of the repo.
+- The preview route renders through the same pipeline as viewing, so sanitising and include confinement apply. `sourceLines` adds `data-source-line` after sanitising, for scroll sync.
 - Theme values become CSS, so every token is validated by type (`validateTokenValue`) on the server and in the editor; unknown tokens are refused, and custom CSS is limited (`validateCustomCss`).
 - Serve nothing outside `resolveSafe`, and no file types beyond those in `src/server/kinds.ts`.
 - The page CSP forbids inline script. Don't add inline `<script>` or `eval`-style code to the client.

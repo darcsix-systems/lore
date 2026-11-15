@@ -14,6 +14,8 @@ interface Props {
   customCss: string;
   /** Changes when the theme's colours change, so diagrams can be drawn again. */
   themeKey: string;
+  /** A live preview next to an editor: keeps the reader's scroll position instead of jumping to the top or a heading. */
+  live?: boolean;
 }
 
 const find = (root: ShadowRoot, id: string) => {
@@ -24,7 +26,7 @@ const find = (root: ShadowRoot, id: string) => {
  * Shows server-sanitised HTML in a shadow root, so document styles and app
  * styles cannot affect each other. Links are handled here, not by the browser.
  */
-export function DocView({ doc, hash, onNavigate, onAnchor, onActiveHeading, customCss, themeKey }: Props) {
+export function DocView({ doc, hash, onNavigate, onAnchor, onActiveHeading, customCss, themeKey, live }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const version = useRef(0);
 
@@ -33,9 +35,9 @@ export function DocView({ doc, hash, onNavigate, onAnchor, onActiveHeading, cust
     const root = el.shadowRoot ?? el.attachShadow({ mode: 'open' });
     const mine = ++version.current;
     root.innerHTML = `<style>${katexCss}\n${contentCss}</style><style id="user-css"></style><article class="doc">${doc.html}</article>`;
-    if (hash.length > 1) find(root, hash.slice(1))?.scrollIntoView(); else el.closest('.scroll')?.scrollTo(0, 0);
+    if (!live) { if (hash.length > 1) find(root, hash.slice(1))?.scrollIntoView(); else el.closest('.scroll')?.scrollTo(0, 0); }
     void drawDiagrams(root, () => version.current === mine).then(() => {
-      if (version.current === mine && hash.length > 1) find(root, hash.slice(1))?.scrollIntoView();
+      if (!live && version.current === mine && hash.length > 1) find(root, hash.slice(1))?.scrollIntoView();
     });
     // Only re-render when the content changes, not when the URL hash does.
     // eslint-disable-next-line react-hooks/exhaustive-deps

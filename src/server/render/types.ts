@@ -21,5 +21,7 @@ export interface RenderContext {
   files?: Set<string>;
   /** Filled in while rendering: problems worth telling the person about. */
   warnings?: string[];
+  /** Mark top-level blocks with their source line (`data-source-line`), for scroll sync in the editor. Markdown only. */
+  sourceLines?: boolean;
 }
 export interface RenderResult { title: string; html: string; headings: Heading[]; blocked: string[] }

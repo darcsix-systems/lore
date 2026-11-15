@@ -159,3 +159,25 @@ a { color: var(--t-link); }
 .not-cloned code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; padding: 6px 8px; background: var(--t-bg); border: 1px solid var(--t-border); border-radius: 6px; font: 12px var(--t-font-mono); user-select: all; }
 .error-text { color: var(--t-danger); font-size: 12.5px; }
 .ok-text { color: var(--t-success); font-size: 12.5px; }
+
+/* ---- Authoring ---- */
+.scroll.editing { overflow: hidden; display: flex; flex-direction: column; }
+.edit-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.edit-bar { display: flex; align-items: center; gap: 10px; padding: 8px 20px; border-bottom: 1px solid var(--t-border); background: var(--t-surface); flex: none; }
+.edit-bar .grow { flex: 1; }
+.edit-kind { color: var(--t-text-muted); font-size: 12px; }
+.seg { display: none; border: 1px solid var(--t-border); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: none; color: var(--t-text-muted); padding: 4px 12px; cursor: pointer; }
+.seg button.on { background: var(--t-accent-soft); color: var(--t-text); }
+.edit-pane .notice { margin: 10px 20px 0; flex: none; }
+.edit-pane .notice .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.edit-split { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; }
+.edit-left { min-width: 0; min-height: 0; border-right: 1px solid var(--t-border); }
+.edit-left .editor, .edit-left .cm-editor { height: 100%; }
+.preview-pane { min-width: 0; min-height: 0; overflow: auto; }
+.preview-pane .page { padding: 20px 28px 96px; }
+@media (max-width: 900px) {
+  .seg { display: inline-flex; }
+  .edit-split { grid-template-columns: 1fr; }
+  .edit-pane.show-edit .preview-pane, .edit-pane.show-preview .edit-left { display: none; }
+}

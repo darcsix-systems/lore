@@ -289,7 +289,7 @@ Decisions made while building it:
 - **Two layers against script injection:** the sanitiser allow-list, plus a page CSP with no inline script. Math and highlighted code are generated after sanitising, by trusted code.
 - **HTML documents** are served from a separate route with a capability token in the URL, a sandbox CSP and no cookie, because a sandboxed frame can't send the session cookie.
 - **Only images and PDFs** are served as assets, and no file type besides documents, CSS and fonts is served to HTML frames.
-- **No render cache yet.** Output depends on whether linked files exist, so a content-hash key would go stale. Revisit with the watcher in Phase 5.
+- **No render cache yet.** Output depends on whether linked files exist, so a content-hash key would go stale. The Phase 5 watcher does not change this.
 - **Known gaps:** relative links inside a standalone HTML page can only reach other HTML, CSS, fonts and images, so a link to a Markdown file shows an error (accepted). Asciidoctor's warnings are discarded, so `docs check` (Phase 6) will need a per-render logger.
 
 **Phase 2: Theming (S).** Complete on Linux. Windows 11 and macOS are untested.
@@ -343,6 +343,17 @@ Decisions made while building it:
 **Phase 5: Authoring (M).**
 - CodeMirror editor for Markdown and AsciiDoc, split live preview, scroll sync, watcher, save and conflict prompts, image paste.
 - *Exit:* an author edits a doc with live preview, in the app or their own editor.
+- *Result:* met on Linux. 252 unit and security tests and 92 browser checks pass. Windows 11 and macOS are untested.
+
+Decisions made while building it:
+- **First writes into a repo.** `src/server/write.ts` is the only code that writes there, and only two ways: replace the text of an existing Markdown or AsciiDoc file, or add a new image. Standalone HTML is shown, not edited. The tool still runs no git command that changes anything, so the person commits as before. A test fails if any other file imports a writing function from `node:fs`.
+- **Conflicts by content hash.** The editor sends the hash of the version it started from. A mismatch refuses the save with 409 and returns the disk text, and the person chooses: keep mine, use the disk version, or keep editing. Saves write a sibling temporary file and rename it over the original, one at a time per file, and keep the file's mode. Symlinked documents are replaced at their target.
+- **Live preview** posts the unsaved text to `/api/preview`, which uses the normal pipeline (so sanitising and include confinement apply) about 150 ms after typing stops. The DOM is replaced rather than patched with morphdom, and the scroll position is kept. That has been enough so far.
+- **Scroll sync** uses `data-source-line` on top-level Markdown blocks, added after sanitising. AsciiDoc has no line data in its HTML, so its two panes follow each other by proportion. Asciidoctor's sourcemap was not used.
+- **Watcher** is a server-sent stream that polls the open file's content hash every second and git state every three, not `fs.watch` and not a WebSocket: it behaves the same on every platform, and the browser reconnects by itself. A change with no unsaved edits reloads; with unsaved edits the person is asked. The viewer refreshes the same way.
+- **Image paste** goes in `images/` beside the document, with a safe unique name, and never replaces a file. The type comes from the bytes (PNG, JPEG, GIF, WebP; SVG is refused). The assets folder is not configurable yet.
+- **PDF with unsaved edits** asks to save first, since a PDF is made from the file on disk.
+- **Not done:** a setting for the images folder, syntax highlighting for AsciiDoc in the editor, creating or renaming files, and Windows 11 and macOS runs.
 
 **Phase 6: Search and release (S).**
 - Search index and UI, `docs check`, user and contributor docs, first tagged release.

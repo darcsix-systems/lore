@@ -1,8 +1,9 @@
 import { readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { Hono } from 'hono';
+import { streamSSE } from 'hono/streaming';
 import type { Context } from 'hono';
-import type { DocResponse, FileStatus, GitState, RepoInfo, RepoOverview } from '../shared/api.ts';
+import type { ChangeEvent, ConflictResponse, DocResponse, FileStatus, GitState, RepoInfo, RepoOverview } from '../shared/api.ts';
 import { gitState } from './git.ts';
 import { ASSET_TYPES, HTML_TYPE, RAW_EXTRA_TYPES, assetType, docKind } from './kinds.ts';
 import { PathError, resolveSafe } from './paths.ts';
@@ -16,6 +17,7 @@ import { clientFile } from './static.ts';
 import { mountThemeRoutes } from './themeRoutes.ts';
 import { ThemeError, type ThemeService } from './themes.ts';
 import type { UserConfigStore } from './userconfig.ts';
+import { ConflictError, MAX_IMAGE_BYTES, MAX_SOURCE_BYTES, editableKind, hashSource, readSource, saveDocument, saveImage } from './write.ts';
 
 const MAX_DOC_BYTES = 2_000_000;
 
@@ -67,6 +69,7 @@ export function createApp(opts: AppOptions) {
   app.use('*', securityHeaders);
 
   app.onError((err, c) => {
+    if (err instanceof ConflictError) return c.json({ error: err.message, conflict: err.current } satisfies ConflictResponse, 409);
     if (err instanceof PathError || err instanceof ThemeError || err instanceof RepoError || err instanceof PdfError) return c.json({ error: err.message }, err.status);
     console.error(err);
     return c.json({ error: 'Internal error' }, 500);
@@ -195,6 +198,79 @@ export function createApp(opts: AppOptions) {
     return c.json(body);
   });
 
+
+  // ---- Authoring. These are the only routes that write into a repo; see write.ts. ----
+  const jsonBody = async (c: Context, limit: number): Promise<Record<string, unknown>> => {
+    if (!(c.req.header('content-type') ?? '').toLowerCase().startsWith('application/json')) throw new PathError('Send JSON');
+    const text = await c.req.text();
+    if (text.length > limit) throw new PathError('That is too large', 400);
+    try { const v = JSON.parse(text); if (v && typeof v === 'object') return v as Record<string, unknown>; } catch { /* below */ }
+    throw new PathError('That is not valid JSON');
+  };
+
+  app.get('/api/source/*', async c => {
+    const { repo, rel } = splitPath(c, '/api/source/');
+    const s = await readSource(repo.root, rel);
+    return c.json({ repo: repo.id, ...s });
+  });
+  app.put('/api/source/*', async c => {
+    const { repo, rel } = splitPath(c, '/api/source/');
+    const b = await jsonBody(c, MAX_SOURCE_BYTES * 2 + 1000);
+    const saved = await saveDocument(repo.root, rel, b.source, b.baseHash, b.overwrite === true);
+    gitCache.delete(repo.root);
+    return c.json(saved);
+  });
+
+  // Renders text that is not saved yet, with the same pipeline as viewing, so the preview matches.
+  app.post('/api/preview/*', async c => {
+    const { repo, rel } = splitPath(c, '/api/preview/');
+    const b = await jsonBody(c, MAX_SOURCE_BYTES * 2 + 1000);
+    if (typeof b.source !== 'string' || b.source.length > MAX_SOURCE_BYTES) throw new PathError('Send the document text');
+    const { rel: safeRel } = await resolveSafe(repo.root, rel);
+    const kind = editableKind(safeRel);
+    const ctx = newContext(repo.id, repo.root, safeRel, repoLookup);
+    ctx.sourceLines = true;
+    const result = await renderDocument(kind, b.source, ctx);
+    const doc: DocResponse = { repo: repo.id, path: safeRel, mtimeMs: 0, fileStatus: 'unknown', kind, title: result.title, html: result.html, headings: result.headings, blocked: result.blocked };
+    return c.json(doc);
+  });
+
+  // A pasted image is saved next to the document, in its images folder, and never replaces a file.
+  app.post('/api/image/*', async c => {
+    const { repo, rel } = splitPath(c, '/api/image/');
+    const length = Number(c.req.header('content-length') ?? '0');
+    if (length > MAX_IMAGE_BYTES) throw new PathError('The image is too large', 400);
+    const bytes = Buffer.from(await c.req.arrayBuffer());
+    const name = decodeURIComponent(c.req.header('x-docs-filename') ?? '').slice(0, 200) || 'pasted-image';
+    const saved = await saveImage(repo.root, rel, bytes, name);
+    gitCache.delete(repo.root);
+    return c.json(saved);
+  });
+
+  // Tells an open page when its document or the repo's git state changed outside the app.
+  // Polling stat is cheap and works the same on every platform; git is checked less often.
+  app.get('/api/events/*', c => {
+    const { repo, rel } = splitPath(c, '/api/events/');
+    return streamSSE(c, async stream => {
+      let last = '';
+      let gitTick = 0;
+      let gitSig = '';
+      while (!stream.aborted && !stream.closed) {
+        let doc: ChangeEvent['doc'] = null;
+        try {
+          const { abs, rel: safe } = await resolveSafe(repo.root, rel);
+          if (docKind(safe)) { const text = await readFile(abs); doc = { hash: hashSource(text), mtimeMs: (await stat(abs)).mtimeMs }; }
+        } catch { /* deleted or moved: reported as no document */ }
+        if (repo.isGit && gitTick++ % 3 === 0) {
+          const g = await gitFor(repo, true);
+          gitSig = JSON.stringify([g.commit, g.branch, g.changed]);
+        }
+        const msg = JSON.stringify({ doc, git: hashSource(gitSig) } satisfies ChangeEvent);
+        if (msg !== last) { last = msg; await stream.writeSSE({ data: msg }); }
+        await stream.sleep(1000);
+      }
+    });
+  });
 
   // ---- PDF export. Reads the document and its git state; writes nothing: the PDF goes to the browser. ----
   app.post('/api/pdf/*', async c => {

@@ -1,7 +1,7 @@
 // End-to-end check: starts the real server on a copy of the sample docs and drives it in the pinned browser.
 // Run with: npm run build && npm run e2e
 import { spawn, execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -55,7 +55,7 @@ try {
     (/\/raw\/|tracker\.png/.test(m.text() + (m.location()?.url ?? '')) ? expected : problems).push(`console ${m.type()}: ${m.text()} ${m.location()?.url ?? ''}`);
   });
   page.on('pageerror', e => problems.push(`page error: ${e.message}`));
-  page.on('requestfailed', r => (r.url().includes('tracker.png') ? expected : problems).push(`request failed: ${r.url()} ${r.failure()?.errorText}`));
+  page.on('requestfailed', r => (/tracker\.png|\/api\/events\//.test(r.url()) ? expected : problems).push(`request failed: ${r.url()} ${r.failure()?.errorText}`));
   let acceptDialog = null;      // set by a step that expects a confirm() and wants to accept it
   page.on('dialog', d => {
     if (acceptDialog && d.message().includes(acceptDialog)) { acceptDialog = null; void d.accept(); return; }
@@ -76,7 +76,7 @@ try {
   await anon.close();
 
   // 2. Log in through the printed link and land on the README.
-  await page.goto(url, { waitUntil: 'networkidle0' });
+  await page.goto(url, { waitUntil: 'networkidle2' });
   await page.waitForSelector('.doc-host');
   check('login redirects to the app without the token in the URL', !page.url().includes('t='), page.url());
   const second = await browser.createBrowserContext();
@@ -114,20 +114,20 @@ try {
   await new Promise(r => setTimeout(r, 400));
   check('contents link scrolls the heading into view', await shadow(r => { const top = r.getElementById('_failure_handling').getBoundingClientRect().top; return top >= 40 && top < 800; }));
   check('contents list highlights the active section', await page.evaluate(() => document.querySelector('.toc li.active')?.textContent === 'Failure Handling'));
-  await page.goto(`${origin}/view/sample-docs/guide/architecture.adoc#_failure_handling`, { waitUntil: 'networkidle0' });
+  await page.goto(`${origin}/view/sample-docs/guide/architecture.adoc#_failure_handling`, { waitUntil: 'networkidle2' });
   await page.waitForSelector('.doc-host');
   await new Promise(r => setTimeout(r, 800));
   check('a deep link opens at its heading after a full load', await shadow(r => { const top = r.getElementById('_failure_handling').getBoundingClientRect().top; return top >= 0 && top < 500; }));
 
   // 5. Markdown features and maths.
-  await page.goto(`${origin}/view/sample-docs/guide/api.md`, { waitUntil: 'networkidle0' });
+  await page.goto(`${origin}/view/sample-docs/guide/api.md`, { waitUntil: 'networkidle2' });
   await page.waitForFunction(() => document.querySelector('.doc-host')?.shadowRoot?.querySelector('pre.mermaid.rendered svg'), { timeout: 30000 }).catch(() => {});
   check('Markdown maths, tables, task lists and footnotes', await shadow(r => !!r.querySelector('.katex-display') && !!r.querySelector('table') && r.querySelectorAll('input[type=checkbox]').length === 3 && !!r.querySelector('.footnotes')));
   check('Mermaid sequence diagram drawn', await shadow(r => !!r.querySelector('pre.mermaid.rendered svg')));
   await shot('03-api');
 
   // 6. Standalone HTML runs in a sandbox.
-  await page.goto(`${origin}/view/sample-docs/reference/release-notes.html`, { waitUntil: 'networkidle0' });
+  await page.goto(`${origin}/view/sample-docs/reference/release-notes.html`, { waitUntil: 'networkidle2' });
   await page.waitForSelector('.html-frame iframe');
   const sandbox = await page.$eval('.html-frame iframe', f => f.getAttribute('sandbox'));
   check('HTML is framed with an empty sandbox attribute', sandbox === '', String(sandbox));
@@ -139,7 +139,7 @@ try {
   await shot('04-html');
 
   // 7. Hostile markup is inert.
-  await page.goto(`${origin}/view/sample-docs/xss.md`, { waitUntil: 'networkidle0' });
+  await page.goto(`${origin}/view/sample-docs/xss.md`, { waitUntil: 'networkidle2' });
   await page.waitForSelector('.doc-host');
   await shadow(r => r.querySelector('#evil')?.click());
   await new Promise(r => setTimeout(r, 500));
@@ -162,7 +162,7 @@ try {
   const setField = async (sel, value) => { await page.$eval(sel, e => { e.focus(); e.select(); }); await page.keyboard.type(value); };
   const css = name => page.evaluate(n => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
   const bodyBg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  await page.goto(`${origin}/view/sample-docs/guide/architecture.adoc`, { waitUntil: 'networkidle0' });
+  await page.goto(`${origin}/view/sample-docs/guide/architecture.adoc`, { waitUntil: 'networkidle2' });
   await page.waitForFunction(() => document.querySelector('.doc-host')?.shadowRoot?.querySelector('pre.mermaid.rendered svg'), { timeout: 30000 });
   check('the default theme is the modern dark one', (await bodyBg()) === 'rgb(14, 17, 22)' && (await css('--t-accent')) === '#6cb6ff', await bodyBg());
   const diagramBefore = await shadow(r => r.querySelector('pre.mermaid.rendered').innerHTML);
@@ -176,7 +176,7 @@ try {
   check('diagrams are drawn again in the new theme', await shadow(r => r.querySelector('pre.mermaid.rendered svg') !== null) && (await shadow(r => r.querySelector('pre.mermaid.rendered').innerHTML)) !== diagramBefore);
   await shot('05-light');
   check('the choice is saved in the person\'s settings, not the repo', readFileSync(path.join(cfgDir, 'config.yaml'), 'utf8').includes('theme: modern-light'));
-  await page.reload({ waitUntil: 'networkidle0' });
+  await page.reload({ waitUntil: 'networkidle2' });
   check('the choice survives a reload', (await bodyBg()) === 'rgb(255, 255, 255)');
 
   await page.click('button[aria-label="Theme settings"]');
@@ -240,7 +240,7 @@ try {
   const fresh = path.join(dir, 'config2');
   const themeOf = async (u) => {
     const ctx = await browser.createBrowserContext(); const p = await ctx.newPage();
-    await p.goto(u, { waitUntil: 'networkidle0' }); await p.waitForSelector('.doc-host');
+    await p.goto(u, { waitUntil: 'networkidle2' }); await p.waitForSelector('.doc-host');
     const mode = await p.evaluate(() => document.documentElement.dataset.mode); await ctx.close(); return mode;
   };
   const teamRun = await startServer([], { DOCS_TOOL_TEAM_FILE: light, DOCS_TOOL_CONFIG_DIR: fresh });
@@ -262,7 +262,7 @@ try {
     }
     return null;
   };
-  await page.goto(`${origin}/view/sample-docs/README.md`, { waitUntil: 'networkidle0' });
+  await page.goto(`${origin}/view/sample-docs/README.md`, { waitUntil: 'networkidle2' });
   await page.waitForSelector('.doc-host');
   check('the PDF button is offered for a document in a git repo', await page.$eval('.pdf-button', b => !b.disabled));
   await page.click('.pdf-button');
@@ -276,7 +276,7 @@ try {
   const readme = path.join(repo, 'README.md');
   const original = readFileSync(readme, 'utf8');
   writeFileSync(readme, original + '\nAn uncommitted line.\n');
-  await page.reload({ waitUntil: 'networkidle0' }); await page.waitForSelector('.doc-host');
+  await page.reload({ waitUntil: 'networkidle2' }); await page.waitForSelector('.doc-host');
   await page.click('.pdf-button');
   check('an uncommitted edit still exports, and is marked DRAFT', await downloaded('README.pdf') !== null
     && (await page.waitForSelector('[data-testid=pdf-note]').then(() => page.$eval('[data-testid=pdf-note]', n => n.textContent))).includes('marked DRAFT'));
@@ -303,7 +303,7 @@ try {
   const mp = await mctx.newPage();
   const mproblems = [];
   mp.on('pageerror', e => mproblems.push(e.message));
-  await mp.goto(multi.url, { waitUntil: 'networkidle0' });
+  await mp.goto(multi.url, { waitUntil: 'networkidle2' });
   await mp.waitForSelector('.sidebar');
   const options = await mp.$$eval('select[aria-label="Repository"] option', o => o.map(x => x.value));
   check('all repos open together, named by their .docs.yaml id', options.join() === 'sample-docs,hub,platform-docs', options.join());
@@ -319,7 +319,7 @@ try {
   await mp.screenshot({ path: path.join(shots, 'repos-panel.png') });
   await mp.click('button[aria-label="Close"]');
 
-  await mp.goto(new URL(`/view/hub/links.md`, multi.url).href.replace(/\?.*/, ''), { waitUntil: 'networkidle0' });
+  await mp.goto(new URL(`/view/hub/links.md`, multi.url).href.replace(/\?.*/, ''), { waitUntil: 'networkidle2' });
   await mp.waitForSelector('.doc-host');
   const hrefs = await mp.evaluate(() => [...document.querySelector('.doc-host').shadowRoot.querySelectorAll('a')].map(a => [a.textContent, a.getAttribute('href'), a.className]));
   check('a repo:// link points at the other repo', hrefs.find(h => h[0] === 'to guide')?.[1] === '/view/platform-docs/guide.md#top-of-guide', JSON.stringify(hrefs));
@@ -346,13 +346,109 @@ try {
   // A temporary repo given on the command line disappears; a kept one stays.
   const again = await startServer(['--repo', hub], multiEnv);
   const actx = await browser.createBrowserContext(); const ap = await actx.newPage();
-  await ap.goto(again.url, { waitUntil: 'networkidle0' }); await ap.waitForSelector('.sidebar');
+  await ap.goto(again.url, { waitUntil: 'networkidle2' }); await ap.waitForSelector('.sidebar');
   const after = await ap.$$eval('select[aria-label="Repository"] option', o => o.map(x => x.value));
   check('after a restart the kept repo is back and the temporary ones are gone', after.join() === 'sample-docs,hub,spare-docs', after.join());
   check('repos from every tier left the docs repos untouched', [hub, platform, spare].every(r => execFileSync('git', ['-C', r, 'status', '--porcelain']).toString().trim() === ''));
   check('no page errors in the multi-repo run', mproblems.length === 0, mproblems.join('; '));
   await actx.close();
   again.stop();
+
+  // 8b. Authoring: edit with a live preview, save, follow outside changes, paste an image.
+  {
+    const docPath = path.join(repo, 'edit-me.md');
+    const sections = Array.from({ length: 60 }, (_, i) => `## Section ${i + 1}\n\nParagraph for section ${i + 1}. `.concat('Lorem ipsum dolor sit amet. '.repeat(8))).join('\n\n');
+    writeFileSync(docPath, `# Edit me\n\nFirst paragraph.\n\n${sections}\n`);
+    git(repo, 'add', 'edit-me.md'); git(repo, 'commit', '-q', '-m', 'add edit-me');
+    const disk = () => readFileSync(docPath, 'utf8');
+    const editorText = () => page.evaluate(() => document.querySelector('.cm-content')?.cmView?.view?.state.doc.toString() ?? [...document.querySelectorAll('.cm-line')].map(l => l.textContent).join('\n'));
+    const waitEditor = (needle, timeout = 8000) => page.waitForFunction(n => [...document.querySelectorAll('.cm-line')].some(l => l.textContent.includes(n)), { timeout }, needle);
+    const chip = () => page.$eval('[data-testid=edit-state]', e => e.textContent);
+    const previewHas = needle => page.waitForFunction(n => document.querySelector('.preview-pane .doc-host')?.shadowRoot?.textContent.includes(n), { timeout: 8000 }, needle);
+
+    await page.goto(`${origin}/view/sample-docs/edit-me.md`, { waitUntil: 'networkidle2' });
+    await page.waitForSelector('.doc-host');
+    check('an Edit button is offered for Markdown', (await page.$$eval('.topbar button', b => b.some(x => x.textContent.trim() === 'Edit'))));
+    await page.evaluate(() => [...document.querySelectorAll('.topbar button')].find(x => x.textContent.trim() === 'Edit').click());
+    await page.waitForSelector('.cm-content');
+    await previewHas('First paragraph');
+    check('the editor opens beside a live preview', (await page.$('.preview-pane .doc-host')) !== null && (await editorText()).includes('# Edit me'));
+    check('the editor starts with no unsaved changes', (await chip()) === 'No changes', await chip());
+    await shot('08-editor');
+
+    // Typing updates the preview and marks the document unsaved, without writing anything.
+    await page.click('.cm-content');
+    await page.keyboard.down('Control'); await page.keyboard.press('Home'); await page.keyboard.up('Control');
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Typed headline');
+    await previewHas('Typed headline');
+    check('the preview follows typing', true);
+    check('typing marks the document unsaved', (await chip()) === 'Unsaved changes', await chip());
+    check('nothing is written until saved', !disk().includes('Typed headline'));
+
+    // Ctrl+S saves; git then sees a modified file.
+    await page.keyboard.down('Control'); await page.keyboard.press('KeyS'); await page.keyboard.up('Control');
+    await page.waitForFunction(() => document.querySelector('[data-testid=edit-state]')?.textContent === 'Saved', { timeout: 8000 });
+    check('Ctrl+S saves to the file', disk().startsWith('# Edit me Typed headline'), disk().slice(0, 40));
+    await page.waitForFunction(() => [...document.querySelectorAll('.topbar .chip.warn')].some(c => c.textContent === 'modified'), { timeout: 8000 });
+    check('the toolbar shows the file as modified', true);
+    check('the editor left no temporary files behind', !readdirSync(repo).some(f => f.endsWith('.tmp')));
+
+    // Scroll sync: scrolling the editor moves the preview.
+    await page.evaluate(() => { const s = document.querySelector('.cm-scroller'); s.dispatchEvent(new WheelEvent('wheel', { bubbles: true })); });
+    await page.hover('.cm-content');
+    await page.mouse.wheel({ deltaY: 4000 });
+    await page.waitForFunction(() => document.querySelector('.preview-pane').scrollTop > 200, { timeout: 5000 }).catch(() => {});
+    check('scrolling the editor scrolls the preview', await page.evaluate(() => document.querySelector('.preview-pane').scrollTop > 200));
+
+    // A change from another editor, with no unsaved edits, is picked up.
+    writeFileSync(docPath, disk().replace('First paragraph.', 'First paragraph, edited elsewhere.'));
+    await waitEditor('edited elsewhere');
+    check('a change made elsewhere is loaded when there are no unsaved edits', true);
+
+    // With unsaved edits, the person chooses.
+    await page.click('.cm-content');
+    await page.keyboard.down('Control'); await page.keyboard.press('Home'); await page.keyboard.up('Control');
+    await page.keyboard.type('MINE ');
+    writeFileSync(docPath, disk().replace('# Edit me', '# Edit me THEIRS'));
+    await page.waitForSelector('[data-testid=external]', { timeout: 8000 });
+    check('an outside change during unsaved edits asks first', (await editorText()).includes('MINE '));
+    await page.evaluate(() => [...document.querySelectorAll('[data-testid=external] button')].find(b => b.textContent.startsWith('Use the disk')).click());
+    await waitEditor('THEIRS');
+    check('choosing the disk version replaces the edits', !(await editorText()).includes('MINE '));
+    await page.click('.cm-content');
+    await page.keyboard.down('Control'); await page.keyboard.press('Home'); await page.keyboard.up('Control');
+    await page.keyboard.type('MINE ');
+    writeFileSync(docPath, disk() + '\nappended elsewhere\n');
+    await page.waitForSelector('[data-testid=external]', { timeout: 8000 });
+    await page.evaluate(() => [...document.querySelectorAll('[data-testid=external] button')].find(b => b.textContent === 'Keep mine').click());
+    await page.keyboard.down('Control'); await page.keyboard.press('KeyS'); await page.keyboard.up('Control');
+    await page.waitForFunction(() => document.querySelector('[data-testid=edit-state]')?.textContent === 'Saved', { timeout: 8000 });
+    check('keeping mine replaces the disk version on save', disk().startsWith('MINE ') && !disk().includes('appended elsewhere'));
+
+    // Pasting an image saves it next to the document and inserts a link.
+    await page.click('.cm-content');
+    await page.evaluate(() => {
+      const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg=='), c => c.charCodeAt(0));
+      const dt = new DataTransfer();
+      dt.items.add(new File([png], 'image.png', { type: 'image/png' }));
+      document.querySelector('.cm-content').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+    });
+    await waitEditor('![](images/pasted-');
+    const pasted = readdirSync(path.join(repo, 'images')).filter(f => f.startsWith('pasted-'));
+    check('a pasted image is saved in the images folder and linked', pasted.length === 1 && pasted[0].endsWith('.png'), pasted.join());
+
+    // Leaving with unsaved edits asks first.
+    await page.keyboard.type('unsaved tail');
+    acceptDialog = 'Discard';
+    await page.evaluate(() => [...document.querySelectorAll('.edit-bar button')].find(b => b.textContent === 'Done').click());
+    await page.waitForFunction(() => !document.querySelector('.cm-content'), { timeout: 5000 });
+    check('closing the editor with unsaved edits asks first, and discards them', !disk().includes('unsaved tail') && acceptDialog === null);
+    const porcelain = execFileSync('git', ['-C', repo, 'status', '--porcelain']).toString().trim().split('\n').sort().join('|');
+    check('the app wrote nothing in the repo beyond the save and the image', porcelain === '?? images/|M edit-me.md', porcelain);
+    rmSync(path.join(repo, 'images'), { recursive: true, force: true });
+    git(repo, 'checkout', '--', 'edit-me.md');
+  }
 
   // 9. Nothing was blocked by the page's own security policy, and nothing logged errors.
   const csp = await page.evaluate(() => window.__csp);
