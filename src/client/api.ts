@@ -1,4 +1,4 @@
-import type { ChangeEvent, ConflictResponse, DocResponse, GitState, ImageResponse, SaveResponse, SourceResponse, RepoInfo, RepoOverview, ThemeState, TreeNode } from '../shared/api.ts';
+import type { ChangeEvent, ConflictResponse, DocResponse, GitState, ImageResponse, SaveResponse, SearchResponse, SourceResponse, RepoInfo, RepoOverview, ThemeState, TreeNode } from '../shared/api.ts';
 import type { ResolvedTheme, ThemeDef } from '../shared/theme.ts';
 
 export type RepoRow = RepoInfo & { git: GitState | null };
@@ -38,6 +38,7 @@ export const api = {
   deleteTheme: (id: string) => send<ThemeState>('DELETE', `/api/themes/${encodeURIComponent(id)}`),
   tree: (repo: string) => get<TreeNode[]>(`/api/tree/${encodeURIComponent(repo)}`),
   git: (repo: string) => get<GitState | null>(`/api/git/${encodeURIComponent(repo)}`),
+  search: (q: string, repo?: string) => get<SearchResponse>(`/api/search?q=${encodeURIComponent(q)}${repo ? `&repo=${encodeURIComponent(repo)}` : ''}`),
   source: (repo: string, path: string) => get<SourceResponse>(`/api/source/${encodeURIComponent(repo)}/${enc(path)}`),
   preview: (repo: string, path: string, source: string) => send<DocResponse>('POST', `/api/preview/${encodeURIComponent(repo)}/${enc(path)}`, { source }),
   doc: (repo: string, path: string) => get<DocResponse>(`/api/doc/${encodeURIComponent(repo)}/${enc(path)}`),

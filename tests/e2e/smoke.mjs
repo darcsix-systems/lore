@@ -450,6 +450,37 @@ try {
     git(repo, 'checkout', '--', 'edit-me.md');
   }
 
+  // 8c. Search: Ctrl+K, type, pick a result with the keyboard.
+  {
+    await page.goto(`${origin}/view/sample-docs/README.md`, { waitUntil: 'networkidle2' });
+    await page.waitForSelector('.doc-host');
+    await page.keyboard.down('Control'); await page.keyboard.press('KeyK'); await page.keyboard.up('Control');
+    await page.waitForSelector('.search-panel input');
+    check('Ctrl+K opens search with the box focused', await page.evaluate(() => document.activeElement === document.querySelector('.search-panel input')));
+    await page.keyboard.type('failure');
+    await page.waitForSelector('[data-testid=search-hit]', { timeout: 8000 });
+    const hits = await page.$$eval('[data-testid=search-hit]', els => els.map(e => ({ title: e.querySelector('.hit-title').textContent, path: e.querySelector('.hit-path').textContent, marked: [...e.querySelectorAll('mark')].map(m => m.textContent.toLowerCase()) })));
+    check('search finds the AsciiDoc document by its text', hits.some(h => h.path.includes('architecture.adoc')), JSON.stringify(hits));
+    check('matches are highlighted in the snippet', hits.some(h => h.marked.some(m => m.startsWith('failure'))), JSON.stringify(hits));
+    await shot('09-search');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => location.pathname.endsWith('architecture.adoc'), { timeout: 8000 });
+    check('Enter opens the chosen result and closes search', (await page.$('.search-panel')) === null);
+    // Escape closes without navigating, and "/" opens it again when nothing is being typed into.
+    await page.keyboard.press('Slash');
+    await page.waitForSelector('.search-panel input');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('.search-panel'));
+    check('"/" opens search and Escape closes it', page.url().endsWith('architecture.adoc'));
+    // A search string with markup is shown as text, never run.
+    await page.keyboard.down('Control'); await page.keyboard.press('KeyK'); await page.keyboard.up('Control');
+    await page.waitForSelector('.search-panel input');
+    await page.keyboard.type('<img src=x onerror=window.__pwned=9>');
+    await new Promise(r => setTimeout(r, 600));
+    check('search text is never run as markup', (await page.evaluate(() => window.__pwned)) === undefined && (await page.$('.search-panel img')) === null);
+    await page.keyboard.press('Escape');
+  }
+
   // 9. Nothing was blocked by the page's own security policy, and nothing logged errors.
   const csp = await page.evaluate(() => window.__csp);
   check('no CSP violations during the run', csp.length === 0, csp.join('; '));

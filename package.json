@@ -25,6 +25,7 @@
     "hono": "4.13.16",
     "katex": "0.19.1",
     "mermaid": "12.3.0",
+    "minisearch": "7.2.0",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.5.438",
     "puppeteer-core": "25.16.0",

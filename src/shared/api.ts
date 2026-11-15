@@ -59,3 +59,6 @@ export interface ConflictResponse { error: string; conflict: { source: string; h
 export interface ImageResponse { /** Repo-relative path of the saved file. */ path: string; /** Path to write in the document. */ relative: string; type: string }
 /** Messages on the change stream (`/api/events/...`). */
 export interface ChangeEvent { doc: { hash: string; mtimeMs: number } | null; git: string }
+
+export interface SearchResult { repo: string; repoName: string; path: string; kind: DocKind; title: string; /** Plain text around the first match. Never HTML. */ snippet: string }
+export interface SearchResponse { results: SearchResult[]; /** The words that matched, for highlighting. */ terms: string[] }

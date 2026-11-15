@@ -4,8 +4,9 @@ import { ApiError, api, exportPdf, parseLocation, viewUrl, watchChanges, type Pd
 import { DocView } from './DocView.tsx';
 import { EditPane, type EditPaneHandle } from './EditPane.tsx';
 import { GitChip } from './GitChip.tsx';
-import { EditIcon, FolderIcon, MenuIcon, PaletteIcon, PdfIcon, RefreshIcon } from './icons.tsx';
+import { EditIcon, FolderIcon, MenuIcon, PaletteIcon, PdfIcon, RefreshIcon, SearchIcon } from './icons.tsx';
 import { RepoPanel } from './RepoPanel.tsx';
+import { SearchPanel } from './SearchPanel.tsx';
 import { Sidebar } from './Sidebar.tsx';
 import { ThemePanel, type Preview } from './ThemePanel.tsx';
 import { applyTheme } from './theme.ts';
@@ -40,6 +41,7 @@ export function App() {
   const [preview, setPreview] = useState<Preview | null>(null);   // unsaved edits from the theme panel
   const [themePanel, setThemePanel] = useState(false);
   const [repoPanel, setRepoPanel] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exported, setExported] = useState<Pick<PdfResult, 'status' | 'warnings' | 'filename'> | null>(null);
   const [themeKey, setThemeKey] = useState('');
@@ -119,6 +121,19 @@ export function App() {
   useEffect(() => { if (repoId && loc.path && ready) void loadDoc(repoId, loc.path); }, [repoId, loc.path, ready, loadDoc]);
 
   useEffect(() => { if (loc.path) setOpen(o => new Set([...o, ...ancestors(loc.path!)])); }, [loc.path]);
+  // Ctrl/Cmd+K opens search from anywhere, including the editor; "/" does too when nothing is being typed into.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      const typing = !!el && (el.isContentEditable || /^(input|textarea|select)$/i.test(el.tagName));
+      if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey)) {
+        e.preventDefault(); setSearching(true);
+      }
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, []);
+
   // Warn before closing the tab with unsaved edits.
   useEffect(() => {
     if (!dirty) return;
@@ -224,6 +239,7 @@ export function App() {
           {doc && doc.fileStatus !== 'clean' && doc.fileStatus !== 'unknown' &&
             <span className="chip warn" title="Uncommitted changes: a PDF exported now would be marked DRAFT">{doc.fileStatus}</span>}
           <GitChip git={git} />
+          <button className="icon" onClick={() => setSearching(true)} aria-label="Search documents" title="Search (Ctrl+K)"><SearchIcon /></button>
           {doc && doc.kind !== 'html' && !editing &&
             <button className="chip button" onClick={() => setEditing(true)} title="Edit this document with a live preview"><EditIcon />Edit</button>}
           <button className="chip button pdf-button" onClick={() => void makePdf()} disabled={!doc || exporting || !repoInfo?.isGit}
@@ -267,6 +283,7 @@ export function App() {
         </div>
       </div>
 
+      {searching && <SearchPanel repos={repos} repoId={repoId} onOpen={url => { setSearching(false); navigate(url); }} onClose={() => setSearching(false)} onError={fail} />}
       {repoPanel && <RepoPanel repos={repos} onRepos={setRepos} onOpen={id => { navigate(`/view/${encodeURIComponent(id)}`); setRepoPanel(false); }} onClose={() => setRepoPanel(false)} />}
       {themePanel && themeState && <ThemePanel state={themeState} onState={setThemeState} onPreview={setPreview} onClose={() => { setPreview(null); setThemePanel(false); }} />}
 

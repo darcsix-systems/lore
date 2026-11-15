@@ -13,6 +13,7 @@ import type { PdfTeam } from './pdf/team.ts';
 import { renderDocument, newContext } from './render/index.ts';
 import { RepoError, buildTree, expandHome, type Repo, type RepoRegistry } from './repos.ts';
 import { COOKIE, RAW_CSP, cookieValue, hostAndOrigin, newSecret, noStore, sameSecret, securityHeaders } from './security.ts';
+import { MAX_QUERY, SearchService } from './search.ts';
 import { clientFile } from './static.ts';
 import { mountThemeRoutes } from './themeRoutes.ts';
 import { ThemeError, type ThemeService } from './themes.ts';
@@ -46,6 +47,7 @@ export function createApp(opts: AppOptions) {
   let linkUsed = false;
   const rawToken = newSecret();          // capability for the sandboxed document frames
   const app = new Hono();
+  const search = new SearchService();
   const repoById = (id: string) => {
     const r = opts.registry.find(id);
     if (!r) throw new PathError('Unknown repository', 404);
@@ -198,6 +200,15 @@ export function createApp(opts: AppOptions) {
     return c.json(body);
   });
 
+
+  // Searches the documents of one repo, or of every open repo when `repo` is left out.
+  app.get('/api/search', async c => {
+    const q = c.req.query('q') ?? '';
+    if (q.length > MAX_QUERY * 2) throw new PathError('That search is too long');
+    const id = c.req.query('repo');
+    const repos = id ? [repoById(id)] : opts.registry.repos;
+    return c.json(await search.search(repos, q));
+  });
 
   // ---- Authoring. These are the only routes that write into a repo; see write.ts. ----
   const jsonBody = async (c: Context, limit: number): Promise<Record<string, unknown>> => {
