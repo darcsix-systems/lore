@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - **`lore doctor`** also lists the repos that are open, and warns about any without a `.lore.yaml` id or that are not git repositories.
 - **Search** results show the section a match is in, and open scrolled to it.
