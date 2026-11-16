@@ -469,6 +469,10 @@ try {
     check('Enter opens the chosen result and closes search', (await page.$('.search-panel')) === null);
     // The result named its section, so the document opens scrolled to that heading.
     await page.waitForFunction(() => location.hash.length > 1, { timeout: 8000 }).catch(() => {});
+    // The diagram above this section draws after the jump and pushes it down; the page has to bring it back into view.
+    await page.waitForFunction(() => document.querySelector('.doc-host')?.shadowRoot?.querySelector('pre.mermaid.rendered svg'), { timeout: 30000 }).catch(() => {});
+    // The hash is set a moment before the page scrolls, so wait for the heading to come into view instead of sampling once.
+    await page.waitForFunction(() => { const el = document.querySelector('.doc-host')?.shadowRoot?.getElementById(decodeURIComponent(location.hash.slice(1))); const t = el?.getBoundingClientRect().top; return t !== undefined && t >= 0 && t < 880; }, { timeout: 8000 }).catch(() => {});
     const landed = await page.evaluate(() => { const r = document.querySelector('.doc-host').shadowRoot; const el = r.getElementById(decodeURIComponent(location.hash.slice(1))); return { hash: location.hash, text: el?.textContent ?? null, top: el ? Math.round(el.getBoundingClientRect().top) : null }; });
     check('a search result opens at the section that holds the match', /failure handling/i.test(landed.text ?? '') && landed.top !== null && landed.top >= 0 && landed.top < 880, JSON.stringify(landed));    // in view; a short page cannot scroll it to the very top
     // Escape closes without navigating, and "/" opens it again when nothing is being typed into.
