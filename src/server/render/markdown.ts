@@ -55,7 +55,7 @@ export async function renderMarkdown(source: string, ctx: RenderContext): Promis
     .use(markSourceLines(ctx))
     .use(rewriteLinks, ctx)
     .use(rehypeKatex, KATEX_OPTIONS)
-    .use(highlightCode)
+    .use(highlightCode, ctx)
     .use(collectHeadings, headings)
     .use(rehypeStringify)
     .process(source);

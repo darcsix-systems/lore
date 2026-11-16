@@ -1,6 +1,8 @@
 import type { Element, Root, RootContent } from 'hast';
 import { visit } from 'unist-util-visit';
 import { toString } from 'hast-util-to-string';
+import { renderTimeline, isTimelineError } from './timeline/index.ts';
+import type { RenderContext } from './types.ts';
 import { bundledLanguages, createCssVariablesTheme, createHighlighter } from 'shiki';
 
 // The highlighter colours code with CSS variables, so the active theme decides the palette.
@@ -14,8 +16,8 @@ const langOf = (code: Element): string | null => {
   return typeof found === 'string' ? found.slice(9).toLowerCase() : null;
 };
 
-/** Highlights code blocks and marks Mermaid diagrams for the client to draw. */
-export function highlightCode() {
+/** Highlights code blocks, marks Mermaid diagrams for the client to draw, and draws timelines. */
+export function highlightCode(ctx?: RenderContext) {
   return async (tree: Root) => {
     const jobs: Array<() => Promise<void>> = [];
     visit(tree, 'element', (pre: Element, index, parent) => {
@@ -27,6 +29,22 @@ export function highlightCode() {
       if (lang === 'mermaid') {
         parent.children[index] = { type: 'element', tagName: 'pre', properties: { className: ['mermaid'] },
           children: [{ type: 'text', value: toString(code) }] };
+        return;
+      }
+      if (lang === 'timeline') {
+        try {
+          parent.children[index] = renderTimeline(toString(code));
+        } catch (e) {
+          if (!isTimelineError(e)) throw e;
+          // The author's mistake: show it above the source, and report it to `lore check`.
+          const first = pre.position?.start.line;
+          ctx?.problems?.push({ severity: 'error', kind: 'timeline', message: e.message,
+            line: ctx.lineNumbers && first ? first + (e.line ?? 0) : undefined });
+          parent.children[index] = { type: 'element', tagName: 'div', properties: { className: ['timeline-failed'] }, children: [
+            { type: 'element', tagName: 'div', properties: { className: ['diagram-error'] }, children: [{ type: 'text', value: `Timeline error: ${e.message}` }] },
+            pre,
+          ] };
+        }
         return;
       }
       if (!Object.hasOwn(bundledLanguages, lang)) return;

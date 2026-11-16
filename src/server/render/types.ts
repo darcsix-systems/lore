@@ -9,7 +9,7 @@ export interface RepoLookup {
 /** A problem found while rendering, collected only when the caller (`lore check`) asks for them. */
 export interface CheckProblem {
   severity: 'error' | 'warning';
-  kind: 'link' | 'image' | 'include' | 'repo-link' | 'anchor' | 'asciidoc' | 'remote';
+  kind: 'link' | 'image' | 'include' | 'repo-link' | 'anchor' | 'asciidoc' | 'remote' | 'timeline';
   message: string;
   /** Line in the source file, when known (Markdown only). */
   line?: number;

@@ -54,6 +54,8 @@ pre.mermaid { display: flex; justify-content: center; background: var(--t-surfac
 pre.mermaid.rendered { padding: 18px; font-family: var(--t-font-body); }
 pre.mermaid.rendered svg { max-width: 100%; height: auto; }
 pre.mermaid.failed { opacity: 0.6; }
+.timeline { --tl-text: var(--t-text); --tl-muted: var(--t-text-muted); --tl-grid: var(--t-border); --tl-accent: var(--t-accent); --tl-font: var(--t-font-body); }
+.timeline-failed pre { margin-top: 4px; }
 .diagram-error { margin: 0 0 4px; color: var(--t-danger); font-size: 0.85em; }
 
 table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; font-size: 0.94em; }

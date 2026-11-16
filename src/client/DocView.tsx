@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import katexCss from 'katex/dist/katex.min.css?inline';
 import contentCss from './content.css?inline';
+import { TIMELINE_CSS } from '../shared/timelineCss.ts';
 import type { RenderedDoc } from '../shared/api.ts';
 import { drawDiagrams } from './mermaid.ts';
 
@@ -34,7 +35,7 @@ export function DocView({ doc, hash, onNavigate, onAnchor, onActiveHeading, cust
     const el = host.current!;
     const root = el.shadowRoot ?? el.attachShadow({ mode: 'open' });
     const mine = ++version.current;
-    root.innerHTML = `<style>${katexCss}\n${contentCss}</style><style id="user-css"></style><article class="doc">${doc.html}</article>`;
+    root.innerHTML = `<style>${katexCss}\n${TIMELINE_CSS}\n${contentCss}</style><style id="user-css"></style><article class="doc">${doc.html}</article>`;
     if (!live) { if (hash.length > 1) find(root, hash.slice(1))?.scrollIntoView(); else el.closest('.scroll')?.scrollTo(0, 0); }
     void drawDiagrams(root, () => version.current === mine).then(() => {
       if (!live && version.current === mine && hash.length > 1) find(root, hash.slice(1))?.scrollIntoView();
