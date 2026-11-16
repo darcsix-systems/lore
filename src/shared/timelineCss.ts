@@ -52,11 +52,16 @@ ${palette}
 .timeline .tl-phase:hover .tl-seg,.timeline .tl-milestone:hover .tl-ms{filter:brightness(1.12)}
 `.trim();
 
-/** Variables for a page with no theme of its own (a PDF, a standalone export): dark text on light, light text on dark. */
-export const TIMELINE_STANDALONE_VARS = `
-.timeline{--tl-text:#1e293b;--tl-muted:#64748b;--tl-grid:rgba(100,116,139,.35);--tl-accent:#dc2626}
-@media (prefers-color-scheme:dark){.timeline{--tl-text:#e2e8f0;--tl-muted:#94a3b8;--tl-grid:rgba(148,163,184,.35);--tl-accent:#f87171}}
-`.trim();
+export type Scheme = 'auto' | 'light' | 'dark';
+const LIGHT = '--tl-text:#1e293b;--tl-muted:#64748b;--tl-grid:rgba(100,116,139,.35);--tl-accent:#dc2626';
+const DARK = '--tl-text:#e2e8f0;--tl-muted:#94a3b8;--tl-grid:rgba(148,163,184,.35);--tl-accent:#f87171';
+
+/**
+ * Variables for a page with no theme of its own (a standalone export). `auto` follows the viewer's colour scheme;
+ * `light` and `dark` are for a host page whose scheme is known, since an embedded page cannot see it.
+ */
+export const timelineVars = (scheme: Scheme) =>
+  scheme === 'light' ? `.timeline{${LIGHT}}` : scheme === 'dark' ? `.timeline{${DARK}}` : `.timeline{${LIGHT}}\n@media (prefers-color-scheme:dark){.timeline{${DARK}}}`;
 
 /** Fixed light variables, for print. */
 export const TIMELINE_PRINT_VARS = `.timeline{--tl-text:#1e293b;--tl-muted:#5d6878;--tl-grid:rgba(100,116,139,.4);--tl-accent:#dc2626;--tl-font:Inter,sans-serif}`;

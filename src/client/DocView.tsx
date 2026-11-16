@@ -4,6 +4,7 @@ import contentCss from './content.css?inline';
 import { TIMELINE_CSS } from '../shared/timelineCss.ts';
 import type { RenderedDoc } from '../shared/api.ts';
 import { drawDiagrams } from './mermaid.ts';
+import { addTimelineTools, type ExportTimeline } from './timelineTools.ts';
 
 interface Props {
   doc: RenderedDoc;
@@ -17,6 +18,8 @@ interface Props {
   themeKey: string;
   /** A live preview next to an editor: keeps the reader's scroll position instead of jumping to the top or a heading. */
   live?: boolean;
+  /** Saves one timeline as a standalone file. Not offered in the live preview, which shows unsaved text. */
+  onExportTimeline?: ExportTimeline;
 }
 
 const find = (root: ShadowRoot, id: string) => {
@@ -27,15 +30,18 @@ const find = (root: ShadowRoot, id: string) => {
  * Shows server-sanitised HTML in a shadow root, so document styles and app
  * styles cannot affect each other. Links are handled here, not by the browser.
  */
-export function DocView({ doc, hash, onNavigate, onAnchor, onActiveHeading, customCss, themeKey, live }: Props) {
+export function DocView({ doc, hash, onNavigate, onAnchor, onActiveHeading, customCss, themeKey, live, onExportTimeline }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const version = useRef(0);
+  const exportRef = useRef(onExportTimeline);
+  exportRef.current = onExportTimeline;
 
   useLayoutEffect(() => {
     const el = host.current!;
     const root = el.shadowRoot ?? el.attachShadow({ mode: 'open' });
     const mine = ++version.current;
     root.innerHTML = `<style>${katexCss}\n${TIMELINE_CSS}\n${contentCss}</style><style id="user-css"></style><article class="doc">${doc.html}</article>`;
+    if (!live && exportRef.current) addTimelineTools(root, () => exportRef.current);
     if (!live) { if (hash.length > 1) find(root, hash.slice(1))?.scrollIntoView(); else el.closest('.scroll')?.scrollTo(0, 0); }
     void drawDiagrams(root, () => version.current === mine).then(() => {
       if (!live && version.current === mine && hash.length > 1) find(root, hash.slice(1))?.scrollIntoView();

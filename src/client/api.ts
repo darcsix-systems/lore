@@ -59,6 +59,13 @@ export async function exportPdf(repo: string, path: string): Promise<PdfResult> 
   return { blob: await res.blob(), filename, status: res.headers.get('X-Lore-Status') === 'draft' ? 'draft' : 'clean', warnings };
 }
 
+/** Asks the server for one timeline of a document as a standalone file. `number` counts from 1. */
+export async function exportTimelineFile(repo: string, path: string, number: number, format: 'html' | 'svg', scheme: 'auto' | 'light' | 'dark'): Promise<{ blob: Blob; filename: string }> {
+  const res = await ok(await call(`/api/timeline/${encodeURIComponent(repo)}/${enc(path)}?n=${number}&format=${format}&scheme=${scheme}`, { method: 'POST' }));
+  const filename = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? `timeline.${format}`;
+  return { blob: await res.blob(), filename };
+}
+
 export const viewUrl = (repo: string, path: string, hash = '') =>
   `/view/${encodeURIComponent(repo)}/${enc(path)}${hash}`;
 

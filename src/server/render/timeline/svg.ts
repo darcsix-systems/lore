@@ -138,6 +138,7 @@ export function drawScene(s: Scene, uid: string, label: string): Element {
 
   return el('svg', {
     className: ['tl'], viewBox: `0 0 ${n(s.width)} ${n(s.height)}`, width: n(s.width), height: n(s.height),
-    role: 'img', ariaLabel: label, xmlns: 'http://www.w3.org/2000/svg',
+    // `<` is legal in an HTML attribute but not in the XML of an SVG file, so the label has none.
+    role: 'img', ariaLabel: label.replace(/[<>]/g, ''), xmlns: 'http://www.w3.org/2000/svg',
   }, [el('desc', {}, [txt(s.summary)]), el('defs', {}, defs), ...body]);
 }

@@ -193,7 +193,7 @@ describe('in documents', () => {
 
   it('draws a Markdown block as an SVG with a transparent background', async () => {
     const { html } = await md(fence(CHIP));
-    expect(html).toContain('<div class="timeline"><svg');
+    expect(html).toContain('<div class="timeline" data-timeline="0"><svg');
     expect(html).toContain('viewBox="0 0 960');
     expect(html).toContain('Tape-out');
     expect(html).toContain('clip-path="url(#tl');

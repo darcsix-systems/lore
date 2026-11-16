@@ -1,0 +1,44 @@
+export type TimelineFormat = 'html' | 'svg';
+export type TimelineScheme = 'auto' | 'light' | 'dark';
+export type ExportTimeline = (number: number, format: TimelineFormat, scheme: TimelineScheme) => void;
+
+const KEY = 'lore.timelineScheme';
+const readScheme = (): TimelineScheme => {
+  try { const v = localStorage.getItem(KEY); if (v === 'light' || v === 'dark' || v === 'auto') return v; } catch { /* private window */ }
+  return 'auto';
+};
+const rememberScheme = (v: TimelineScheme) => { try { localStorage.setItem(KEY, v); } catch { /* not saved */ } };
+
+/**
+ * Adds an export strip to each timeline in the document: HTML and SVG, and which colour scheme the file is
+ * made for (a file embedded in another page cannot see that page's theme, so the person says). Built with the
+ * DOM API, and it is only in the app: the exported files and PDFs never contain it.
+ */
+export function addTimelineTools(root: ShadowRoot, run: () => ExportTimeline | undefined) {
+  for (const box of root.querySelectorAll<HTMLElement>('.timeline[data-timeline]')) {
+    const index = Number(box.dataset.timeline);
+    if (!Number.isInteger(index)) continue;
+    const bar = document.createElement('div');
+    bar.className = 'timeline-tools';
+    bar.setAttribute('role', 'group');
+    bar.setAttribute('aria-label', 'Export this timeline');
+
+    const scheme = document.createElement('select');
+    scheme.setAttribute('aria-label', 'Colour scheme of the exported file');
+    scheme.title = 'A file placed in another page cannot see that page\'s theme. Choose the scheme that suits it, or let it follow the viewer.';
+    for (const [value, text] of [['auto', 'Follow viewer'], ['light', 'For light pages'], ['dark', 'For dark pages']] as const) {
+      const o = document.createElement('option'); o.value = value; o.textContent = text; scheme.append(o);
+    }
+    scheme.value = readScheme();
+    scheme.addEventListener('change', () => rememberScheme(scheme.value as TimelineScheme));
+    bar.append(scheme);
+
+    for (const [format, text, hint] of [['html', 'HTML', 'Save as a web page'], ['svg', 'SVG', 'Save as an image']] as const) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = text; b.title = `${hint} that needs nothing else, with a transparent background`;
+      b.addEventListener('click', () => run()?.(index + 1, format, scheme.value as TimelineScheme));
+      bar.append(b);
+    }
+    box.append(bar);
+  }
+}

@@ -48,8 +48,12 @@ function only(o: Obj, allowed: string[], where: string) {
   }
 }
 
+// Characters XML (and so an SVG file) cannot hold; YAML escapes like "\u0001" can produce them.
+const XML_FORBIDDEN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
+
 function text(v: unknown, where: string, max = 120): string {
-  const s = typeof v === 'number' ? String(v) : v;
+  const raw = typeof v === 'number' ? String(v) : v;
+  const s = typeof raw === 'string' ? raw.replace(XML_FORBIDDEN, '') : raw;
   if (typeof s !== 'string' || !s.trim()) throw new TimelineError(`${where} must be some text.`);
   if (s.length > max) throw new TimelineError(`${where} is longer than ${max} characters.`);
   return s.trim();

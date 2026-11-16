@@ -18,6 +18,8 @@ const dir = mkdtempSync(path.join(tmpdir(), 'lore-e2e-'));
 const repo = path.join(dir, 'sample-docs');
 cpSync(path.join(root, 'tests/fixtures/sample-docs'), repo, { recursive: true });
 writeFileSync(path.join(repo, 'xss.md'), '# XSS probe\n\n<script>window.__pwned = 1</script>\n<img src=x onerror="window.__pwned = 2">\n<a href="javascript:window.__pwned=3" id="evil">click</a>\n<iframe src="javascript:window.__pwned=4"></iframe>\n');
+writeFileSync(path.join(repo, 'roadmap.md'), '# Roadmap\n\nSchedule overview.\n\n```timeline\nid: roadmap\ntitle: Product roadmap\ntoday: 2026-06-15\naxis: { labels: [month, quarter, year] }\nrows:\n  - label: Chip X\n    start: 2026-01-05\n    phases:\n      - { name: Development, end: 2026-09-30, margin: 2w }\n      - { name: Manufacture, duration: 4m, margin: -1w/+3w }\n    milestones:\n      - { name: Tape-out, date: 2026-09-30, margin: 1w, symbol: flag }\n```\n');
+writeFileSync(path.join(repo, 'roadmap-broken.md'), '# Broken roadmap\n\n```timeline\nrows:\n  - phasez: []\n```\n');
 git(repo, 'init', '-q', '-b', 'main'); git(repo, 'add', '-A'); git(repo, 'commit', '-q', '-m', 'sample'); git(repo, 'tag', 'v2.1');
 
 let failures = 0;
@@ -282,6 +284,46 @@ try {
     && (await page.waitForSelector('[data-testid=pdf-note]').then(() => page.$eval('[data-testid=pdf-note]', n => n.textContent))).includes('marked DRAFT'));
   writeFileSync(readme, original);
   check('exporting left the docs repo as it was', execFileSync('git', ['-C', repo, 'status', '--porcelain']).toString().trim() === '');
+
+  // Timeline diagrams: drawn in the page, and saved as standalone files from the strip over each one.
+  await page.goto(`${origin}/view/sample-docs/roadmap.md`, { waitUntil: 'networkidle2' });
+  await page.waitForSelector('.doc-host');
+  check('a timeline block is drawn as an SVG, with no script and no painted background',
+    await shadow(r => { const t = r.querySelector('.timeline[data-timeline="0"] svg.tl'); return !!t && !t.querySelector('script, foreignObject') && !r.querySelector('code.language-timeline') && getComputedStyle(t).backgroundColor === 'rgba(0, 0, 0, 0)'; }));
+  check('its text takes the colour of the document text, so it follows the theme',
+    await shadow(r => getComputedStyle(r.querySelector('.tl-title')).fill === getComputedStyle(r.querySelector('p')).color));
+  check('it shows its phases, milestone and uncertainty', await shadow(r => r.querySelectorAll('.tl-seg').length >= 2 && !!r.querySelector('.tl-ms') && !!r.querySelector('.tl-hatch') && !!r.querySelector('.tl-today')));
+  check('the export strip is offered over it', await shadow(r => [...r.querySelectorAll('.timeline-tools button')].map(b => b.textContent).join() === 'HTML,SVG' && !!r.querySelector('.timeline-tools select')));
+  await shot('timeline');
+  const fileNamed = async (name, ms = 10000) => {
+    for (const t = Date.now(); Date.now() - t < ms;) {
+      try { const b = readFileSync(path.join(dl, name), 'utf8'); if (b.length > 1000) return b; } catch { /* not yet */ }
+      await new Promise(r => setTimeout(r, 150));
+    }
+    return null;
+  };
+  const press = (label, scheme) => page.evaluate(`(() => { const r = document.querySelector('.doc-host').shadowRoot;
+    const s = r.querySelector('.timeline-tools select'); s.value = ${JSON.stringify(scheme)}; s.dispatchEvent(new Event('change'));
+    [...r.querySelectorAll('.timeline-tools button')].find(b => b.textContent === ${JSON.stringify(label)}).click(); })()`);
+  await press('HTML', 'dark');
+  const tlHtml = await fileNamed('roadmap-roadmap.html');
+  check('HTML is saved as a page that needs nothing else', tlHtml !== null && tlHtml.startsWith('<!doctype html>') && tlHtml.includes('<svg') && !/<script|<link|https?:\/\/(?!www\.w3\.org)/.test(tlHtml));
+  check('the scheme chosen in the strip is used, and the strip itself is not in the file', tlHtml !== null && tlHtml.includes('--tl-text:#e2e8f0') && !tlHtml.includes('prefers-color-scheme') && !tlHtml.includes('timeline-tools'));
+  await press('SVG', 'auto');
+  const tlSvg = await fileNamed('roadmap-roadmap.svg');
+  check('SVG is saved with its style sheet inside, following the viewer', tlSvg !== null && tlSvg.startsWith('<?xml') && tlSvg.includes('xmlns="http://www.w3.org/2000/svg"') && tlSvg.includes('prefers-color-scheme:dark') && !tlSvg.includes('timeline-tools'));
+  if (tlSvg !== null) {
+    // The saved SVG must open on its own, in the browser, as an image with a transparent background.
+    const page2 = await browser.newPage();
+    await page2.setContent(`<body style="margin:0;background:#123456"><img id="i" src="data:image/svg+xml;base64,${Buffer.from(tlSvg).toString('base64')}">`);
+    await page2.waitForFunction(() => document.getElementById('i').complete);
+    check('the saved SVG loads as an image', await page2.evaluate(() => document.getElementById('i').naturalWidth === 960));
+    await page2.close();
+  }
+  await page.goto(`${origin}/view/sample-docs/roadmap-broken.md`, { waitUntil: 'networkidle2' });
+  await page.waitForSelector('.doc-host');
+  check('a mistake in a timeline is shown above its source, with no export strip', await shadow(r => /Timeline error: Unknown key "phasez"/.test(r.querySelector('.diagram-error')?.textContent ?? '') && !r.querySelector('.timeline-tools') && !!r.querySelector('.timeline-failed pre')));
+  check('exporting left the docs repo as it was (timelines)', execFileSync('git', ['-C', repo, 'status', '--porcelain']).toString().trim() === '');
   await cdp.detach();
 
   // Multi-repo: temporary, kept, and team repos; not-cloned hints; links between repos.

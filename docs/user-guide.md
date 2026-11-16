@@ -4,7 +4,7 @@
 
 Run `lore` inside a git repository and your browser opens on its README. The sidebar lists the Markdown, AsciiDoc and HTML documents in the repo; the box above it filters the list by file name. A list of headings for the open document sits on the right.
 
-- **Markdown** and **AsciiDoc** are rendered in your theme. Both support tables, admonitions, code highlighting, maths (KaTeX) and Mermaid diagrams.
+- **Markdown** and **AsciiDoc** are rendered in your theme. Both support tables, admonitions, code highlighting, maths (KaTeX), Mermaid diagrams and [timelines](timelines.md).
 - **HTML** files are shown as their author wrote them, inside a sandbox with scripts and remote resources turned off. They are not themed.
 - A link to a document that does not exist is shown in red and cannot be followed. Images from other websites are not loaded; the page says how many were blocked.
 
@@ -40,6 +40,10 @@ The **+** beside the file filter makes a new document. Type its path, folders in
 **Rename** in the top bar renames or moves a document. The extension has to stay the same, and again nothing is replaced. Links to it from other documents are not updated, so run `lore check` afterwards to find any that now point nowhere. Git sees a rename as a removed file and a new one until you stage both.
 
 Names cannot start with a dot, contain characters such as `: * ? " < > | \`, use names Windows reserves (`con`, `nul`, ...), or go in folders such as `node_modules`, `build` or `dist`, because those are not shown in the sidebar. Nothing can be created or moved outside the repo, or outside the `paths` its `.lore.yaml` lists. There is no delete: removing a file is for your file manager or git.
+
+## Timelines
+
+A `timeline` code block draws a bar chart of stages, milestones and margins of error, with a transparent background that suits dark themes. Hover one to save it as a standalone HTML or SVG file. [Timelines](timelines.md) has the format and the command line.
 
 ## Several repositories
 

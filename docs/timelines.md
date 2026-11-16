@@ -1,0 +1,145 @@
+# Timelines
+
+A timeline is a Gantt-style chart where one bar can have several coloured stages, with milestones on it and margins of error on the dates. It suits a process whose sub-tasks you don't want to list, such as a chip going from development through manufacture to packaging.
+
+You write it as YAML in a code block. Lore draws it as an SVG with a transparent background, in the viewer, in the editor preview, and in PDFs. You can also save one as a standalone HTML page or SVG file.
+
+## Writing one
+
+In Markdown, use a `timeline` code block. In AsciiDoc, use `[source,timeline]`.
+
+````markdown
+```timeline
+id: chip-x
+title: Chip X programme
+today: true
+rows:
+  - label: Chip X
+    start: 2026-01-05
+    phases:
+      - { name: Development, end: 2026-09-30, margin: 2w }
+      - { name: Manufacture, duration: 4m, margin: -1w/+3w }
+      - { name: Packaging, end: 2027-03 }
+    milestones:
+      - { name: Spec freeze, date: 2026-03-01 }
+      - { name: Tape-out, date: 2026-09-30, margin: 1w, symbol: flag }
+      - { name: First silicon, date: 2027-01-20, margin: 2w/6w, symbol: star }
+```
+````
+
+```asciidoc
+[source,timeline]
+----
+title: Chip X programme
+rows:
+  - label: Chip X
+    ...
+----
+```
+
+### Top level
+
+| Key | Meaning |
+|---|---|
+| `title` | Shown above the chart. |
+| `id` | A short name for exporting this timeline (see below). Optional. |
+| `rows` | The bars. At least one, at most 40. |
+| `range` | `2026-01 .. 2027-06`. By default the axis fits what is drawn, rounded out to whole units. |
+| `today` | `true` for the current date, or a date. Draws a dashed line. |
+| `axis` | How the time axis looks (below). |
+
+Unknown keys are an error, so a typo is caught instead of ignored.
+
+### Rows
+
+| Key | Meaning |
+|---|---|
+| `label` | Shown at the left. |
+| `start` | Where the first phase begins. Later phases begin where the one before ends. |
+| `phases` | The stages of the bar, in order. |
+| `milestones` | Symbols placed on the bar. |
+
+### Phases
+
+| Key | Meaning |
+|---|---|
+| `name` | Shown inside the bar and in the legend. The same name has the same colour in every row. |
+| `start` | Optional. Defaults to the end of the previous phase, or the row's `start`. Set it to leave a gap. |
+| `end` or `duration` | Exactly one. A duration is `10d`, `6w`, `4m` or `2y` (months and years are calendar months). |
+| `margin` | How uncertain the **end** is (below). |
+| `color` | A number from 0 to 7, to choose a colour yourself: 0 indigo, 1 teal, 2 amber, 3 rose, 4 green, 5 violet, 6 sky, 7 slate. |
+
+### Milestones
+
+| Key | Meaning |
+|---|---|
+| `name`, `date` | Required. |
+| `symbol` | `diamond` (the default), `circle`, `triangle`, `flag` or `star`. |
+| `margin` | How uncertain the date is. |
+| `color` | As for phases. Milestones are white by default. |
+
+Labels that would overlap are stacked in levels above the bar. A milestone outside the axis range is left out.
+
+### Dates
+
+`2026-03-14` is a day, `2026-03` a month, `2026-Q2` a quarter, `2026` a year. As a start, a month, quarter or year means its first day. As an **end**, it means the end of it, so `end: 2026-09` is the end of September. All dates are calendar dates with no time zone.
+
+### Margins
+
+A margin says how far a date might move. `2w` means up to two weeks either way. `-1w/+3w` (or `1w/3w`) means up to one week early and three weeks late. Units are `d`, `w`, `m` and `y`.
+
+On a milestone, the margin is drawn as an error bar with end caps. On the end of a phase, it is drawn as a hatched zone across the join. The tooltip on each says the dates it covers. The axis range always includes the margins.
+
+## The time axis
+
+```yaml
+axis:
+  unit: quarter            # day | week | month | quarter | year | auto
+  labels: [quarter, year]  # up to three rows of labels, in any order
+  format: long             # short | long | numeric
+  gridlines: full          # none | tick | full
+  week-start: monday       # monday | sunday
+```
+
+- **`unit`** is the finest division: the spacing of the grid lines. The default, `auto`, picks the finest unit that gives about 24 divisions or fewer, so a year and a half gets months and ten years gets years.
+- **`labels`** are the rows of labels, drawn coarsest at the top. The default is the unit plus the one above it (months under years, quarters under years, days or weeks under months). `labels: [week, month, year]` gives three rows. If you set `labels` but not `unit`, the finest label is the unit.
+- **`format`** chooses how each label is written: `short` (`Q2`, `Jan`, `W12`), `long` (`Q2 2026`, `January`, `Week 12`) or `numeric` (`2`, `01`, `12`). If a label does not fit its cell, the next shorter form is used, and if none fits it is left out.
+- **Weeks** are numbered the ISO way. With `week-start: sunday`, a week takes its number from the Monday after it.
+- Units can be written in the plural (`months`). An axis that would need more than 400 divisions is refused, with a message to use a coarser unit.
+
+## Colours and backgrounds
+
+The background is always transparent. In the app, text and grid lines follow your theme. The bar colours are fixed mid-tones, chosen to read on both dark and light pages, and are the same in every theme.
+
+In a PDF the chart uses fixed print colours. PDF styling never reads themes.
+
+## Saving a timeline as a file
+
+In the app, hover a timeline and use the strip above it: **HTML** or **SVG**, and which colour scheme the file is for. From the command line:
+
+```sh
+lore export plan.md --list-timelines                  # number, id and title of each
+lore export plan.md --timeline chip-x -o chip.html    # by id
+lore export plan.md --timeline 2 --format svg         # by number, counting from 1
+lore export plan.md --timeline 1 --scheme dark
+```
+
+With one timeline in the document the number is `1`. A timeline is chosen by `id` or number; the id must be unique in the document to be used. The format comes from `--format`, or from the extension given to `-o` (`.svg`, otherwise HTML). The file goes to `-o`, or to the folder you ran the command from, never into the repo.
+
+The files need nothing else: no script, no network, no web fonts. Drawn text uses the system sans-serif font.
+
+- **HTML** is a page holding the chart, for hosting, or for showing in a frame.
+- **SVG** is the chart alone with its styles inside, for an image slot. It is 960 units wide and scales to whatever width you give it.
+- **Colour scheme.** `auto` (the default) follows the viewer's light or dark setting. A page shown in a frame, or an image on a page, cannot see the surrounding page's theme, so if you know it, choose `--scheme light` or `--scheme dark`. The background is transparent either way.
+
+### Putting it on SharePoint or another site
+
+Lore has no SharePoint-specific code, and this has not been tried there. In general: an SVG works anywhere an image does; an HTML file works anywhere it can be shown as a page or in a frame. Some SharePoint setups serve HTML files from document libraries as downloads instead of displaying them. If yours does, use the SVG in an image part, or host the HTML on a site that serves it as a page.
+
+## Mistakes
+
+A mistake in a timeline is shown above its source in the document, saying what is wrong and where. `lore check` reports it as an error. A timeline with a mistake cannot be saved as a file.
+
+## Limits
+
+A timeline source is at most 64 KB, with at most 40 rows, 24 phases and 40 milestones per row, and a range of at most 60 years. YAML anchors and aliases are not allowed.

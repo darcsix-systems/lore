@@ -38,6 +38,8 @@ export interface RenderContext {
   problems?: CheckProblem[];
   /** When set, links to document fragments are added here, to be checked later. */
   refs?: AnchorRef[];
+  /** When set, the source of each timeline block is added here, in document order (the number in `data-timeline`), for export. */
+  timelines?: Array<{ source: string }>;
   /** Positions in the HTML tree are lines of the source (true for Markdown), so problems can say where. */
   lineNumbers?: boolean;
 }

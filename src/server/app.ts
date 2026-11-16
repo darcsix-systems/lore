@@ -9,6 +9,7 @@ import { ASSET_TYPES, HTML_TYPE, MAX_DOC_BYTES, RAW_EXTRA_TYPES, assetType, docK
 import { PathError, resolveSafe } from './paths.ts';
 import { PdfError } from './pdf/errors.ts';
 import { exportDocument } from './pdf/export.ts';
+import { ExportError, exportTimeline } from './timelines.ts';
 import type { PdfTeam } from './pdf/team.ts';
 import { renderDocument, newContext } from './render/index.ts';
 import { RepoError, buildTree, expandHome, scopeMatcher, type Repo, type RepoRegistry } from './repos.ts';
@@ -72,7 +73,7 @@ export function createApp(opts: AppOptions) {
 
   app.onError((err, c) => {
     if (err instanceof ConflictError) return c.json({ error: err.message, conflict: err.current } satisfies ConflictResponse, 409);
-    if (err instanceof PathError || err instanceof ThemeError || err instanceof RepoError || err instanceof PdfError) return c.json({ error: err.message }, err.status);
+    if (err instanceof PathError || err instanceof ThemeError || err instanceof RepoError || err instanceof PdfError || err instanceof ExportError) return c.json({ error: err.message }, err.status);
     console.error(err);
     return c.json({ error: 'Internal error' }, 500);
   });
@@ -325,6 +326,21 @@ export function createApp(opts: AppOptions) {
       'Content-Disposition': `attachment; filename="${result.filename}"`,
       'X-Lore-Status': result.prov.status,
       'X-Lore-Warnings': encode(),
+      'Cache-Control': 'no-store',
+    } });
+  });
+
+  // ---- Timeline export: one timeline of a document as a standalone HTML page or SVG. Reads only; the file goes to the browser. ----
+  app.post('/api/timeline/*', async c => {
+    const { repo, rel } = splitPath(c, '/api/timeline/');
+    const format = c.req.query('format') ?? 'html';
+    const scheme = c.req.query('scheme') ?? 'auto';
+    if (format !== 'html' && format !== 'svg') throw new ExportError('format must be html or svg', 400);
+    if (scheme !== 'auto' && scheme !== 'light' && scheme !== 'dark') throw new ExportError('scheme must be auto, light or dark', 400);
+    const out = await exportTimeline(repo.root, rel, c.req.query('n'), format, scheme, repo.name);
+    return new Response(out.text, { headers: {
+      'Content-Type': out.contentType,
+      'Content-Disposition': `attachment; filename="${out.filename}"`,
       'Cache-Control': 'no-store',
     } });
   });

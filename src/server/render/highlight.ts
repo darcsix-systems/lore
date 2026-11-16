@@ -20,6 +20,7 @@ const langOf = (code: Element): string | null => {
 export function highlightCode(ctx?: RenderContext) {
   return async (tree: Root) => {
     const jobs: Array<() => Promise<void>> = [];
+    let nth = 0;                       // which timeline this is, counting from 0, so the app can ask for it by number
     visit(tree, 'element', (pre: Element, index, parent) => {
       if (pre.tagName !== 'pre' || !parent || index === undefined) return;
       const code = pre.children.find((c): c is Element => c.type === 'element' && c.tagName === 'code');
@@ -32,15 +33,23 @@ export function highlightCode(ctx?: RenderContext) {
         return;
       }
       if (lang === 'timeline') {
+        const source = toString(code);
+        const number = nth++;
+        ctx?.timelines?.push({ source });
+        // Keep the marker scroll sync reads, which this block would otherwise lose when it replaces the <pre>.
+        const line = pre.properties.dataSourceLine;
+        const keep = line === undefined ? {} : { dataSourceLine: line };
         try {
-          parent.children[index] = renderTimeline(toString(code));
+          const drawn = renderTimeline(source);
+          drawn.properties = { ...drawn.properties, ...keep, dataTimeline: String(number) };
+          parent.children[index] = drawn;
         } catch (e) {
           if (!isTimelineError(e)) throw e;
           // The author's mistake: show it above the source, and report it to `lore check`.
           const first = pre.position?.start.line;
           ctx?.problems?.push({ severity: 'error', kind: 'timeline', message: e.message,
             line: ctx.lineNumbers && first ? first + (e.line ?? 0) : undefined });
-          parent.children[index] = { type: 'element', tagName: 'div', properties: { className: ['timeline-failed'] }, children: [
+          parent.children[index] = { type: 'element', tagName: 'div', properties: { className: ['timeline-failed'], ...keep }, children: [
             { type: 'element', tagName: 'div', properties: { className: ['diagram-error'] }, children: [{ type: 'text', value: `Timeline error: ${e.message}` }] },
             pre,
           ] };
