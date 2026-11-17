@@ -35,6 +35,7 @@ export const KEYS = {
     { word: 'id', doc: 'A short name for exporting this timeline. Not only digits.' },
     { word: 'types', doc: 'Colours for kinds of task: types: { hardware: teal, software: [indigo, "#9548cc"] }. One colour gives shades of it; two give a ramp between them.' },
     { word: 'range', doc: 'The dates the axis covers, like 2026-01 .. 2027-06. By default it fits the content.' },
+    { word: 'start', doc: 'Where the axis begins, like 2026-03. Work that began earlier is cut off at this edge and marked with an arrow, so a nearly finished task takes little room. The end fits the content.' },
     { word: 'today', doc: 'true, or a date: draws a dashed line.' },
     { word: 'axis', doc: 'How the time axis looks: unit, labels, format, gridlines, week-start.' },
     { word: 'rows', doc: 'The bars. A list with at least one row.' },

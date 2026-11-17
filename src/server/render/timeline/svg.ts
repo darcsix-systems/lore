@@ -94,6 +94,10 @@ export function drawScene(s: Scene, uid: string, label: string): Element {
         ...(j > 0 ? [el('line', { className: ['tl-sep'], x1: n(p.x0), y1: n(r.barY), x2: n(p.x0), y2: n(r.barY + s.barH) })] : []),
       ])));
       for (const p of r.phases) {
+        // A bar cut off by the edge of the axis gets an arrow pointing out of it.
+        const arrow = (x: number, dir: 1 | -1) => body.push(el('path', { className: ['tl-cont'], stroke: p.on, d: `M${n(x + 5 * dir)} ${n(r.midY - 4.5)}L${n(x)} ${n(r.midY)}L${n(x + 5 * dir)} ${n(r.midY + 4.5)}` }));
+        if (p.fromBefore) arrow(p.x0 + 4, 1);
+        if (p.toAfter) arrow(p.x1 - 4, -1);
         if (p.label) body.push(el('text', { className: ['tl-seg-text'], fill: p.on, x: n(p.labelX), y: n(r.midY), dy: '.35em' }, [txt(p.label)]));
         if (p.tint && p.tint.x1 - p.tint.x0 > 0.5) {
           const box = { x: n(p.tint.x0), y: n(r.barY), width: n(p.tint.x1 - p.tint.x0), height: s.barH, rx: 3 };

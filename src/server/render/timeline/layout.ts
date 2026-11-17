@@ -16,7 +16,7 @@ const TARGET_CELLS = 24;
 export const textWidth = (s: string, size: number) => s.length * size * 0.58;
 
 export interface TierCell { x0: number; x1: number; label: string | null }
-export interface PhaseScene { x0: number; x1: number; fill: string; on: string; name: string; label: string | null; labelX: number; tint: { x0: number; x1: number } | null; title: string }
+export interface PhaseScene { x0: number; x1: number; fill: string; on: string; name: string; label: string | null; labelX: number; tint: { x0: number; x1: number } | null; title: string; fromBefore: boolean; toAfter: boolean }
 export interface MilestoneScene {
   x: number; symbol: MilestoneSymbol; color: number | null; name: string; title: string;
   labelX: number; labelY: number; leader: boolean; whisker: { x0: number; x1: number } | null;
@@ -68,6 +68,15 @@ export function layout(t: Timeline): Scene {
     for (const p of r.phases) { min = Math.min(min, p.start, p.lo); max = Math.max(max, p.end, p.hi); }
     for (const m of r.milestones) { min = Math.min(min, m.lo); max = Math.max(max, m.hi); }
   }
+  // With a start date, work before it does not count towards the extent.
+  if (t.start !== null) {
+    max = -Infinity;
+    for (const r of t.rows) {
+      for (const p of r.phases) if (p.end > t.start) max = Math.max(max, p.end, p.hi);
+      for (const m of r.milestones) if (m.hi >= t.start) max = Math.max(max, m.hi);
+    }
+    min = t.start;
+  }
   if (!t.range && !Number.isFinite(min)) throw new TimelineError('There is nothing to draw: add phases or milestones to a row.');
 
   const ws = t.axis.weekStart;
@@ -76,7 +85,7 @@ export function layout(t: Timeline): Scene {
   const tierUnits: Unit[] = t.axis.labels ?? (PARENT[fine] ? [fine, PARENT[fine]!] : [fine]);   // finest first
 
   // Without an explicit range the axis starts and ends on whole units, so nothing sits against the edge unless it should.
-  const rs = t.range ? t.range.start : floorTo(min, fine, ws);
+  const rs = t.range ? t.range.start : t.start !== null ? t.start : floorTo(min, fine, ws);
   let re = t.range ? t.range.end : ceilTo(max, fine, ws);
   if (re <= rs) re = nextPeriod(rs, fine);
   for (const u of new Set([fine, ...tierUnits])) {
@@ -147,6 +156,7 @@ export function layout(t: Timeline): Scene {
     const visible = r.phases.filter(p => p.end > rs && p.start < re);
     const tints = visible.map(p => (p.lo !== p.hi ? ([clampX(xOf(p.lo)), clampX(xOf(p.hi))] as [number, number]) : null));
     const occupied: Array<[number, number]> = [
+      ...visible.flatMap(p => [...(p.start < rs ? [[x0, x0 + 16] as [number, number]] : []), ...(p.end > re ? [[x1 - 16, x1] as [number, number]] : [])]),
       ...tints.filter((t): t is [number, number] => t !== null),
       ...clampedMs.map(m => (m.margined ? [m.lo - 3, m.hi + 3] : [m.x - 10, m.x + 10]) as [number, number]),
     ];
@@ -163,7 +173,7 @@ export function layout(t: Timeline): Scene {
       const tint = tints[k];
       return {
         x0: a, x1: b, fill: p.fill, on: p.on, name: p.name, label, labelX: gap ? (gap[0] + gap[1]) / 2 : (a + b) / 2,
-        tint: tint ? { x0: tint[0], x1: tint[1] } : null,
+        tint: tint ? { x0: tint[0], x1: tint[1] } : null, fromBefore: p.start < rs, toAfter: p.end > re,
         title: `${p.name}: ${dateLabel(p.start)} to ${dateLabel(p.end)}${margined ? ` (end between ${dateLabel(p.lo)} and ${dateLabel(p.hi)})` : ''}`,
       };
     });

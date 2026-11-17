@@ -26,6 +26,7 @@ export const TIMELINE_CSS = `
 .timeline .tl-seg{stroke:none}
 .timeline .tl-sep{stroke:#fff;stroke-opacity:.4;stroke-width:1.5}
 .timeline .tl-seg-text{font-size:11.5px;font-weight:600;text-anchor:middle;pointer-events:none}
+.timeline .tl-cont{fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .timeline .tl-tint{fill-opacity:.32}
 ${palette}
 .timeline .tl-hatch-line{stroke:#fff;stroke-opacity:.8;stroke-width:1.6}

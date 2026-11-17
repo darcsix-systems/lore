@@ -90,6 +90,22 @@ describe('parsing', () => {
     const t = parseTimeline('rows:\n  - start: 2026-01\n    phases: [{ name: A, end: 2026-02 }, { name: B, end: 2026-03 }]\n  - start: 2026-01\n    phases: [{ name: B, end: 2026-02 }]', NOW);
     expect(t.rows[1]!.phases[0]!.fill).toBe(t.rows[0]!.phases[1]!.fill);
   });
+  describe('start', () => {
+    const src = (extra: string) => `${extra}\nrows:\n  - start: 2025-01\n    phases: [{ name: Old, end: 2026-06 }, { name: New, end: 2026-09 }]`;
+    it('sets where the axis begins, with the end fitting the content', () => {
+      expect(parseTimeline(src('start: 2026-03'), NOW).start).toBe(toDay(2026, 3, 1));
+      expect(parseTimeline(src(''), NOW).start).toBeNull();
+    });
+    it('refuses start with range, or a start after everything', () => {
+      expect(() => parseTimeline(src('start: 2026-03\nrange: 2026-01 .. 2027-01'), NOW)).toThrow(/either start or range/);
+      expect(() => parseTimeline(src('start: 2030-01'), NOW)).toThrow(/nothing to draw/);
+    });
+    it('draws a bar begun earlier cut at the edge, with an arrow, and a shorter axis', async () => {
+      const { html } = await md('```timeline\n' + src('start: 2026-03') + '\n```');
+      expect(html).toContain('tl-cont');
+      expect(html).not.toContain('>2025<');
+    });
+  });
   describe('types', () => {
     const rows = (type: string) => `rows:\n  - start: 2026-01\n    type: ${type}\n    phases: [{ name: A, end: 2026-02 }, { name: B, end: 2026-03 }, { name: C, end: 2026-04 }]`;
     it('gives the phases of one type shades of one colour, darkest first', () => {

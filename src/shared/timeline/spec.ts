@@ -62,6 +62,8 @@ export interface Timeline {
   title: string;
   id: string;
   range: { start: number; end: number } | null;
+  /** Where the axis begins when only that is set; the end then fits the content. Never set together with `range`. */
+  start: number | null;
   today: number | null;
   axis: AxisSpec;
   rows: Row[];
@@ -317,6 +319,13 @@ function build(raw: unknown, now: number): Timeline {
     if ((range.end - range.start) / 365.25 > LIMITS.years) throw fail(`range is longer than ${LIMITS.years} years.`, 'range');
   }
 
+  let start: number | null = null;
+  if (raw.start !== undefined) {
+    if (range) throw fail('Set either start or range, not both: range already says where the axis begins.', 'start');
+    start = date(raw.start, 'start', 'start');
+    if (rows.every(r => r.phases.every(p => p.end <= start!) && r.milestones.every(m => m.hi < start!))) throw fail('Nothing in the timeline falls after start, so there would be nothing to draw.', 'start');
+  }
+
   let today: number | null = null;
   if (raw.today === true) today = now;
   else if (raw.today !== undefined && raw.today !== false) today = date(raw.today, 'start', 'today');
@@ -324,6 +333,6 @@ function build(raw: unknown, now: number): Timeline {
   return {
     title: raw.title === undefined ? '' : text(raw.title, 'title', 160),
     id: raw.id === undefined ? '' : timelineId(raw.id),
-    range, today, axis: parseAxis(raw.axis), rows,
+    range, start, today, axis: parseAxis(raw.axis), rows,
   };
 }

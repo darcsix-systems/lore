@@ -45,6 +45,7 @@ rows:
 | `id` | A short name for exporting this timeline (see below). Optional. It cannot be only digits, because a number means a position. |
 | `types` | Colours for kinds of task (see *Types and colours*). Optional. |
 | `rows` | The bars. At least one, at most 40. |
+| `start` | Where the axis begins, such as `2026-03`. Work that began earlier is cut off at that edge and marked with an arrow, so a long task that is nearly done does not take up the chart. The end still fits the content. Not with `range`. |
 | `range` | `2026-01 .. 2027-06`. By default the axis fits what is drawn, rounded out to whole units. |
 | `today` | `true` for the current date, or a date. Draws a dashed line. |
 | `axis` | How the time axis looks (below). |
@@ -81,7 +82,7 @@ Unknown keys are an error, so a typo is caught instead of ignored.
 | `margin` | How uncertain the date is. |
 | `color` | A palette number 0 to 7 (below). Milestones are white by default. |
 
-Labels that would overlap are stacked in levels above the bar. A milestone outside the axis range is left out.
+Labels that would overlap are stacked in levels above the bar. A milestone outside the axis range is left out. A phase that runs past either edge of the axis is cut there and shows a small arrow pointing out; its tooltip still gives the real dates.
 
 ### Dates
 
