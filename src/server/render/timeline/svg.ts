@@ -89,17 +89,17 @@ export function drawScene(s: Scene, uid: string, label: string): Element {
       body.push(el('g', { clipPath: `url(#${clip})` }, r.phases.flatMap((p, j): Element[] => [
         el('g', { className: ['tl-phase'] }, [
           el('title', {}, [txt(p.title)]),
-          el('rect', { className: cls('tl-seg', `tl-c${p.color}`), x: n(p.x0), y: n(r.barY), width: n(p.x1 - p.x0), height: s.barH }),
+          el('rect', { className: ['tl-seg'], fill: p.fill, x: n(p.x0), y: n(r.barY), width: n(p.x1 - p.x0), height: s.barH }),
         ]),
         ...(j > 0 ? [el('line', { className: ['tl-sep'], x1: n(p.x0), y1: n(r.barY), x2: n(p.x0), y2: n(r.barY + s.barH) })] : []),
       ])));
       for (const p of r.phases) {
-        if (p.label) body.push(el('text', { className: cls('tl-seg-text', `tl-c${p.color}`), x: n(p.labelX), y: n(r.midY), dy: '.35em' }, [txt(p.label)]));
+        if (p.label) body.push(el('text', { className: ['tl-seg-text'], fill: p.on, x: n(p.labelX), y: n(r.midY), dy: '.35em' }, [txt(p.label)]));
         if (p.tint && p.tint.x1 - p.tint.x0 > 0.5) {
           const box = { x: n(p.tint.x0), y: n(r.barY), width: n(p.tint.x1 - p.tint.x0), height: s.barH, rx: 3 };
           body.push(el('g', { className: ['tl-phase'] }, [
             el('title', {}, [txt(p.title)]),
-            el('rect', { ...box, className: cls('tl-tint', `tl-c${p.color}`) }),
+            el('rect', { ...box, className: ['tl-tint'], fill: p.fill }),
             el('rect', { ...box, className: ['tl-hatch'], fill: `url(#${hatch})` }),
           ]));
         }
@@ -128,7 +128,7 @@ export function drawScene(s: Scene, uid: string, label: string): Element {
 
   for (const l of s.legend) {
     const g: Element[] = [];
-    if (l.kind === 'phase') g.push(el('rect', { className: cls('tl-seg', `tl-c${l.color}`), x: n(l.x), y: n(l.y - 5), width: 12, height: 10, rx: 2.5 }));
+    if (l.kind === 'phase') g.push(el('rect', { className: ['tl-seg'], fill: l.fill, x: n(l.x), y: n(l.y - 5), width: 12, height: 10, rx: 2.5 }));
     else if (l.kind === 'milestone') g.push(el('polygon', { className: ['tl-ms'], points: `${n(l.x + 6)},${n(l.y - 6)} ${n(l.x + 12)},${n(l.y)} ${n(l.x + 6)},${n(l.y + 6)} ${n(l.x)},${n(l.y)}` }));
     else {
       g.push(el('rect', { className: ['tl-swatch-tint'], x: n(l.x), y: n(l.y - 5), width: 12, height: 10, rx: 2 }));

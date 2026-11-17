@@ -227,7 +227,7 @@ describe('completion', () => {
   });
   it('offers the keys that fit, written ready to give a value', () => {
     const r: any = complete(fenced('rows:\n  - phases:\n      - { name: A, |'));
-    expect(labels(r)).toEqual(['start', 'end', 'duration', 'margin', 'color']);          // not `name`: already there
+    expect(labels(r)).toEqual(['start', 'end', 'duration', 'margin', 'type', 'color']);          // not `name`: already there
     expect(r.options.find((o: any) => o.label === 'end').apply).toBe('end: ');
     expect(r.options.every((o: any) => typeof o.info === 'string' && o.info.length > 10)).toBe(true);   // each has a line of help
   });

@@ -16,7 +16,7 @@ const TARGET_CELLS = 24;
 export const textWidth = (s: string, size: number) => s.length * size * 0.58;
 
 export interface TierCell { x0: number; x1: number; label: string | null }
-export interface PhaseScene { x0: number; x1: number; color: number; name: string; label: string | null; labelX: number; tint: { x0: number; x1: number } | null; title: string }
+export interface PhaseScene { x0: number; x1: number; fill: string; on: string; name: string; label: string | null; labelX: number; tint: { x0: number; x1: number } | null; title: string }
 export interface MilestoneScene {
   x: number; symbol: MilestoneSymbol; color: number | null; name: string; title: string;
   labelX: number; labelY: number; leader: boolean; whisker: { x0: number; x1: number } | null;
@@ -27,7 +27,7 @@ export interface RowScene {
   /** A faint line across a row that has milestones but no phases. */
   track: boolean;
 }
-export interface LegendItem { x: number; y: number; kind: 'phase' | 'milestone' | 'margin'; color: number; text: string }
+export interface LegendItem { x: number; y: number; kind: 'phase' | 'milestone' | 'margin'; fill: string; text: string }
 
 export interface Scene {
   width: number; height: number; barH: number;
@@ -118,7 +118,7 @@ export function layout(t: Timeline): Scene {
   if (spacing >= 6) for (const s of fineStarts) grid.push({ x: xOf(s), major: floorTo(s, majorUnit, ws) === s && majorUnit !== fine });
 
   // Rows.
-  const colorsUsed: Array<{ name: string; color: number }> = [];
+  const colorsUsed: Array<{ name: string; fill: string }> = [];
   let anyMilestone = false, anyMargin = false;
   const rows: RowScene[] = [];
   for (const r of t.rows) {
@@ -159,10 +159,10 @@ export function layout(t: Timeline): Scene {
       const label = !gap ? null : textWidth(p.name, 11.5) <= room ? p.name : maxChars >= 4 ? `${p.name.slice(0, maxChars - 1)}…` : null;
       const margined = p.lo !== p.hi;
       if (margined) anyMargin = true;
-      if (!colorsUsed.some(c => c.name === p.name && c.color === p.color)) colorsUsed.push({ name: p.name, color: p.color });
+      if (!colorsUsed.some(c => c.name === p.name && c.fill === p.fill)) colorsUsed.push({ name: p.name, fill: p.fill });
       const tint = tints[k];
       return {
-        x0: a, x1: b, color: p.color, name: p.name, label, labelX: gap ? (gap[0] + gap[1]) / 2 : (a + b) / 2,
+        x0: a, x1: b, fill: p.fill, on: p.on, name: p.name, label, labelX: gap ? (gap[0] + gap[1]) / 2 : (a + b) / 2,
         tint: tint ? { x0: tint[0], x1: tint[1] } : null,
         title: `${p.name}: ${dateLabel(p.start)} to ${dateLabel(p.end)}${margined ? ` (end between ${dateLabel(p.lo)} and ${dateLabel(p.hi)})` : ''}`,
       };
@@ -189,9 +189,9 @@ export function layout(t: Timeline): Scene {
   if (todayX !== null) y += 16;
 
   // Legend: each distinct phase, then the symbols in use.
-  const legendDefs: Array<Omit<LegendItem, 'x' | 'y'>> = colorsUsed.map(c => ({ kind: 'phase' as const, color: c.color, text: c.name }));
-  if (anyMilestone) legendDefs.push({ kind: 'milestone', color: 0, text: 'Milestone' });
-  if (anyMargin) legendDefs.push({ kind: 'margin', color: 0, text: 'Date uncertainty' });
+  const legendDefs: Array<Omit<LegendItem, 'x' | 'y'>> = colorsUsed.map(c => ({ kind: 'phase' as const, fill: c.fill, text: c.name }));
+  if (anyMilestone) legendDefs.push({ kind: 'milestone', fill: '', text: 'Milestone' });
+  if (anyMargin) legendDefs.push({ kind: 'margin', fill: '', text: 'Date uncertainty' });
   const legend: LegendItem[] = [];
   let lx = x0, ly = y + 10;
   for (const d of legendDefs) {

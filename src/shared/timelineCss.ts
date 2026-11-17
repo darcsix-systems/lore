@@ -1,28 +1,15 @@
 /**
  * Styles for timeline diagrams, shared by the app, the PDF page and standalone exports.
  * The rules read only `--tl-*` variables for the things that must follow the surroundings (text, grid lines, accent).
- * Each place that shows a timeline defines those variables itself. The phase palette is fixed: mid-tone colours
+ * Each place that shows a timeline defines those variables itself. Phase colours are fixed: mid-tone colours
  * that stay legible on a dark or a light page, because the background is always transparent.
  */
 
-/**
- * [fill, text on the fill], as plain sRGB hex so that every renderer agrees, including the ones that read an SVG
- * file outside a browser. They were chosen in OKLCH (L 0.52 to 0.76) and converted.
- */
-export const TIMELINE_PALETTE: ReadonlyArray<readonly [string, string]> = [
-  ['#5862e1', '#fff'],      // indigo   oklch(0.56 0.19 275)
-  ['#009494', '#fff'],      // teal     oklch(0.60 0.11 195)
-  ['#e5a323', '#2e1a01'],   // amber    oklch(0.76 0.15 78), dark text
-  ['#d63053', '#fff'],      // rose     oklch(0.58 0.20 15)
-  ['#2e9e52', '#fff'],      // green    oklch(0.62 0.15 150)
-  ['#9548cc', '#fff'],      // violet   oklch(0.56 0.20 308)
-  ['#0091ce', '#fff'],      // sky      oklch(0.62 0.14 235)
-  ['#5e6a7a', '#fff'],      // slate    oklch(0.52 0.03 255)
-];
+export { TIMELINE_PALETTE } from './timeline/vocab.ts';
+import { TIMELINE_PALETTE } from './timeline/vocab.ts';
 
-const palette = TIMELINE_PALETTE.map(([fill, on], i) =>
-  `.timeline .tl-seg.tl-c${i}{fill:${fill}}.timeline .tl-tint.tl-c${i}{fill:${fill};fill-opacity:.32}` +
-  `.timeline .tl-seg-text.tl-c${i}{fill:${on}}.timeline .tl-ms.tl-ms-c${i}{fill:${fill}}`).join('\n');
+// Phases carry their own `fill` (see timeline/colors.ts). Only a coloured milestone still uses a palette class.
+const palette = TIMELINE_PALETTE.map(([fill], i) => `.timeline .tl-ms.tl-ms-c${i}{fill:${fill}}`).join('\n');
 
 export const TIMELINE_CSS = `
 .timeline{margin:1.2em 0;font-family:var(--tl-font,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif);background:transparent}
@@ -39,6 +26,7 @@ export const TIMELINE_CSS = `
 .timeline .tl-seg{stroke:none}
 .timeline .tl-sep{stroke:#fff;stroke-opacity:.4;stroke-width:1.5}
 .timeline .tl-seg-text{font-size:11.5px;font-weight:600;text-anchor:middle;pointer-events:none}
+.timeline .tl-tint{fill-opacity:.32}
 ${palette}
 .timeline .tl-hatch-line{stroke:#fff;stroke-opacity:.8;stroke-width:1.6}
 .timeline .tl-hatch{pointer-events:all}

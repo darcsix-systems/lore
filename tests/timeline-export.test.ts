@@ -74,7 +74,7 @@ describe('standalone files', () => {
   it('makes an SVG with its style sheet inside, and nothing that runs', () => {
     expect(svg.contentType).toBe('image/svg+xml; charset=utf-8');
     expect(svg.text).toMatch(/^<\?xml version="1.0" encoding="UTF-8"\?>\n<svg [^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
-    expect(svg.text).toMatch(/<style>[^<]*\.tl-seg\.tl-c0/);
+    expect(svg.text).toMatch(/<style>[^<]*\.tl-ms\.tl-ms-c0/);
     expect(svg.text).toContain('<g class="timeline">');
     expect(svg.text).not.toMatch(/<script|<foreignObject|<image|\son[a-z]+=/i);
   });
@@ -189,7 +189,7 @@ describe('SVG files that open outside a browser', () => {
     expect(dark).toContain('fill:#e2e8f0');
     expect(light).not.toContain('prefers-color-scheme');
     expect(dark).not.toContain('prefers-color-scheme');
-    expect(light).toContain('.tl-seg.tl-c0{fill:#5862e1}');
+    expect(light).toContain('.tl-ms.tl-ms-c0{fill:#5862e1}');
   });
   it('follow the viewer when asked, with the dark colours under one media query', () => {
     expect(auto.match(/@media \(prefers-color-scheme:dark\)/g)).toHaveLength(1);
@@ -225,12 +225,12 @@ describe('the style sheet written out for SVG files', () => {
   it('says only what differs for dark under the media query, so an auto file is not twice the size', () => {
     const over = timelineDarkOverrides();
     expect(over).toContain('fill:#e2e8f0');                  // the text colour changes
-    expect(over).not.toContain('.tl-seg.tl-c0');             // the palette does not
+    expect(over).not.toContain('.tl-ms.tl-ms-c0');             // the palette does not
     expect(over.length).toBeLessThan(timelineCssFor('dark').length / 2);
     const auto = standaloneTimeline(SMALL, 'svg', { now: NOW }).text;
     const light = standaloneTimeline(SMALL, 'svg', { scheme: 'light', now: NOW }).text;
     expect(auto.length).toBeLessThan(light.length * 1.2);
-    expect(auto.match(/\.tl-seg\.tl-c0\{/g)).toHaveLength(1);
+    expect(auto.match(/\.tl-ms\.tl-ms-c0\{/g)).toHaveLength(1);
   });
 });
 

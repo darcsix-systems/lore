@@ -83,12 +83,38 @@ describe('parsing', () => {
     expect(man!.end - man!.lo).toBe(7);
     expect(man!.hi - man!.end).toBe(21);
     expect(pkg!.end).toBe(toDay(2027, 4, 1));                // a month as an end is its last day
-    expect(new Set([dev!.color, man!.color, pkg!.color]).size).toBe(3);
+    expect(new Set([dev!.fill, man!.fill, pkg!.fill]).size).toBe(3);
     expect(t.today).toBe(NOW);
   });
   it('gives a phase name the same colour in every row', () => {
     const t = parseTimeline('rows:\n  - start: 2026-01\n    phases: [{ name: A, end: 2026-02 }, { name: B, end: 2026-03 }]\n  - start: 2026-01\n    phases: [{ name: B, end: 2026-02 }]', NOW);
-    expect(t.rows[1]!.phases[0]!.color).toBe(t.rows[0]!.phases[1]!.color);
+    expect(t.rows[1]!.phases[0]!.fill).toBe(t.rows[0]!.phases[1]!.fill);
+  });
+  describe('types', () => {
+    const rows = (type: string) => `rows:\n  - start: 2026-01\n    type: ${type}\n    phases: [{ name: A, end: 2026-02 }, { name: B, end: 2026-03 }, { name: C, end: 2026-04 }]`;
+    it('gives the phases of one type shades of one colour, darkest first', () => {
+      const [a, b, c] = parseTimeline(`types: { hw: "#2e9e52" }\n${rows('hw')}`, NOW).rows[0]!.phases;
+      expect(new Set([a!.fill, b!.fill, c!.fill]).size).toBe(3);
+      const lum = (h: string) => parseInt(h.slice(1, 3), 16) + parseInt(h.slice(3, 5), 16) + parseInt(h.slice(5, 7), 16);
+      expect(lum(a!.fill)).toBeLessThan(lum(b!.fill));
+      expect(lum(b!.fill)).toBeLessThan(lum(c!.fill));
+    });
+    it('ramps between two colours, and keeps one name one colour across rows', () => {
+      const t = parseTimeline(`types: { sw: ["#f00", "#0000ff"] }\n${rows('sw')}\n  - start: 2026-01\n    phases: [{ name: C, end: 2026-02, type: sw }]`, NOW);
+      expect(t.rows[0]!.phases[0]!.fill).toBe('#ff0000');
+      expect(t.rows[0]!.phases[2]!.fill).toBe('#0000ff');
+      expect(t.rows[1]!.phases[0]!.fill).toBe('#0000ff');
+    });
+    it('gives each type its own colour by default, and lets a phase override type and colour', () => {
+      const t = parseTimeline('rows:\n  - start: 2026-01\n    type: x\n    phases: [{ name: A, end: 2026-02 }, { name: B, end: 2026-03, type: y }, { name: C, end: 2026-04, color: "#abc" }]', NOW);
+      const [a, b, c] = t.rows[0]!.phases;
+      expect(a!.fill).not.toBe(b!.fill);
+      expect(c!.fill).toBe('#aabbcc');
+    });
+    it('refuses a colour it does not know', () => {
+      expect(() => parseTimeline(`types: { hw: chartreuse }\n${rows('hw')}`, NOW)).toThrow(/not a colour/);
+      expect(() => parseTimeline(`types: { hw: [red, green, blue] }\n${rows('hw')}`, NOW)).toThrow(/one colour, or two/);
+    });
   });
   const bad: Array<[string, string, RegExp]> = [
     ['no rows', 'title: x', /needs "rows"/],
@@ -100,7 +126,7 @@ describe('parsing', () => {
     ['bad margin', 'rows:\n  - start: 2026-01\n    phases: [{ name: A, end: 2026-02, margin: lots }]', /not a margin/],
     ['bad symbol', 'rows:\n  - milestones: [{ name: A, date: 2026-01-01, symbol: heart }]', /one of: diamond/],
     ['bad unit', 'axis: { unit: fortnight }\nrows:\n  - milestones: [{ name: A, date: 2026-01-01 }]', /axis\.unit must be one of/],
-    ['bad colour', 'rows:\n  - start: 2026-01\n    phases: [{ name: A, end: 2026-02, color: 9 }]', /0 to 7/],
+    ['bad colour', 'rows:\n  - start: 2026-01\n    phases: [{ name: A, end: 2026-02, color: 9 }]', /not a colour/],
     ['alias', 'a: &x [1]\nrows: *x', /aliases/],
     ['broken YAML', 'rows: [\n', /./],
     ['not a mapping', '- a\n- b', /set of settings/],
@@ -263,7 +289,7 @@ describe('in documents', () => {
     expect(html).toContain('Tape-out');
     expect(html).toContain('clip-path="url(#tl');
     expect(html).toContain('patternTransform="rotate(45)"'.replace('patternTransform', 'patternTransform'));
-    expect(html).not.toMatch(/<rect[^>]*fill="(?!url)/);          // no painted background anywhere
+    expect(html).not.toMatch(/<rect(?![^>]*class="tl-(?:seg|tint)")[^>]*fill="(?!url)/);          // no painted background anywhere
     expect(html).not.toContain('<pre');
   });
   it('draws an AsciiDoc [source,timeline] block the same way', async () => {

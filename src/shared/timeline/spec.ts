@@ -2,8 +2,9 @@ import { isMap, isScalar, isSeq, parseDocument } from 'yaml';
 import type { Document } from 'yaml';
 import { UNITS, parseDate, parseDuration, parseMargin, shift, todayDay } from './dates.ts';
 import type { LabelFormat, Unit } from './dates.ts';
-import { FORMATS, GRIDLINES, PALETTE_SIZE, SYMBOLS, WEEK_STARTS, keyNames } from './vocab.ts';
+import { FORMATS, GRIDLINES, PALETTE_NAMES, PALETTE_SIZE, TIMELINE_PALETTE, SYMBOLS, WEEK_STARTS, keyNames } from './vocab.ts';
 import type { MilestoneSymbol } from './vocab.ts';
+import { paintOf, parseColor, shades } from './colors.ts';
 export { PALETTE_SIZE, SYMBOLS } from './vocab.ts';
 export type { MilestoneSymbol } from './vocab.ts';
 
@@ -37,7 +38,13 @@ const fail = (message: string, where: string) => new TimelineError(message, unde
 export const LIMITS = { bytes: 64 * 1024, rows: 40, phases: 24, milestones: 40, years: 60, ticks: 400 };
 
 /** One stage of a bar. `lo` and `hi` bound where its end may fall; they equal `end` when there is no margin. */
-export interface Phase { name: string; start: number; end: number; lo: number; hi: number; color: number }
+export interface Phase {
+  name: string; start: number; end: number; lo: number; hi: number;
+  /** The kind of task, from the phase or its row; null when neither says. */
+  type: string | null;
+  /** The bar's colour as `#rrggbb`, and the text colour that reads on it. */
+  fill: string; on: string;
+}
 export interface Milestone { name: string; date: number; lo: number; hi: number; symbol: MilestoneSymbol; color: number | null }
 export interface Row { label: string; phases: Phase[]; milestones: Milestone[] }
 
@@ -114,6 +121,54 @@ function colorIndex(v: unknown, where: string): number {
   return v;
 }
 
+/** The `types` setting: for each kind of task one colour, or two to ramp between. */
+function parseTypes(raw: unknown): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  if (raw === undefined || raw === null) return out;
+  if (!isObj(raw)) throw fail('types must be a set of "type: colour" lines, like  hardware: teal.', 'types');
+  for (const [name, v] of Object.entries(raw)) {
+    const list = Array.isArray(v) ? v : [v];
+    const where = `types.${name}`;
+    if (list.length < 1 || list.length > 2) throw fail(`${where} takes one colour, or two to ramp between.`, where);
+    out.set(name, list.map(c => {
+      const hex = parseColor(c);
+      if (!hex) throw fail(`${where}: "${String(c)}" is not a colour. Use a name (${PALETTE_NAMES.join(', ')}), a number 0 to ${PALETTE_SIZE - 1}, or hex like #0a8.`, where);
+      return hex;
+    }));
+  }
+  return out;
+}
+
+/**
+ * Colours the phases that were not given one. A phase with a type takes a shade of its type's colour (the colours from
+ * `types`, else the next palette colour for each new type); the phases of a type that have different names get different
+ * shades, and a name keeps its shade in every row. A phase with no type takes a palette colour by name, as before.
+ */
+function paintPhases(rows: Row[], types: Map<string, string[]>) {
+  const typeOrder: string[] = [];
+  const namesOf = new Map<string, string[]>();
+  const plain: string[] = [];
+  for (const r of rows) for (const p of r.phases) {
+    if (p.type === null) { if (!p.fill && !plain.includes(p.name)) plain.push(p.name); continue; }
+    if (!typeOrder.includes(p.type)) typeOrder.push(p.type);
+    const names = namesOf.get(p.type) ?? [];
+    if (!names.includes(p.name)) names.push(p.name);
+    namesOf.set(p.type, names);
+  }
+  const ramp = new Map<string, ReturnType<typeof shades>>();
+  typeOrder.forEach((type, i) => {
+    const base = types.get(type) ?? [TIMELINE_PALETTE[i % PALETTE_SIZE]![0]];
+    ramp.set(type, shades(base, namesOf.get(type)!.length));
+  });
+  for (const r of rows) for (const p of r.phases) {
+    if (p.fill) continue;
+    const paint = p.type === null
+      ? paintOf(TIMELINE_PALETTE[(plain.indexOf(p.name) + typeOrder.length) % PALETTE_SIZE]![0])
+      : (() => { const list = ramp.get(p.type)!; return list[namesOf.get(p.type)!.indexOf(p.name) % list.length]!; })();
+    p.fill = paint.fill; p.on = paint.on;
+  }
+}
+
 /** A name for exporting. It cannot be only digits, because a number on the command line means a position. */
 function timelineId(v: unknown): string {
   const id = text(v, 'id', 60);
@@ -139,11 +194,12 @@ function parseAxis(raw: unknown): AxisSpec {
   return axis;
 }
 
-function parseRow(raw: unknown, i: number, colors: Map<string, number>): Row {
+function parseRow(raw: unknown, i: number): Row {
   const at = `rows[${i}]`;
   if (!isObj(raw)) throw fail(`${at} must be a set of settings (label, phases, milestones).`, at);
   only(raw, keyNames('row'), at);
   const label = raw.label === undefined ? '' : text(raw.label, `${at}.label`);
+  const rowType = raw.type === undefined ? null : text(raw.type, `${at}.type`, 60);
   let cursor: number | null = raw.start === undefined ? null : date(raw.start, 'start', `${at}.start`);
 
   const phases: Phase[] = [];
@@ -168,13 +224,14 @@ function parseRow(raw: unknown, i: number, colors: Map<string, number>): Row {
     if (end <= start) throw fail(`${pa} ("${name}") ends before it starts.`, pa);
     let lo = end, hi = end;
     if (p.margin !== undefined) { const m = margin(p.margin, `${pa}.margin`); lo = shift(end, m.early, -1); hi = shift(end, m.late, 1); }
-    let color: number;
-    if (p.color !== undefined) color = colorIndex(p.color, `${pa}.color`);
-    else {
-      if (!colors.has(name)) colors.set(name, colors.size % PALETTE_SIZE);
-      color = colors.get(name)!;
+    const type = p.type === undefined ? rowType : text(p.type, `${pa}.type`, 60);
+    let fill = '', on = '';
+    if (p.color !== undefined) {
+      const c = parseColor(p.color);
+      if (!c) throw fail(`${pa}.color: "${String(p.color)}" is not a colour. Use a name (${PALETTE_NAMES.join(', ')}), a number 0 to ${PALETTE_SIZE - 1}, or hex like #0a8.`, `${pa}.color`);
+      ({ fill, on } = paintOf(c));
     }
-    phases.push({ name, start, end, lo, hi, color });
+    phases.push({ name, start, end, lo, hi, type, fill, on });
     cursor = end;
   });
 
@@ -245,8 +302,9 @@ function build(raw: unknown, now: number): Timeline {
   const rawRows = raw.rows;
   if (!Array.isArray(rawRows) || rawRows.length === 0) throw fail('A timeline needs "rows": a list with at least one row.', 'rows');
   if (rawRows.length > LIMITS.rows) throw fail(`A timeline can have at most ${LIMITS.rows} rows.`, 'rows');
-  const colors = new Map<string, number>();
-  const rows = rawRows.map((r, i) => parseRow(r, i, colors));
+  const types = parseTypes(raw.types);
+  const rows = rawRows.map((r, i) => parseRow(r, i));
+  paintPhases(rows, types);
 
   let range: Timeline['range'] = null;
   if (raw.range !== undefined) {

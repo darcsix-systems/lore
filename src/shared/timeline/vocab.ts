@@ -8,6 +8,20 @@ export interface Word { word: string; doc: string }
 export const SYMBOLS = ['diamond', 'circle', 'triangle', 'flag', 'star'] as const;
 export type MilestoneSymbol = (typeof SYMBOLS)[number];
 export const PALETTE_SIZE = 8;
+/**
+ * [fill, text on the fill], as plain sRGB hex so that every renderer agrees, including the ones that read an SVG
+ * file outside a browser. They were chosen in OKLCH (L 0.52 to 0.76) and converted. Mid-tones, to stay legible on a dark or a light page.
+ */
+export const TIMELINE_PALETTE: ReadonlyArray<readonly [string, string]> = [
+  ['#5862e1', '#fff'],      // indigo   oklch(0.56 0.19 275)
+  ['#009494', '#fff'],      // teal     oklch(0.60 0.11 195)
+  ['#e5a323', '#2e1a01'],   // amber    oklch(0.76 0.15 78), dark text
+  ['#d63053', '#fff'],      // rose     oklch(0.58 0.20 15)
+  ['#2e9e52', '#fff'],      // green    oklch(0.62 0.15 150)
+  ['#9548cc', '#fff'],      // violet   oklch(0.56 0.20 308)
+  ['#0091ce', '#fff'],      // sky      oklch(0.62 0.14 235)
+  ['#5e6a7a', '#fff'],      // slate    oklch(0.52 0.03 255)
+];
 export const PALETTE_NAMES = ['indigo', 'teal', 'amber', 'rose', 'green', 'violet', 'sky', 'slate'] as const;
 
 export const FORMATS = ['short', 'long', 'numeric'] as const;
@@ -19,6 +33,7 @@ export const KEYS = {
   top: [
     { word: 'title', doc: 'Shown above the chart.' },
     { word: 'id', doc: 'A short name for exporting this timeline. Not only digits.' },
+    { word: 'types', doc: 'Colours for kinds of task: types: { hardware: teal, software: [indigo, "#9548cc"] }. One colour gives shades of it; two give a ramp between them.' },
     { word: 'range', doc: 'The dates the axis covers, like 2026-01 .. 2027-06. By default it fits the content.' },
     { word: 'today', doc: 'true, or a date: draws a dashed line.' },
     { word: 'axis', doc: 'How the time axis looks: unit, labels, format, gridlines, week-start.' },
@@ -26,6 +41,7 @@ export const KEYS = {
   ],
   row: [
     { word: 'label', doc: 'Shown at the left of the bar.' },
+    { word: 'type', doc: 'The kind of task. Its phases are shades of the type\'s colour. A phase can set its own type.' },
     { word: 'start', doc: 'Where the first phase begins. Later phases begin where the one before ends.' },
     { word: 'phases', doc: 'The stages of the bar, in order.' },
     { word: 'milestones', doc: 'Symbols placed on the bar.' },
@@ -36,7 +52,8 @@ export const KEYS = {
     { word: 'end', doc: 'When the phase ends. A month, quarter or year means the end of it.' },
     { word: 'duration', doc: 'Instead of end: 10d, 6w, 4m or 2y.' },
     { word: 'margin', doc: 'How uncertain the end is: 2w, or -1w/+3w for early/late. Drawn as a hatched zone.' },
-    { word: 'color', doc: 'Choose a colour: 0 indigo, 1 teal, 2 amber, 3 rose, 4 green, 5 violet, 6 sky, 7 slate.' },
+    { word: 'type', doc: 'The kind of task, which decides the colour family. Overrides the type of the row.' },
+    { word: 'color', doc: 'Choose one colour for this phase: a name (indigo, teal, amber, rose, green, violet, sky, slate), a number 0 to 7, or hex like #0a8.' },
   ],
   milestone: [
     { word: 'name', doc: 'Shown above the bar.' },

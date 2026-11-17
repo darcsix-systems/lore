@@ -43,6 +43,7 @@ rows:
 |---|---|
 | `title` | Shown above the chart. |
 | `id` | A short name for exporting this timeline (see below). Optional. It cannot be only digits, because a number means a position. |
+| `types` | Colours for kinds of task (see *Types and colours*). Optional. |
 | `rows` | The bars. At least one, at most 40. |
 | `range` | `2026-01 .. 2027-06`. By default the axis fits what is drawn, rounded out to whole units. |
 | `today` | `true` for the current date, or a date. Draws a dashed line. |
@@ -56,6 +57,7 @@ Unknown keys are an error, so a typo is caught instead of ignored.
 |---|---|
 | `label` | Shown at the left. |
 | `start` | Where the first phase begins. Later phases begin where the one before ends. |
+| `type` | The kind of task. Its phases are shades of that type's colour. Optional. |
 | `phases` | The stages of the bar, in order. |
 | `milestones` | Symbols placed on the bar. |
 
@@ -67,7 +69,8 @@ Unknown keys are an error, so a typo is caught instead of ignored.
 | `start` | Optional. Defaults to the end of the previous phase, or the row's `start`. Set it to leave a gap. |
 | `end` or `duration` | Exactly one. A duration is `10d`, `6w`, `4m` or `2y` (months and years are calendar months). |
 | `margin` | How uncertain the **end** is (below). |
-| `color` | A number from 0 to 7, to choose a colour yourself: 0 indigo, 1 teal, 2 amber, 3 rose, 4 green, 5 violet, 6 sky, 7 slate. |
+| `type` | The kind of task, if this phase differs from its row. |
+| `color` | One colour for this phase alone, overriding its type: a name, a number or hex (below). |
 
 ### Milestones
 
@@ -76,7 +79,7 @@ Unknown keys are an error, so a typo is caught instead of ignored.
 | `name`, `date` | Required. |
 | `symbol` | `diamond` (the default), `circle`, `triangle`, `flag` or `star`. |
 | `margin` | How uncertain the date is. |
-| `color` | As for phases. Milestones are white by default. |
+| `color` | A palette number 0 to 7 (below). Milestones are white by default. |
 
 Labels that would overlap are stacked in levels above the bar. A milestone outside the axis range is left out.
 
@@ -120,9 +123,35 @@ axis:
 - **Weeks** are numbered the ISO way. With `week-start: sunday`, a week takes its number from the Monday after it.
 - Units can be written in the plural (`months`). An axis that would need more than 400 divisions is refused, with a message to use a coarser unit.
 
+## Types and colours
+
+Give each kind of task a `type`, on the row or on a single phase, and everything of that type is drawn in the same family of colours:
+
+```timeline
+title: Two kinds of task
+types:
+  hardware: teal
+  software: [indigo, "#d63053"]
+rows:
+  - label: Chip
+    type: hardware
+    start: 2026-01
+    phases: [{ name: Design, end: 2026-04 }, { name: Fab, end: 2026-08 }, { name: Test, end: 2026-10 }]
+  - label: Firmware
+    type: software
+    start: 2026-03
+    phases: [{ name: Design, end: 2026-05 }, { name: Code, end: 2026-09 }, { name: Test, end: 2026-11 }]
+```
+
+- **One colour** in `types` gives shades of it, darkest for the first phase name of that type and lighter for the next, up to six.
+- **Two colours** (a list) ramp from the first to the second across the phase names of that type.
+- A colour is a **name** (`indigo`, `teal`, `amber`, `rose`, `green`, `violet`, `sky`, `slate`), a **number** 0 to 7 in that order, or **hex** such as `#0a8` or `#00aa88`.
+- **Defaults.** A type you do not list takes the next palette colour, in the order the types first appear. Phases with no type are coloured by name, as before. The same phase name has the same shade in every row of its type.
+- A phase's own `type` beats its row's, and its own `color` beats both.
+
 ## Colours and backgrounds
 
-The background is always transparent. In the app, text and grid lines follow your theme. The bar colours are fixed mid-tones, chosen to read on both dark and light pages, and are the same in every theme.
+The background is always transparent. In the app, text and grid lines follow your theme. The default colours are fixed mid-tones, chosen to read on both dark and light pages, and are the same in every theme. Colours you set under `types` are used as written, in every theme, so pick ones that suit both.
 
 In a PDF the chart uses fixed print colours. PDF styling never reads themes.
 
