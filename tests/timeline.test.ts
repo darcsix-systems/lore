@@ -227,6 +227,26 @@ const md = (src: string, problems?: CheckProblem[]) => {
 };
 const ad = (src: string) => renderDocument('asciidoc', src, newContext('r', '/nonexistent', 'docs/a.adoc'));
 
+describe('the list of timelines kept while a document renders', () => {
+  it('has an entry at the number the drawing carries, for good and broken blocks alike', async () => {
+    const good = 'rows:\n  - milestones: [{ name: a, date: 2026-01-01 }]\n';
+    const ctx = newContext('r', '/nonexistent', 'docs/a.md');
+    ctx.timelines = [];
+    const fence = (b: string) => `\`\`\`timeline\n${b}\`\`\`\n`;
+    const { html } = await renderDocument('markdown', `${fence(BROKEN_BLOCK)}\ntext\n\n${fence(good)}\n${fence('title: other\nid: o\nrows:\n  - milestones: [{ name: b, date: 2026-02-01 }]\n')}\n${fence('rows: nope')}`, ctx);
+    expect(ctx.timelines).toHaveLength(4);
+    expect(ctx.timelines.map(t => !!t.error)).toEqual([true, false, false, true]);
+    for (const m of html.matchAll(/data-timeline="(\d+)" data-timeline-key="([0-9a-f]{12})"/g)) {
+      expect(ctx.timelines[Number(m[1])]!.key).toBe(m[2]);
+      expect(ctx.timelines[Number(m[1])]!.error).toBeUndefined();
+    }
+    expect([...html.matchAll(/data-timeline="(\d+)"/g)].map(m => m[1])).toEqual(['1', '2']);   // numbered by place, errors included
+    expect(ctx.timelines[2]).toMatchObject({ id: 'o', title: 'other' });
+  });
+});
+
+const BROKEN_BLOCK = 'rows:\n  - phasez: []\n';
+
 describe('in PDF', () => {
   it('keeps a timeline on one page', () => {
     expect(readFileSync(new URL('../pdf-style/official.css', import.meta.url), 'utf8')).toMatch(/\.timeline\s*\{[^}]*break-inside:\s*avoid/);

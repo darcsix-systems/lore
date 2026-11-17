@@ -10,7 +10,7 @@ import { newContext, renderDocument } from '../src/server/render/index.ts';
 import { standaloneTimeline, timelineFileName } from '../src/server/render/timeline/standalone.ts';
 import { ExportError, chooseTimelineFormat, exportTimeline, listTimelines, pickTimeline, type TimelineInfo } from '../src/server/timelines.ts';
 import { toDay } from '../src/server/render/timeline/dates.ts';
-import { readFileSync } from 'node:fs';
+import { resolveCssVars, timelineCssFor, timelineDarkOverrides } from '../src/shared/timelineCss.ts';
 
 const NOW = toDay(2026, 6, 15);
 const SMALL = `id: alpha
@@ -201,6 +201,39 @@ describe('SVG files that open outside a browser', () => {
   });
 });
 
+describe('the style sheet written out for SVG files', () => {
+  it('keeps major grid lines stronger than minor ones, whatever the order of the rules', () => {
+    const css = timelineCssFor('light');
+    expect(css).toContain('.timeline .tl-grid{stroke-opacity:.2}');
+    // a major line has both classes, so its rule must be the more specific one
+    expect(css).toContain('.timeline .tl-grid.tl-grid-major{stroke-opacity:.35}');
+  });
+  it('resolves a variable, its fallback, and a fallback that contains parentheses', () => {
+    const values = new Map([['--a', 'red']]);
+    expect(resolveCssVars('x{c:var(--a)}', values)).toBe('x{c:red}');
+    expect(resolveCssVars('x{c:var(--b,blue)}', values)).toBe('x{c:blue}');
+    expect(resolveCssVars('x{c:var(--b,rgb(0 0 0))}y{d:var(--a)}', values)).toBe('x{c:rgb(0 0 0)}y{d:red}');
+    expect(resolveCssVars('x{f:var(--f,system-ui,"A B",sans-serif)}', values)).toBe('x{f:system-ui,"A B",sans-serif}');
+  });
+  it('refuses a variable with no value and no fallback, and an unclosed one, instead of writing a broken rule', () => {
+    expect(() => resolveCssVars('x{c:var(--nope)}', new Map())).toThrow(/--nope, which has no value/);
+    expect(() => resolveCssVars('x{c:var(--a', new Map([['--a', 'r']]))).toThrow(/Unclosed/);
+  });
+  it('leaves no variable unresolved in either scheme', () => {
+    for (const scheme of ['light', 'dark'] as const) expect(timelineCssFor(scheme)).not.toMatch(/var\(|--tl-/);
+  });
+  it('says only what differs for dark under the media query, so an auto file is not twice the size', () => {
+    const over = timelineDarkOverrides();
+    expect(over).toContain('fill:#e2e8f0');                  // the text colour changes
+    expect(over).not.toContain('.tl-seg.tl-c0');             // the palette does not
+    expect(over.length).toBeLessThan(timelineCssFor('dark').length / 2);
+    const auto = standaloneTimeline(SMALL, 'svg', { now: NOW }).text;
+    const light = standaloneTimeline(SMALL, 'svg', { scheme: 'light', now: NOW }).text;
+    expect(auto.length).toBeLessThan(light.length * 1.2);
+    expect(auto.match(/\.tl-seg\.tl-c0\{/g)).toHaveLength(1);
+  });
+});
+
 describe('a saved timeline\'s name and format', () => {
   it('takes the format from the name, or from --format when they agree', () => {
     expect(chooseTimelineFormat(undefined, undefined)).toBe('html');
@@ -224,6 +257,13 @@ describe('a request for a timeline the page no longer matches', () => {
     const ok = await exportTimeline(fx.repo, 'docs/two.md', '2', 'html', 'auto', 'r', timelines[1]!.key);
     expect(ok.text).toContain('Second');
     await expect(exportTimeline(fx.repo, 'docs/two.md', '2', 'html', 'auto', 'r', timelines[0]!.key)).rejects.toMatchObject({ status: 409, message: expect.stringContaining('has changed') });
+  });
+  it('says the document changed, not that the timeline is missing, when its place is gone', async () => {
+    // two.md has two timelines; the page was drawn when it had a third
+    await expect(exportTimeline(fx.repo, 'docs/two.md', '3', 'html', 'auto', 'r', 'abcabcabcabc')).rejects.toMatchObject({ status: 409 });
+    // mixed.md has a mistake at 1 and a good one at 2; a page drawn before that held the good one at 1
+    const good = (await listTimelines(fx.repo, 'docs/mixed.md')).timelines[1]!.key;
+    await expect(exportTimeline(fx.repo, 'docs/mixed.md', '1', 'html', 'auto', 'r', good)).rejects.toMatchObject({ status: 409 });
   });
   it('is not checked when no key is given, as on the command line', async () => {
     await expect(exportTimeline(fx.repo, 'docs/two.md', '2', 'html')).resolves.toBeTruthy();

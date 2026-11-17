@@ -1,6 +1,6 @@
 import type { Element } from 'hast';
 import { toHtml } from 'hast-util-to-html';
-import { TIMELINE_CSS, timelineCssFor, timelineVars } from '../../../shared/timelineCss.ts';
+import { TIMELINE_CSS, timelineCssFor, timelineDarkOverrides, timelineVars } from '../../../shared/timelineCss.ts';
 import type { Scheme } from '../../../shared/timelineCss.ts';
 import { todayDay } from './dates.ts';
 import { timelineDrawing } from './index.ts';
@@ -39,8 +39,8 @@ body .timeline{margin:0}</style></head>
 
   // The same drawing as an SVG document: the rules that read `.timeline` find a group that wraps everything.
   // It may be opened outside a browser, so its style sheet has no custom properties: colours are written out.
-  // `auto` is the light colours with the dark ones under a media query, which only a browser applies.
-  const css = scheme === 'auto' ? `${timelineCssFor('light')}\n@media (prefers-color-scheme:dark){\n${timelineCssFor('dark')}\n}` : timelineCssFor(scheme);
+  // `auto` is the light colours, and under a media query only the rules that differ for dark, which only a browser applies.
+  const css = scheme === 'auto' ? `${timelineCssFor('light')}\n@media (prefers-color-scheme:dark){\n${timelineDarkOverrides()}\n}` : timelineCssFor(scheme);
   const style: Element = { type: 'element', tagName: 'style', properties: {}, children: [{ type: 'text', value: css }] };
   const group: Element = { type: 'element', tagName: 'g', properties: { className: ['timeline'] }, children: svg.children };
   const root: Element = { ...svg, children: [style, group] };

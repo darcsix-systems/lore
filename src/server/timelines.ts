@@ -78,9 +78,12 @@ export interface TimelineExport { text: string; filename: string; contentType: s
 /** Exports one timeline of a document as a standalone HTML page or SVG image. */
 export async function exportTimeline(root: string, relPath: string, selector: string | undefined, format: TimelineFormat, scheme: Scheme = 'auto', repoId = 'export', key?: string): Promise<TimelineExport> {
   const { rel, timelines } = await listTimelines(root, relPath, repoId);
+  // The app names a timeline by its place in the page it drew. If the file has changed since, that place may hold another
+  // one, or none: say so before anything about the selection, which would be misleading about a document that moved on.
+  const stale = () => new ExportError('The document has changed since this page was drawn, so that timeline may not be the one you chose. Reload the page and try again.', 409);
+  if (key !== undefined && /^\d+$/.test(selector ?? '') && timelines[Number(selector) - 1]?.key !== key) throw stale();
   const t = pickTimeline(timelines, selector);
-  // The app names a timeline by its place in the page it drew. If the file has changed since, that place may hold another one.
-  if (key !== undefined && key !== t.key) throw new ExportError('The document has changed since this page was drawn, so that timeline may not be the one you chose. Reload the page and try again.', 409);
+  if (key !== undefined && key !== t.key) throw stale();
   const file = standaloneTimeline(t.source, format, { scheme });
   const base = path.posix.basename(rel).replace(/\.[^.]+$/, '');
   // Named by its id when that picks it out of the document, otherwise by its number.

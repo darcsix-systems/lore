@@ -32,8 +32,9 @@ export const TIMELINE_CSS = `
 .timeline .tl-tier-text{font-size:11px;fill:var(--tl-muted);text-anchor:middle}
 .timeline .tl-tier-text.tl-major{fill:var(--tl-text);font-weight:600}
 .timeline .tl-tier-sep,.timeline .tl-axis,.timeline .tl-grid{stroke:var(--tl-grid);stroke-width:1;shape-rendering:crispEdges}
-.timeline .tl-tier-sep,.timeline .tl-axis,.timeline .tl-grid-major{stroke-opacity:var(--tl-grid-a,1)}
+.timeline .tl-tier-sep,.timeline .tl-axis{stroke-opacity:var(--tl-grid-a,1)}
 .timeline .tl-grid{stroke-opacity:var(--tl-grid-row-a,.55)}
+.timeline .tl-grid.tl-grid-major{stroke-opacity:var(--tl-grid-a,1)}
 .timeline .tl-track{stroke:var(--tl-grid);stroke-opacity:var(--tl-grid-a,1);stroke-width:2;stroke-linecap:round}
 .timeline .tl-seg{stroke:none}
 .timeline .tl-sep{stroke:#fff;stroke-opacity:.4;stroke-width:1.5}
@@ -70,13 +71,45 @@ export const timelineVars = (scheme: Scheme) =>
 const varsOf = (list: string) => new Map(list.split(';').map(d => d.split(':') as [string, string]));
 
 /**
+ * Replaces every `var(--name)` and `var(--name,fallback)` in `css` with the value in `values`, or the fallback where there is
+ * none. The fallback may itself contain parentheses. A variable with neither is a mistake in the style sheet, so it throws
+ * instead of leaving an empty declaration that renderers would skip without a word.
+ */
+export function resolveCssVars(css: string, values: ReadonlyMap<string, string>): string {
+  let out = '', at = 0;
+  for (;;) {
+    const start = css.indexOf('var(', at);
+    if (start < 0) return out + css.slice(at);
+    let depth = 1, end = start + 4, comma = -1;
+    while (end < css.length && depth > 0) {
+      const c = css[end]!;
+      if (c === '(') depth++;
+      else if (c === ')') depth--;
+      else if (c === ',' && depth === 1 && comma < 0) comma = end;
+      end++;
+    }
+    if (depth !== 0) throw new Error(`Unclosed var( in the timeline style sheet near: ${css.slice(start, start + 40)}`);
+    const name = css.slice(start + 4, comma < 0 ? end - 1 : comma).trim();
+    const fallback = comma < 0 ? undefined : css.slice(comma + 1, end - 1);
+    const value = values.get(name) ?? fallback;
+    if (value === undefined) throw new Error(`The timeline style sheet uses ${name}, which has no value and no fallback.`);
+    out += css.slice(at, start) + value;
+    at = end;
+  }
+}
+
+/**
  * The style sheet with every `var(--tl-*)` replaced by its value for one scheme. An SVG file read by something other
  * than a browser (a vector editor, a converter, a wiki) does not know custom properties, so the file carries none.
  */
 export function timelineCssFor(scheme: 'light' | 'dark'): string {
-  const values = varsOf(scheme === 'light' ? LIGHT : DARK);
-  // `var(--name)` becomes the scheme's value; `var(--name,fallback)` becomes the value, or the fallback where there is none.
-  return TIMELINE_CSS.replace(/var\((--tl-[a-z-]+)(?:,([^)]*))?\)/g, (_, name: string, fallback?: string) => values.get(name) ?? fallback ?? '');
+  return resolveCssVars(TIMELINE_CSS, varsOf(scheme === 'light' ? LIGHT : DARK));
+}
+
+/** Only the rules whose text differs between the schemes: what a `prefers-color-scheme: dark` block has to say. */
+export function timelineDarkOverrides(): string {
+  const light = new Set(timelineCssFor('light').split('\n'));
+  return timelineCssFor('dark').split('\n').filter(rule => !light.has(rule)).join('\n');
 }
 
 /** Fixed light variables, for print. */
