@@ -3,7 +3,7 @@ import { EditorState } from '@codemirror/state';
 import { StringStream } from '@codemirror/language';
 import { CompletionContext } from '@codemirror/autocomplete';
 import {
-  contextAt, diagnoseTimelines, findTimelineBlocks, optionsFor, templateText, timelineCompletion, timelineParser, timelineSnippetCompletion,
+  contextAt, diagnoseTimelines, findTimelineBlocks, fillFields, insertionFor, isTimelineInfo, optionsFor, TEMPLATE, templateText, timelineCompletion, timelineParser, timelineSnippetCompletion,
   type DocKind, type Hint,
 } from '../src/client/timelineEditor.ts';
 import { asciidocParser } from '../src/client/asciidoc.ts';
@@ -84,6 +84,10 @@ describe('colours inside an AsciiDoc timeline block', () => {
     expect(r[6]).toEqual([['id: x', 'monospace']]);
     expect(r[8]![0]![1]).toBe('heading1');
   });
+  it('agrees with the block finder that a blank line between the attribute line and the block is allowed', () => {
+    const r = run(['[source,timeline]', '', '----', 'id: x', '----']);
+    expect(r[3]).toEqual([['id', 'propertyName'], [':', 'punctuation'], ['x', null as never]].filter(t => t[1]));
+  });
   it('needs the line directly above: a paragraph in between cancels it', () => {
     const r = run(['[source,timeline]', 'some text', '----', 'id: x', '----']);
     expect(r[3]).toEqual([['id: x', 'monospace']]);
@@ -114,7 +118,27 @@ describe('finding timeline blocks', () => {
   });
   it('does not take a plain listing for a timeline', () => {
     expect(blocks('----\nrows: []\n----\n', 'asciidoc')).toEqual([]);
-    expect(blocks('[source,timeline]\n\n----\nrows: []\n----\n', 'asciidoc')).toEqual([]);
+    expect(blocks('[source,timeline]\nsome text\n----\nrows: []\n----\n', 'asciidoc')).toEqual([]);     // a paragraph in between cancels it
+  });
+});
+
+describe('which fences are timelines', () => {
+  it('follows the server: the first word of the info string is "timeline", in any case', () => {
+    for (const info of ['timeline', 'Timeline', 'TIMELINE', 'timeline title=x', '  timeline']) expect(isTimelineInfo(info), info).toBe(true);
+    for (const info of ['', 'timeline-notes', 'timeline.yaml', 'timeline{.x}', 'timelines', 'yaml timeline', 'mermaid']) expect(isTimelineInfo(info), info).toBe(false);
+  });
+  it('is used for the blocks the editor helps with', () => {
+    const found = (info: string) => findTimelineBlocks(docOf('```' + info + '\nrows: []\n```\n'), 'markdown').length;
+    expect([found('timeline'), found('Timeline'), found('timeline title=x'), found('timeline-notes'), found('timeline{.x}')]).toEqual([1, 1, 1, 0, 0]);
+  });
+  it('lets a blank line sit between [source,timeline] and its block, as Asciidoctor does', () => {
+    const blocks = findTimelineBlocks(docOf('[source,timeline]\n\n----\nrows: []\n----\n'), 'asciidoc');
+    expect(blocks).toEqual([{ open: 3, first: 4, last: 4, closed: true }]);
+  });
+  it('reads a document once per version, and gives the same answer', () => {
+    const doc = docOf(fenced('rows: []'));
+    expect(findTimelineBlocks(doc, 'markdown')).toBe(findTimelineBlocks(doc, 'markdown'));
+    expect(findTimelineBlocks(doc, 'asciidoc')).not.toBe(findTimelineBlocks(doc, 'markdown'));
   });
 });
 
@@ -156,6 +180,17 @@ describe('what the cursor is in', () => {
     expect(hint(fenced('axis: { |'))).toEqual(key('axis'));
     expect(hint(fenced('axis: { unit: month, la|'))).toEqual(key('axis', 'la', ['unit']));
   });
+  it('gives every item of a one-line flow list the keys of its kind, not just the first', () => {
+    expect(hint(fenced('rows:\n  - phases: [{ name: A, end: 2026 }, { na|'))).toEqual(key('phase', 'na'));
+    expect(hint(fenced('rows:\n  - phases: [ { name: A, end: 2026 }, { name: B, end: 2027 }, { |'))).toEqual(key('phase'));
+    expect(hint(fenced('rows:\n  - milestones: [{ name: M, date: 2026 }, { name: N, |'))).toEqual(key('milestone', '', ['name']));
+    expect(hint(fenced('rows:\n  - phases: [{ name: A }, { name: B, margin: |'))).toEqual(value('margin'));
+    expect(hint(fenced('axis: { labels: [month, ye|'))).toEqual(value('labels', 'ye'));
+  });
+  it('has nothing to complete once a space follows the word', () => {
+    expect(hint(fenced('rows:\n  - phases: [{ name: A, mar |'))).toBeNull();
+    expect(hint(fenced('rows:\n  - phases: [{ name: A, |'))).toEqual(key('phase', '', ['name']));
+  });
   it('knows the key whose value is being written', () => {
     expect(hint(fenced('rows:\n  - milestones:\n      - symbol: |'))).toEqual(value('symbol'));
     expect(hint(fenced('rows:\n  - milestones:\n      - symbol: fl|'))).toEqual(value('symbol', 'fl'));
@@ -196,6 +231,20 @@ describe('completion', () => {
     expect(r.options.find((o: any) => o.label === 'end').apply).toBe('end: ');
     expect(r.options.every((o: any) => typeof o.info === 'string' && o.info.length > 10)).toBe(true);   // each has a line of help
   });
+  it('replaces all of a key being renamed, and adds no second colon', () => {
+    const r: any = complete(fenced('rows:\n  - phases:\n      - na|me: Foo'));
+    const { doc, pos } = cursor(fenced('rows:\n  - phases:\n      - na|me: Foo'));
+    expect(doc.sliceString(r.from, r.to)).toBe('name');                         // the whole word, not just what is left of the cursor
+    expect(r.options.find((o: any) => o.label === 'name').apply).toBe('name');   // the colon is already there
+    const fresh: any = complete(fenced('rows:\n  - phases:\n      - na|'));
+    expect(fresh.options.find((o: any) => o.label === 'name').apply).toBe('name: ');
+    expect(fresh.to).toBe(pos);
+  });
+  it('replaces all of a value being changed', () => {
+    const { doc } = cursor(fenced('axis: { unit: mo|nth }'));
+    const r: any = complete(fenced('axis: { unit: mo|nth }'));
+    expect(doc.sliceString(r.from, r.to)).toBe('month');
+  });
   it('offers units for the axis, lengths for a margin, and the eight colours', () => {
     expect(labels(complete(fenced('axis: { unit: |'), 'markdown', true))).toEqual(['auto', 'day', 'week', 'month', 'quarter', 'year']);
     expect(labels(complete(fenced('axis: { labels: [month, |'), 'markdown', true))).toEqual(['day', 'week', 'month', 'quarter', 'year']);
@@ -227,6 +276,10 @@ describe('completion', () => {
     expect(snip('Intro\n\ntime|')).toBeNull();                           // ordinary prose, left alone
     expect(snip('Intro\n\ntime|', true)?.options[0].label).toBe('timeline');   // unless asked with Ctrl+Space
     expect(snip('Some timeline text|')).toBeNull();                      // only at the start of a line
+    expect(snip('A long line that wraps and the next one is about a\ntimel|')).toBeNull();   // a line that continues a paragraph
+    expect(snip('A long line\ntimel|', true)?.options[0].label).toBe('timeline');            // unless asked
+    expect(snip('timel|')?.options[0].label).toBe('timeline');                                // the first line of a document
+    expect(snip('Intro\n\ntimel|')?.options[0].label).toBe('timeline');
     expect(snip('```timeline\ntimel|\n```')).toBeNull();                 // not inside a block
     const r = snip('Intro\n\n   timel|');
     expect(r.from).toBe('Intro\n\n   '.length);
@@ -264,6 +317,35 @@ describe('the template', () => {
   it('is found by the block finder, so it is checked and completed as soon as it is inserted', () => {
     expect(findTimelineBlocks(docOf(templateText('markdown')), 'markdown')).toHaveLength(1);
     expect(findTimelineBlocks(docOf(templateText('asciidoc')), 'asciidoc')).toHaveLength(1);
+  });
+});
+
+describe('where the template goes', () => {
+  /** What the document reads like after inserting at the `|`, with the template's fields filled in. */
+  const inserted = (marked: string, kind: DocKind = 'asciidoc') => {
+    const { doc, pos } = cursor(marked);
+    const at = insertionFor(doc, pos, kind);
+    return doc.sliceString(0, at.from) + fillFields(at.template) + doc.sliceString(at.to);
+  };
+  const block = fillFields(TEMPLATE.asciidoc);
+  it('stands apart from the paragraph above it: on an empty line, with a blank line between', () => {
+    // The empty line is where the block goes, with one blank line kept above it.
+    expect(inserted('First paragraph.\n|\n\nSecond.\n')).toBe(`First paragraph.\n\n${block}\n\n\nSecond.\n`);
+    expect(findTimelineBlocks(docOf(inserted('First paragraph.\n|\n\nSecond.\n')), 'asciidoc')).toHaveLength(1);
+  });
+  it('goes below the line when the cursor is on text, with a blank line above and below', () => {
+    expect(inserted('First paragraph.|\nSecond.\n')).toBe(`First paragraph.\n\n${block}\n\nSecond.\n`);
+  });
+  it('does not add a blank line when there already is one, or at the top of the document', () => {
+    expect(inserted('Intro\n\n|\n')).toBe(`Intro\n\n${block}\n\n`);
+    expect(inserted('|')).toBe(`${block}\n`);
+    expect(inserted('|\nText\n')).toBe(`${block}\n\nText\n`);
+  });
+  it('works for Markdown too, and always gives a block the editor can find', () => {
+    for (const marked of ['Para|\n', 'Para\n|\n', 'Para\n\n|\n', '|', '# T\n\n- item|\n']) {
+      expect(findTimelineBlocks(docOf(inserted(marked, 'markdown')), 'markdown'), marked).toHaveLength(1);
+      expect(findTimelineBlocks(docOf(inserted(marked, 'asciidoc')), 'asciidoc'), marked).toHaveLength(1);
+    }
   });
 });
 

@@ -6,7 +6,7 @@ import { HighlightStyle, syntaxHighlighting, indentOnInput } from '@codemirror/l
 import { markdown } from '@codemirror/lang-markdown';
 import { autocompletion } from '@codemirror/autocomplete';
 import { asciidoc } from './asciidoc.ts';
-import { insertTimeline, timelineCompletion, timelineLanguage, timelineLinter, timelineSnippetCompletion } from './timelineEditor.ts';
+import { insertTimeline, isTimelineInfo, timelineCompletion, timelineLanguage, timelineLinter, timelineSnippetCompletion } from './timelineEditor.ts';
 import { tags as t } from '@lezer/highlight';
 
 export interface EditorHandle {
@@ -115,7 +115,7 @@ export function Editor({ ref, initial, kind, onChange, onSave, onImage, onScroll
       timelineLinter(kind),
     );
     extensions.push(kind === 'markdown'
-      ? markdown({ codeLanguages: info => (/^timeline\b/i.test(info.trim()) ? timelineLanguage : null) })
+      ? markdown({ codeLanguages: info => (isTimelineInfo(info) ? timelineLanguage : null) })
       : asciidoc);
     const v = new EditorView({ parent: host.current!, state: EditorState.create({ doc: initial, extensions }) });
     view.current = v;

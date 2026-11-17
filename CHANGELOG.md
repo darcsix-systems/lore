@@ -4,7 +4,7 @@
 
 - **Timeline diagrams.** A `timeline` code block (Markdown) or `[source,timeline]` block (AsciiDoc) draws a Gantt-style bar whose stages are coloured separately, with milestone symbols and margins of error on dates. The axis can be set to days, weeks, months, quarters or years, with up to three rows of labels. The background is transparent and the colours suit dark themes. See [docs/timelines.md](docs/timelines.md).
 - **Save a timeline as a file.** Standalone HTML or SVG, from the strip over each timeline in the app or `lore export <file> --timeline <id|n>`. The files contain no script and make no network requests.
-- `lore check` reports mistakes in timelines, at the line of the field that is wrong.
+- `lore check` reports mistakes in timelines. In Markdown it gives the line of the field that is wrong; in AsciiDoc, which has no line numbers in `lore check`, it names the document only.
 - **Writing a timeline in the editor.** Colours for the YAML, suggestions for keys and values with a line of help for each, a **Timeline** button that inserts a complete example with its fields to tab through, and a live check that underlines a mistake where it is.
 
 ## 0.2.0

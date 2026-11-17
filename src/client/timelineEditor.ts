@@ -48,6 +48,9 @@ export const timelineLanguage = StreamLanguage.define(timelineParser);
 /** A `timeline` block in the document. Lines count from 1; `first` to `last` are the lines of YAML, not the fences. */
 export interface Block { open: number; first: number; last: number; closed: boolean }
 
+/** The server draws a fenced block as a timeline when the first word of its info string is `timeline`, in any case. */
+export const isTimelineInfo = (info: string) => info.trim().split(/\s/)[0]!.toLowerCase() === 'timeline';
+
 const MD_FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 const ADOC_TIMELINE = /^\[source[ \t]*,[ \t]*timeline\b[^\]]*\][ \t]*$/i;
 const ADOC_LITERAL = /^(?:-{4,}|\.{4,}|\+{4,}|\/{4,})[ \t]*$/;
@@ -58,6 +61,17 @@ const ADOC_LITERAL = /^(?:-{4,}|\.{4,}|\+{4,}|\/{4,})[ \t]*$/;
  * Text inside some other fenced or literal block is never taken for a timeline.
  */
 export function findTimelineBlocks(doc: Text, kind: DocKind): Block[] {
+  // Completion and the live check both ask on every keystroke, so each version of the document is read once.
+  let byKind = blockCache.get(doc);
+  if (!byKind) blockCache.set(doc, byKind = new Map());
+  let blocks = byKind.get(kind);
+  if (!blocks) byKind.set(kind, blocks = readBlocks(doc, kind));
+  return blocks;
+}
+
+const blockCache = new WeakMap<Text, Map<DocKind, Block[]>>();
+
+function readBlocks(doc: Text, kind: DocKind): Block[] {
   const blocks: Block[] = [];
   let inside: { timeline: boolean; closes: (line: string) => boolean; open: number } | null = null;
   let pending = false;       // AsciiDoc: the line above was [source,timeline]
@@ -76,9 +90,10 @@ export function findTimelineBlocks(doc: Text, kind: DocKind): Block[] {
       const fence = m[1]!, info = m[2]!.trim();
       if (fence[0] === '`' && info.includes('`')) continue;            // `inline` code at the start of a line, not a fence
       const closer = new RegExp(`^ {0,3}\\${fence[0]}{${fence.length},}[ \\t]*$`);
-      inside = { timeline: /^timeline(?:[\s{]|$)/i.test(info), closes: l => closer.test(l), open: n };
+      inside = { timeline: isTimelineInfo(info), closes: l => closer.test(l), open: n };
     } else {
       if (ADOC_TIMELINE.test(text)) { pending = true; continue; }
+      if (text.trim() === '') continue;                                    // Asciidoctor lets a blank line sit between an attribute line and its block
       if (/^\[.*\][ \t]*$/.test(text) || /^\.\S/.test(text)) continue;   // other attribute lines and block titles keep what is pending
       if (ADOC_LITERAL.test(text)) {
         const delimiter = text.trim();
@@ -151,7 +166,10 @@ export function contextAt(doc: Text, pos: number, kind: DocKind): Hint | null {
   const top = open[open.length - 1];
   if (top) {
     const inner = before.slice(top.at + 1);
-    const owner = /([A-Za-z][\w-]*)\s*:\s*(?:\[\s*)?$/.exec(before.slice(0, top.at))?.[1] ?? null;
+    // The key that owns the brackets. Braces inside a flow list belong to the list's key, whichever item they are.
+    const ownerBefore = (at: number) => /([A-Za-z][\w-]*)\s*:\s*$/.exec(before.slice(0, at))?.[1] ?? null;
+    const outer = open[open.length - 2];
+    const owner = top.ch === '{' && outer?.ch === '[' ? ownerBefore(outer.at) : ownerBefore(top.at);
     const parts = splitFlow(inner);
     const segment = parts[parts.length - 1]!;
     if (top.ch === '[') {
@@ -160,7 +178,7 @@ export function contextAt(doc: Text, pos: number, kind: DocKind): Hint | null {
     }
     const kv = KEY_AND_VALUE.exec(segment);
     if (kv) return SETTLED.test(kv[2]!) ? { type: 'value', key: kv[1]!, partial: kv[2]! } : null;
-    const partial = segment.trim();
+    const partial = segment.trimStart();               // a space after the word ends it: nothing to complete
     if (!SETTLED.test(partial)) return null;
     // The kind of settings: named by the key that owns the braces, or else by where the list item sits.
     const itemCol = /^\s*-\s+/.exec(before)?.[0].length ?? 0;
@@ -194,10 +212,10 @@ function dateOptions(): Completion[] {
   ];
 }
 
-export function optionsFor(hint: Hint): Completion[] {
+export function optionsFor(hint: Hint, colonFollows = false): Completion[] {
   if (hint.type === 'key') {
     return KEYS[hint.section].filter(k => !hint.used.includes(k.word))
-      .map(k => ({ label: k.word, apply: `${k.word}: `, info: k.doc, type: 'property' }));
+      .map(k => ({ label: k.word, apply: colonFollows ? k.word : `${k.word}: `, info: k.doc, type: 'property' }));
   }
   const words: Completion[] = (VALUES[hint.key] ?? []).map(v => ({ label: v.word, detail: v.doc, type: 'enum' }));
   return DATE_KEYS.has(hint.key) ? [...words, ...dateOptions()] : words;
@@ -207,11 +225,15 @@ export function optionsFor(hint: Hint): Completion[] {
 export const timelineCompletion = (kind: DocKind): CompletionSource => (context: CompletionContext): CompletionResult | null => {
   const hint = contextAt(context.state.doc, context.pos, kind);
   if (!hint) return null;
-  const options = optionsFor(hint);
+  // Choosing a key while the cursor is inside an existing one replaces all of that word, and adds no second colon.
+  const line = context.state.doc.lineAt(context.pos);
+  const after = line.text.slice(context.pos - line.from);
+  const rest = /^[^\s,{}[\]:]*/.exec(after)![0].length;
+  const options = optionsFor(hint, hint.type === 'key' && /^[^\s,{}[\]:]*\s*:/.test(after));
   if (!options.length) return null;
   // Nothing typed yet: offer on a key or after a colon only when asked for, so typing prose or names stays quiet.
   if (hint.partial === '' && !context.explicit && hint.type === 'value' && !(hint.key in VALUES) && !DATE_KEYS.has(hint.key)) return null;
-  return { from: context.pos - hint.partial.length, options, validFor: /^[^\s,{}[\]:]*$/ };
+  return { from: context.pos - hint.partial.length, to: context.pos + rest, options, validFor: /^[^\s,{}[\]:]*$/ };
 };
 
 // ---- inserting a whole timeline ----------------------------------------------------------------------------
@@ -234,24 +256,42 @@ export const TEMPLATE: Record<DocKind, string> = {
   asciidoc: '[source,timeline]\n----\n' + BODY + '\n----',
 };
 
-/** The same template with each field replaced by its text, to check that what is inserted is a valid timeline. */
-export const templateText = (kind: DocKind) => TEMPLATE[kind].replace(/\$\{\d*:?([^}]*)\}/g, '$1');
+/** A template with each `${n:text}` field replaced by its text. */
+export const fillFields = (template: string) => template.replace(/\$\{\d*:?([^}]*)\}/g, '$1');
 
-/** Inserts the template below the current line (or in it, if it is empty), with its fields ready to fill in. */
-export function insertTimeline(view: EditorView, kind: DocKind) {
-  const line = view.state.doc.lineAt(view.state.selection.main.head);
+/** The template as it would read once its fields are filled in, to check that what is inserted is a valid timeline. */
+export const templateText = (kind: DocKind) => fillFields(TEMPLATE[kind]);
+
+/**
+ * Where and what to insert so that the new block stands apart: a blank line above it and below it. On an empty line it
+ * goes there; on a line with text it goes below that line. (Without the blank line above, AsciiDoc would read the
+ * `[source,timeline]` line as part of the paragraph before it.)
+ */
+export function insertionFor(doc: Text, pos: number, kind: DocKind): { from: number; to: number; template: string } {
+  const line = doc.lineAt(pos);
   const empty = line.text.trim() === '';
-  snippet((empty ? '' : '\n\n') + TEMPLATE[kind] + '\n')({ state: view.state, dispatch: view.dispatch }, null, empty ? line.from : line.to, line.to);
+  const aboveIsText = line.number > 1 && doc.line(line.number - 1).text.trim() !== '';
+  const prefix = empty ? (aboveIsText ? '\n' : '') : '\n\n';
+  return { from: empty ? line.from : line.to, to: line.to, template: prefix + TEMPLATE[kind] + '\n' };
+}
+
+/** Inserts the template, with its fields ready to fill in. */
+export function insertTimeline(view: EditorView, kind: DocKind) {
+  const at = insertionFor(view.state.doc, view.state.selection.main.head, kind);
+  snippet(at.template)({ state: view.state, dispatch: view.dispatch }, null, at.from, at.to);
   view.focus();
 }
 
 /**
  * Typing "timel" at the start of a line offers the whole block (or "t", when asked with Ctrl+Space). It does not wake up
- * for "time", so a line of ordinary prose that starts with that word is left alone, and Enter stays Enter.
+ * for "time", nor on a line that continues a paragraph (the line above has text), so ordinary prose, including a
+ * hard-wrapped line that happens to start with "timeline", is left alone and Enter stays Enter.
  */
 export const timelineSnippetCompletion = (kind: DocKind): CompletionSource => context => {
   const word = context.matchBefore(context.explicit ? /^[ \t]*t\w*/m : /^[ \t]*timel\w*/m);
   if (!word || contextAt(context.state.doc, context.pos, kind)) return null;
+  const n = context.state.doc.lineAt(context.pos).number;
+  if (!context.explicit && n > 1 && context.state.doc.line(n - 1).text.trim() !== '') return null;
   const typed = word.text.trimStart();
   const from = word.to - typed.length;
   return {

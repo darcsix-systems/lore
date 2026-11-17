@@ -101,6 +101,8 @@ In the app's editor, a timeline block gets help as you write it, in both Markdow
 
 The editor does not suggest anything for free text such as a title, a label or a name, or inside a comment or a quoted string.
 
+The help applies to a block written at the top level of the document: a fenced block whose first word is `timeline` in Markdown, or a `[source,timeline]` block in AsciiDoc. A timeline inside a list item or a quotation is still drawn, but the editor gives it no colours, suggestions or live check; the preview shows its mistakes.
+
 ## The time axis
 
 ```yaml
