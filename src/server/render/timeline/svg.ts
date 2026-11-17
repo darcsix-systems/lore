@@ -24,8 +24,10 @@ function symbol(m: MilestoneScene, cy: number): Element {
     case 'circle': return el('circle', { className: c, cx: n(cx), cy: n(cy), r: 6.5 });
     case 'triangle': return poly([[cx, cy - 8], [cx + 7.5, cy + 6], [cx - 7.5, cy + 6]]);
     case 'flag': return el('g', {}, [
-      el('line', { className: cls('tl-pole'), x1: n(cx), y1: n(cy - 9), x2: n(cx), y2: n(cy + 9) }),
-      poly([[cx, cy - 9], [cx + 11, cy - 4.5], [cx, cy]]),
+      // The pole is drawn like the error bars: a dark outline under a light line, so it shows on any background.
+      el('line', { className: ['tl-pole-halo'], x1: n(cx), y1: n(cy - 11), x2: n(cx), y2: n(cy + 9) }),
+      el('line', { className: ['tl-pole'], x1: n(cx), y1: n(cy - 11), x2: n(cx), y2: n(cy + 9) }),
+      poly([[cx, cy - 11], [cx + 13, cy - 5.5], [cx, cy]]),
     ]);
     case 'star': {
       const pts: Array<[number, number]> = [];

@@ -41,7 +41,8 @@ ${palette}
 .timeline .tl-hatch{pointer-events:all}
 .timeline .tl-swatch-tint{fill:var(--tl-muted);fill-opacity:.35}
 .timeline .tl-ms{fill:#fff;stroke:rgba(15,23,42,.8);stroke-width:1.25;stroke-linejoin:round}
-.timeline .tl-pole{stroke:rgba(15,23,42,.8);stroke-width:1.5;stroke-linecap:round}
+.timeline .tl-pole-halo{stroke:rgba(15,23,42,.8);stroke-width:4.2;stroke-linecap:round}
+.timeline .tl-pole{stroke:#fff;stroke-width:1.8;stroke-linecap:round}
 .timeline .tl-wh-halo{fill:none;stroke:rgba(15,23,42,.75);stroke-width:4.2;stroke-linecap:round}
 .timeline .tl-wh{fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round}
 .timeline .tl-ms-label{font-size:11.5px;font-weight:500;fill:var(--tl-text)}

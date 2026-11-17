@@ -1,0 +1,49 @@
+= Timeline examples in AsciiDoc
+:toc:
+
+The same charts work in AsciiDoc: put the YAML in a `[source,timeline]` block. See xref:timelines.md[Timelines] for the format, and xref:timeline-examples.md[the Markdown examples] for more.
+
+== A chip programme
+
+[source,timeline]
+----
+id: chip-adoc
+title: Chip Y programme
+today: 2026-06-15
+rows:
+  - label: Chip Y
+    start: 2026-02-02
+    phases:
+      - { name: Development, end: 2026-10-15, margin: 3w }
+      - { name: Manufacture, duration: 4m, margin: -2w/+4w }
+      - { name: Packaging, duration: 2m }
+    milestones:
+      - { name: Architecture review, date: 2026-03-27 }
+      - { name: Tape-out, date: 2026-10-15, margin: 2w, symbol: flag }
+      - { name: Samples, date: 2027-02-15, margin: 3w/6w, symbol: star }
+----
+
+== Two teams on one axis
+
+Rows share colours by phase name, so the legend stays short.
+
+[source,timeline]
+----
+title: Firmware and hardware
+axis: { labels: [month, year] }
+rows:
+  - label: Hardware
+    start: 2026-03
+    phases:
+      - { name: Design, end: 2026-07 }
+      - { name: Build, end: 2026-10, margin: 2w }
+      - { name: Validation, end: 2026-12 }
+  - label: Firmware
+    start: 2026-05
+    phases:
+      - { name: Design, end: 2026-08 }
+      - { name: Build, end: 2026-11, margin: 3w }
+      - { name: Validation, end: 2027-01 }
+    milestones:
+      - { name: Integration, date: 2026-11-16, symbol: circle }
+----

@@ -206,6 +206,10 @@ describe('in documents', () => {
     expect(html).toContain('<svg');
     expect(html).toContain('Tape-out');
   });
+  it('draws a flag with a pole that shows on any background, and a pennant', async () => {
+    const { html } = await md(fence('rows:\n  - milestones: [{ name: Go, date: 2026-03-01, symbol: flag }]'));
+    expect(html).toMatch(/<line class="tl-pole-halo"[^>]*><\/line><line class="tl-pole"[^>]*><\/line><polygon class="tl-ms"/);
+  });
   it('gives the SVG tooltips and a text summary', async () => {
     const { html } = await md(fence(CHIP));
     expect(html).toMatch(/<title>Tape-out: 30 Sep 2026 \(between 23 Sep 2026 and 7 Oct 2026\)<\/title>/);
