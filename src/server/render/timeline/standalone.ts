@@ -2,7 +2,7 @@ import type { Element } from 'hast';
 import { toHtml } from 'hast-util-to-html';
 import { TIMELINE_CSS, timelineCssFor, timelineDarkOverrides, timelineVars } from '../../../shared/timelineCss.ts';
 import type { Scheme } from '../../../shared/timelineCss.ts';
-import { todayDay } from './dates.ts';
+import { todayDay } from '../../../shared/timeline/dates.ts';
 import { timelineDrawing } from './index.ts';
 
 export type { Scheme } from '../../../shared/timelineCss.ts';

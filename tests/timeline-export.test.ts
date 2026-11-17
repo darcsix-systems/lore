@@ -9,7 +9,7 @@ import { HOST, makeApp, makeFixture, type Fixture } from './helpers.ts';
 import { newContext, renderDocument } from '../src/server/render/index.ts';
 import { standaloneTimeline, timelineFileName } from '../src/server/render/timeline/standalone.ts';
 import { ExportError, chooseTimelineFormat, exportTimeline, listTimelines, pickTimeline, type TimelineInfo } from '../src/server/timelines.ts';
-import { toDay } from '../src/server/render/timeline/dates.ts';
+import { toDay } from '../src/shared/timeline/dates.ts';
 import { resolveCssVars, timelineCssFor, timelineDarkOverrides } from '../src/shared/timelineCss.ts';
 
 const NOW = toDay(2026, 6, 15);

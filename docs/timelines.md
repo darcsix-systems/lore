@@ -90,6 +90,17 @@ A margin says how far a date might move. `2w` means up to two weeks either way. 
 
 On a milestone, the margin is drawn as an error bar with end caps. On the end of a phase, it is drawn as a hatched zone across the join. The tooltip on each says the dates it covers. The axis range always includes the margins.
 
+## Writing one in the editor
+
+In the app's editor, a timeline block gets help as you write it, in both Markdown and AsciiDoc:
+
+- **Insert.** The **Timeline** button in the toolbar puts a complete example below the cursor, ready to change. Its fields are selected one after another: type to replace one, and press `Tab` for the next. Typing `timel` at the start of a line offers the same block, and `Ctrl+Space` offers it from `t`.
+- **Colours.** Keys, dates, lengths such as `2w` or `-1w/+3w`, symbols and units, text, brackets and comments each have a colour.
+- **Suggestions.** On a new line, or after `{` or a comma, the editor suggests the keys that fit where you are: a phase's keys inside `phases`, a milestone's inside `milestones`, and so on, leaving out those you have already written. After a colon it suggests values: the five symbols, the units and formats for the axis, the eight colours by number and name, typical margins and lengths, and today's date, month, quarter and year for a date. A line of help is shown beside each key. `Ctrl+Space` asks for suggestions when none have appeared; `Esc` closes them.
+- **Mistakes.** A mistake is underlined where it is, a moment after you stop typing, with the reason in a tooltip. The preview shows the same message above the source. This uses the same parser as the server, so what it accepts is what is drawn.
+
+The editor does not suggest anything for free text such as a title, a label or a name, or inside a comment or a quoted string.
+
 ## The time axis
 
 ```yaml

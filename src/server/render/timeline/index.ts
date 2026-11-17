@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
 import type { Element } from 'hast';
-import { todayDay } from './dates.ts';
+import { todayDay } from '../../../shared/timeline/dates.ts';
 import { layout } from './layout.ts';
-import { TimelineError, parseTimeline } from './spec.ts';
+import { TimelineError, parseTimeline } from '../../../shared/timeline/spec.ts';
 import { drawScene } from './svg.ts';
 import type { TimelineEntry } from '../types.ts';
 
-export { TimelineError } from './spec.ts';
+export { TimelineError } from '../../../shared/timeline/spec.ts';
 
 const hash = (source: string) => createHash('sha1').update(source).digest('hex');
 

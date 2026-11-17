@@ -1,7 +1,7 @@
-import { AVG_DAYS, UNITS, ceilTo, dateLabel, floorTo, nextPeriod, periodLabels } from './dates.ts';
-import type { Unit } from './dates.ts';
-import { LIMITS, TimelineError } from './spec.ts';
-import type { MilestoneSymbol, Timeline } from './spec.ts';
+import { AVG_DAYS, UNITS, ceilTo, dateLabel, floorTo, nextPeriod, periodLabels } from '../../../shared/timeline/dates.ts';
+import type { Unit } from '../../../shared/timeline/dates.ts';
+import { LIMITS, TimelineError } from '../../../shared/timeline/spec.ts';
+import type { MilestoneSymbol, Timeline } from '../../../shared/timeline/spec.ts';
 
 /** Everything is in SVG units. The picture is scaled to the width of the page, so these are proportions, not pixels. */
 export const WIDTH = 960;

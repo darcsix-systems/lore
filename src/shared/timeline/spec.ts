@@ -1,16 +1,38 @@
-import { parseDocument } from 'yaml';
+import { isMap, isScalar, isSeq, parseDocument } from 'yaml';
+import type { Document } from 'yaml';
 import { UNITS, parseDate, parseDuration, parseMargin, shift, todayDay } from './dates.ts';
 import type { LabelFormat, Unit } from './dates.ts';
+import { FORMATS, GRIDLINES, PALETTE_SIZE, SYMBOLS, WEEK_STARTS, keyNames } from './vocab.ts';
+import type { MilestoneSymbol } from './vocab.ts';
+export { PALETTE_SIZE, SYMBOLS } from './vocab.ts';
+export type { MilestoneSymbol } from './vocab.ts';
 
-/** The author's mistake, in words they can act on. `line` is a line inside the block, when the YAML parser knows it. */
+/**
+ * The author's mistake, in words they can act on. `line` is a line inside the block (counting from 1), and `range` the
+ * characters of the text it is about. Both are set when the place is known: from the YAML parser for a syntax error, and
+ * for the rest by finding the field named by `path` in the document.
+ */
 export class TimelineError extends Error {
   line?: number;
-  constructor(message: string, line?: number) { super(message); this.name = 'TimelineError'; this.line = line; }
+  /** The fields it is about, such as `['rows', 0, 'phases', 1, 'end']`. */
+  path?: Array<string | number>;
+  /** Mark the key itself rather than its value (an unknown key). */
+  atKey?: boolean;
+  /** Offsets into the source of the block. */
+  range?: [number, number];
+  constructor(message: string, line?: number, path?: Array<string | number>) { super(message); this.name = 'TimelineError'; this.line = line; this.path = path; }
 }
 
-export const SYMBOLS = ['diamond', 'circle', 'triangle', 'flag', 'star'] as const;
-export type MilestoneSymbol = (typeof SYMBOLS)[number];
-export const PALETTE_SIZE = 8;
+const PATH_TEXT = /^[A-Za-z][\w-]*(?:\[\d+\])?(?:\.[A-Za-z][\w-]*(?:\[\d+\])?)*$/;
+/** `rows[0].phases[1]` becomes `['rows', 0, 'phases', 1]`. Descriptive text such as `the timeline` has no path. */
+function pathOf(where: string): Array<string | number> {
+  if (where.startsWith('range')) return ['range'];
+  if (!PATH_TEXT.test(where)) return [];
+  return [...where.matchAll(/([A-Za-z][\w-]*)|\[(\d+)\]/g)].map(m => (m[2] !== undefined ? Number(m[2]) : m[1]!));
+}
+/** A mistake about the field described by `where`. */
+const fail = (message: string, where: string) => new TimelineError(message, undefined, pathOf(where));
+
 
 export const LIMITS = { bytes: 64 * 1024, rows: 40, phases: 24, milestones: 40, years: 60, ticks: 400 };
 
@@ -44,7 +66,12 @@ const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !
 
 function only(o: Obj, allowed: string[], where: string) {
   for (const k of Object.keys(o)) {
-    if (!allowed.includes(k)) throw new TimelineError(`Unknown key "${k}" in ${where}. Allowed: ${allowed.join(', ')}.`);
+    if (!allowed.includes(k)) {
+      const e = fail(`Unknown key "${k}" in ${where}. Allowed: ${allowed.join(', ')}.`, where);
+      e.path = [...(e.path ?? []), k];
+      e.atKey = true;
+      throw e;
+    }
   }
 }
 
@@ -54,20 +81,20 @@ const XML_FORBIDDEN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
 function text(v: unknown, where: string, max = 120): string {
   const raw = typeof v === 'number' ? String(v) : v;
   const s = typeof raw === 'string' ? raw.replace(XML_FORBIDDEN, '') : raw;
-  if (typeof s !== 'string' || !s.trim()) throw new TimelineError(`${where} must be some text.`);
-  if (s.length > max) throw new TimelineError(`${where} is longer than ${max} characters.`);
+  if (typeof s !== 'string' || !s.trim()) throw fail(`${where} must be some text.`, where);
+  if (s.length > max) throw fail(`${where} is longer than ${max} characters.`, where);
   return s.trim();
 }
 
 function date(v: unknown, edge: 'start' | 'end', where: string): number {
   const d = parseDate(typeof v === 'number' ? String(v) : typeof v === 'string' ? v : '', edge);
-  if (d === null) throw new TimelineError(`${where}: "${String(v)}" is not a date. Use 2026-03-14, 2026-03, 2026-Q2 or 2026.`);
+  if (d === null) throw fail(`${where}: "${String(v)}" is not a date. Use 2026-03-14, 2026-03, 2026-Q2 or 2026.`, where);
   return d;
 }
 
 function oneOf<T extends string>(v: unknown, options: readonly T[], where: string): T {
   if (typeof v === 'string' && (options as readonly string[]).includes(v)) return v as T;
-  throw new TimelineError(`${where} must be one of: ${options.join(', ')}.`);
+  throw fail(`${where} must be one of: ${options.join(', ')}.`, where);
 }
 
 /** `month`, `months`, `Month` all mean the same. */
@@ -78,67 +105,67 @@ function unit(v: unknown, where: string): Unit {
 
 function margin(v: unknown, where: string) {
   const m = typeof v === 'string' ? parseMargin(v) : null;
-  if (!m) throw new TimelineError(`${where}: "${String(v)}" is not a margin. Use 2w, ±3d, or -1w/+3w (units d, w, m, y).`);
+  if (!m) throw fail(`${where}: "${String(v)}" is not a margin. Use 2w, ±3d, or -1w/+3w (units d, w, m, y).`, where);
   return m;
 }
 
 function colorIndex(v: unknown, where: string): number {
-  if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v >= PALETTE_SIZE) throw new TimelineError(`${where} must be a whole number from 0 to ${PALETTE_SIZE - 1}.`);
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v >= PALETTE_SIZE) throw fail(`${where} must be a whole number from 0 to ${PALETTE_SIZE - 1}.`, where);
   return v;
 }
 
 /** A name for exporting. It cannot be only digits, because a number on the command line means a position. */
 function timelineId(v: unknown): string {
   const id = text(v, 'id', 60);
-  if (/^\d+$/.test(id)) throw new TimelineError(`id "${id}" is only digits, which would be taken for a position. Add a letter, such as "t${id}".`);
+  if (/^\d+$/.test(id)) throw fail(`id "${id}" is only digits, which would be taken for a position. Add a letter, such as "t${id}".`, 'id');
   return id;
 }
 
 function parseAxis(raw: unknown): AxisSpec {
   const axis: AxisSpec = { unit: null, labels: null, format: 'short', gridlines: 'full', weekStart: 1 };
   if (raw === undefined || raw === null) return axis;
-  if (!isObj(raw)) throw new TimelineError('axis must be a set of settings.');
-  only(raw, ['unit', 'labels', 'format', 'gridlines', 'week-start'], 'axis');
+  if (!isObj(raw)) throw fail('axis must be a set of settings.', 'axis');
+  only(raw, keyNames('axis'), 'axis');
   if (raw.unit !== undefined && raw.unit !== 'auto') axis.unit = unit(raw.unit, 'axis.unit');
   if (raw.labels !== undefined) {
     const list = Array.isArray(raw.labels) ? raw.labels : [raw.labels];
     const units = [...new Set(list.map((u, i) => unit(u, `axis.labels[${i}]`)))];
-    if (units.length === 0 || units.length > 3) throw new TimelineError('axis.labels takes from one to three units.');
+    if (units.length === 0 || units.length > 3) throw fail('axis.labels takes from one to three units.', 'axis.labels');
     axis.labels = units.sort((a, b) => UNITS.indexOf(a) - UNITS.indexOf(b));
   }
-  if (raw.format !== undefined) axis.format = oneOf(raw.format, ['short', 'long', 'numeric'] as const, 'axis.format');
-  if (raw.gridlines !== undefined) axis.gridlines = oneOf(raw.gridlines, ['none', 'tick', 'full'] as const, 'axis.gridlines');
-  if (raw['week-start'] !== undefined) axis.weekStart = oneOf(raw['week-start'], ['monday', 'sunday'] as const, 'axis.week-start') === 'monday' ? 1 : 0;
+  if (raw.format !== undefined) axis.format = oneOf(raw.format, FORMATS, 'axis.format');
+  if (raw.gridlines !== undefined) axis.gridlines = oneOf(raw.gridlines, GRIDLINES, 'axis.gridlines');
+  if (raw['week-start'] !== undefined) axis.weekStart = oneOf(raw['week-start'], WEEK_STARTS, 'axis.week-start') === 'monday' ? 1 : 0;
   return axis;
 }
 
 function parseRow(raw: unknown, i: number, colors: Map<string, number>): Row {
   const at = `rows[${i}]`;
-  if (!isObj(raw)) throw new TimelineError(`${at} must be a set of settings (label, phases, milestones).`);
-  only(raw, ['label', 'start', 'phases', 'milestones'], at);
+  if (!isObj(raw)) throw fail(`${at} must be a set of settings (label, phases, milestones).`, at);
+  only(raw, keyNames('row'), at);
   const label = raw.label === undefined ? '' : text(raw.label, `${at}.label`);
   let cursor: number | null = raw.start === undefined ? null : date(raw.start, 'start', `${at}.start`);
 
   const phases: Phase[] = [];
   const rawPhases = raw.phases ?? [];
-  if (!Array.isArray(rawPhases)) throw new TimelineError(`${at}.phases must be a list.`);
-  if (rawPhases.length > LIMITS.phases) throw new TimelineError(`${at} has more than ${LIMITS.phases} phases.`);
+  if (!Array.isArray(rawPhases)) throw fail(`${at}.phases must be a list.`, `${at}.phases`);
+  if (rawPhases.length > LIMITS.phases) throw fail(`${at} has more than ${LIMITS.phases} phases.`, `${at}.phases`);
   rawPhases.forEach((p, j) => {
     const pa = `${at}.phases[${j}]`;
-    if (!isObj(p)) throw new TimelineError(`${pa} must be a set of settings (name, end, ...).`);
-    only(p, ['name', 'start', 'end', 'duration', 'margin', 'color'], pa);
+    if (!isObj(p)) throw fail(`${pa} must be a set of settings (name, end, ...).`, pa);
+    only(p, keyNames('phase'), pa);
     const name = text(p.name, `${pa}.name`, 60);
     const start = p.start !== undefined ? date(p.start, 'start', `${pa}.start`) : cursor;
-    if (start === null) throw new TimelineError(`${pa} needs a start: set "start" on this phase or on the row.`);
-    if ((p.end === undefined) === (p.duration === undefined)) throw new TimelineError(`${pa} needs exactly one of "end" or "duration".`);
+    if (start === null) throw fail(`${pa} needs a start: set "start" on this phase or on the row.`, pa);
+    if ((p.end === undefined) === (p.duration === undefined)) throw fail(`${pa} needs exactly one of "end" or "duration".`, pa);
     let end: number;
     if (p.end !== undefined) end = date(p.end, 'end', `${pa}.end`);
     else {
       const dur = typeof p.duration === 'string' ? parseDuration(p.duration) : null;
-      if (!dur || dur.n === 0) throw new TimelineError(`${pa}.duration: "${String(p.duration)}" is not a length. Use 10d, 6w, 3m or 2y.`);
+      if (!dur || dur.n === 0) throw fail(`${pa}.duration: "${String(p.duration)}" is not a length. Use 10d, 6w, 3m or 2y.`, `${pa}.duration`);
       end = shift(start, dur, 1);
     }
-    if (end <= start) throw new TimelineError(`${pa} ("${name}") ends before it starts.`);
+    if (end <= start) throw fail(`${pa} ("${name}") ends before it starts.`, pa);
     let lo = end, hi = end;
     if (p.margin !== undefined) { const m = margin(p.margin, `${pa}.margin`); lo = shift(end, m.early, -1); hi = shift(end, m.late, 1); }
     let color: number;
@@ -153,12 +180,12 @@ function parseRow(raw: unknown, i: number, colors: Map<string, number>): Row {
 
   const milestones: Milestone[] = [];
   const rawMs = raw.milestones ?? [];
-  if (!Array.isArray(rawMs)) throw new TimelineError(`${at}.milestones must be a list.`);
-  if (rawMs.length > LIMITS.milestones) throw new TimelineError(`${at} has more than ${LIMITS.milestones} milestones.`);
+  if (!Array.isArray(rawMs)) throw fail(`${at}.milestones must be a list.`, `${at}.milestones`);
+  if (rawMs.length > LIMITS.milestones) throw fail(`${at} has more than ${LIMITS.milestones} milestones.`, `${at}.milestones`);
   rawMs.forEach((m, j) => {
     const ma = `${at}.milestones[${j}]`;
-    if (!isObj(m)) throw new TimelineError(`${ma} must be a set of settings (name, date, ...).`);
-    only(m, ['name', 'date', 'margin', 'symbol', 'color'], ma);
+    if (!isObj(m)) throw fail(`${ma} must be a set of settings (name, date, ...).`, ma);
+    only(m, keyNames('milestone'), ma);
     const d = date(m.date, 'start', `${ma}.date`);
     let lo = d, hi = d;
     if (m.margin !== undefined) { const mm = margin(m.margin, `${ma}.margin`); lo = shift(d, mm.early, -1); hi = shift(d, mm.late, 1); }
@@ -181,12 +208,43 @@ export function parseTimeline(source: string, now = todayDay()): Timeline {
   }
   let raw: unknown;
   try { raw = doc.toJS({ maxAliasCount: 0 }); } catch { throw new TimelineError('YAML aliases (&, *) are not allowed in a timeline.'); }
-  if (!isObj(raw)) throw new TimelineError('A timeline is a set of settings: title, rows, axis, and so on.');
-  only(raw, ['title', 'id', 'range', 'today', 'axis', 'rows'], 'the timeline');
+  try {
+    return build(raw, now);
+  } catch (e) {
+    if (e instanceof TimelineError && e.path && e.line === undefined) locate(doc, source, e);
+    throw e;
+  }
+}
+
+/** Finds the field a mistake is about, so the editor can mark exactly it. If it is not there (a missing key), the nearest one that is. */
+function locate(doc: Document, source: string, e: TimelineError) {
+  let node: unknown = doc.contents;
+  let at: { node: unknown; key: unknown } = { node, key: null };
+  for (const seg of e.path!) {
+    if (isMap(node)) {
+      const pair = node.items.find(p => isScalar(p.key) && String(p.key.value) === String(seg));
+      if (!pair) break;
+      node = pair.value;
+      at = { node, key: pair.key };
+    } else if (isSeq(node) && typeof seg === 'number' && node.items[seg] !== undefined) {
+      node = node.items[seg];
+      at = { node, key: at.key };
+    } else break;
+  }
+  const rangeOf = (n: unknown) => (n && typeof n === 'object' && 'range' in n ? ((n as { range?: [number, number, number] | null }).range ?? null) : null);
+  const r = (e.atKey ? rangeOf(at.key) : null) ?? rangeOf(at.node) ?? rangeOf(at.key) ?? [0, source.indexOf('\n') < 0 ? source.length : source.indexOf('\n')];
+  e.range = [r[0], r[1]];
+  e.line = source.slice(0, r[0]).split('\n').length;
+}
+
+/** Turns the settings read from the YAML into a timeline. */
+function build(raw: unknown, now: number): Timeline {
+  if (!isObj(raw)) throw fail('A timeline is a set of settings: title, rows, axis, and so on.', 'the timeline');
+  only(raw, keyNames('top'), 'the timeline');
 
   const rawRows = raw.rows;
-  if (!Array.isArray(rawRows) || rawRows.length === 0) throw new TimelineError('A timeline needs "rows": a list with at least one row.');
-  if (rawRows.length > LIMITS.rows) throw new TimelineError(`A timeline can have at most ${LIMITS.rows} rows.`);
+  if (!Array.isArray(rawRows) || rawRows.length === 0) throw fail('A timeline needs "rows": a list with at least one row.', 'rows');
+  if (rawRows.length > LIMITS.rows) throw fail(`A timeline can have at most ${LIMITS.rows} rows.`, 'rows');
   const colors = new Map<string, number>();
   const rows = rawRows.map((r, i) => parseRow(r, i, colors));
 
@@ -194,11 +252,11 @@ export function parseTimeline(source: string, now = todayDay()): Timeline {
   if (raw.range !== undefined) {
     let a: unknown, b: unknown;
     if (typeof raw.range === 'string') [a, b] = raw.range.split('..').map(s => s.trim());
-    else if (isObj(raw.range)) { only(raw.range, ['start', 'end'], 'range'); a = raw.range.start; b = raw.range.end; }
-    if (a === undefined || b === undefined || b === '') throw new TimelineError('range takes two dates, like "2026-01 .. 2027-06".');
+    else if (isObj(raw.range)) { only(raw.range, keyNames('range'), 'range'); a = raw.range.start; b = raw.range.end; }
+    if (a === undefined || b === undefined || b === '') throw fail('range takes two dates, like "2026-01 .. 2027-06".', 'range');
     range = { start: date(a, 'start', 'range start'), end: date(b, 'end', 'range end') };
-    if (range.end <= range.start) throw new TimelineError('range ends before it starts.');
-    if ((range.end - range.start) / 365.25 > LIMITS.years) throw new TimelineError(`range is longer than ${LIMITS.years} years.`);
+    if (range.end <= range.start) throw fail('range ends before it starts.', 'range');
+    if ((range.end - range.start) / 365.25 > LIMITS.years) throw fail(`range is longer than ${LIMITS.years} years.`, 'range');
   }
 
   let today: number | null = null;

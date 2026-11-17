@@ -4,8 +4,8 @@ import { unified } from 'unified';
 import rehypeParse from 'rehype-parse';
 import { visit } from 'unist-util-visit';
 import { newContext, renderDocument } from '../src/server/render/index.ts';
-import { parseDate, parseMargin, shift, toDay, fromDay, isoWeek, periodLabels, floorTo, nextPeriod, todayDay } from '../src/server/render/timeline/dates.ts';
-import { parseTimeline, TimelineError } from '../src/server/render/timeline/spec.ts';
+import { parseDate, parseMargin, shift, toDay, fromDay, isoWeek, periodLabels, floorTo, nextPeriod, todayDay } from '../src/shared/timeline/dates.ts';
+import { parseTimeline, TimelineError } from '../src/shared/timeline/spec.ts';
 import { layout } from '../src/server/render/timeline/layout.ts';
 import type { CheckProblem } from '../src/server/render/types.ts';
 

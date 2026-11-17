@@ -1,10 +1,13 @@
 // Syntax colouring for AsciiDoc in the editor. CodeMirror has no official AsciiDoc mode, so this is a small
 // line-based parser: it only colours, it never decides what a document means (the server renders it).
 import { StreamLanguage, type StreamParser } from '@codemirror/language';
+import { timelineParser } from './timelineEditor.ts';
 
 interface State {
   /** Inside a block whose lines are taken literally until the same delimiter comes back. */
-  block: { delimiter: string; kind: 'comment' | 'literal' } | null;
+  block: { delimiter: string; kind: 'comment' | 'literal' | 'timeline' } | null;
+  /** The line above was [source,timeline], so the block that starts next holds a timeline. */
+  timeline: boolean;
 }
 
 const ADMONITION = /^(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION):(?=\s)/;
@@ -17,10 +20,18 @@ const atWordStart = (s: { string: string; pos: number }) => s.pos === 0 || !word
 
 export const asciidocParser: StreamParser<State> = {
   name: 'asciidoc',
-  startState: () => ({ block: null }),
-  copyState: s => ({ block: s.block && { ...s.block } }),
+  startState: () => ({ block: null, timeline: false }),
+  copyState: s => ({ block: s.block && { ...s.block }, timeline: s.timeline }),
   token(stream, state) {
+    // Inside a timeline block the lines are YAML, coloured by the timeline's own parser.
+    if (state.block?.kind === 'timeline') {
+      if (stream.sol() && stream.string.trim() === state.block.delimiter) { stream.skipToEnd(); state.block = null; return 'contentSeparator'; }
+      return timelineParser.token(stream, null);
+    }
     if (stream.sol()) {
+      const wasTimeline = state.timeline;
+      // Attribute lines and block titles keep a pending [source,timeline] for the block that follows.
+      if (!state.block && !/^\[.*\]\s*$/.test(stream.string) && !/^\.\S/.test(stream.string)) state.timeline = false;
       if (state.block) {
         // Only a line that is exactly the opening delimiter closes the block ('-----' does not close '----').
         if (stream.string.trim() === state.block.delimiter) { stream.skipToEnd(); const kind = state.block.kind; state.block = null; return kind === 'comment' ? 'comment' : 'contentSeparator'; }
@@ -30,11 +41,19 @@ export const asciidocParser: StreamParser<State> = {
       let m: RegExpMatchArray | null;
       if ((m = stream.match(/^\/{4,}\s*$/) as RegExpMatchArray | null)) { state.block = { delimiter: m[0].trim(), kind: 'comment' }; return 'comment'; }
       if (stream.match(/^\/\/.*$/)) return 'comment';
-      if ((m = stream.match(/^(?:-{4,}|\.{4,}|\+{4,})\s*$/) as RegExpMatchArray | null)) { state.block = { delimiter: m[0].trim(), kind: 'literal' }; return 'contentSeparator'; }
+      if ((m = stream.match(/^(?:-{4,}|\.{4,}|\+{4,})\s*$/) as RegExpMatchArray | null)) {
+        const delimiter = m[0].trim();
+        state.block = { delimiter, kind: wasTimeline && delimiter.startsWith('-') ? 'timeline' : 'literal' };
+        return 'contentSeparator';
+      }
       if ((m = stream.match(/^(={1,6})[ \t]+\S.*$/) as RegExpMatchArray | null)) return `heading${m[1]!.length}`;
       if (stream.match(/^(?:={4,}|\*{4,}|_{4,}|--|\|={3,}|,={3,})\s*$/)) return 'contentSeparator';
       if (stream.match(/^:[\w-]+!?:.*$/)) return 'meta';
-      if (stream.match(/^\[\[[^\]\n]+\]\]\s*$/) || stream.match(/^\[[^\]\n]*\]\s*$/)) return 'processingInstruction';
+      if (stream.match(/^\[\[[^\]\n]+\]\]\s*$/)) return 'processingInstruction';
+      if ((m = stream.match(/^\[[^\]\n]*\]\s*$/) as RegExpMatchArray | null)) {
+        if (/^\[source\s*,\s*timeline\b/i.test(m[0])) state.timeline = true;
+        return 'processingInstruction';
+      }
       if (stream.match(/^\.[^\s.].*$/)) return 'strong';                         // block title
       if (stream.match(BLOCK_MACRO)) return 'link';
       if (stream.match(ADMONITION)) return 'keyword';

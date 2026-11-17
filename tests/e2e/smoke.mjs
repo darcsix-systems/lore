@@ -611,6 +611,89 @@ try {
     check('the repo is left as it was', status() === '', status());
   }
 
+  // Writing a timeline in the editor: colours, completion, a live check, and a template to insert.
+  {
+    const docPath = path.join(repo, 'roadmap-edit.md');
+    writeFileSync(docPath, [
+      '# Plan', '', '```timeline', 'title: Plan', 'rows:', '  - label: A', '    start: 2026-01', '    phases:', '      - { name: X, end: 2026-04 }',
+      '    milestones:', '      - { name: M, date: 2026-02, symbol:  }', '```', '', 'After.', ''].join('\n'));
+    git(repo, 'add', 'roadmap-edit.md'); git(repo, 'commit', '-q', '-m', 'add roadmap-edit');
+    const view = fn => page.evaluate(`(() => { const c = document.querySelector('.cm-content'); const v = (c.cmTile ?? c.cmView)?.root?.view ?? c.cmView?.view; return (${fn})(v); })()`);
+    const popup = () => page.$$eval('.cm-tooltip-autocomplete li', l => l.map(x => x.textContent));
+    const popupHas = (word, ms = 6000) => page.waitForFunction(w => [...document.querySelectorAll('.cm-tooltip-autocomplete li')].some(l => l.textContent.includes(w)), { timeout: ms }, word);
+    const cursorAt = needle => view(`v => { const t = v.state.doc.toString(); const at = t.indexOf(${JSON.stringify(needle)}) + ${JSON.stringify(needle)}.length; v.dispatch({ selection: { anchor: at } }); v.focus(); }`);
+
+    await page.goto(`${origin}/view/sample-docs/roadmap-edit.md`, { waitUntil: 'networkidle2' });
+    await page.waitForSelector('.doc-host');
+    await page.evaluate(() => [...document.querySelectorAll('.topbar button')].find(x => x.textContent.trim() === 'Edit').click());
+    await page.waitForSelector('.cm-content');
+
+    const tone = await page.evaluate(() => {
+      const lines = [...document.querySelectorAll('.cm-line')];
+      const plain = getComputedStyle(document.querySelector('.cm-content')).color;
+      const colourOf = (lineRe, tokenRe) => { const l = lines.find(x => lineRe.test(x.textContent)); const sp = [...(l?.querySelectorAll('span') ?? [])].find(x => tokenRe.test(x.textContent)); return sp ? getComputedStyle(sp).color : null; };
+      return { plain, key: colourOf(/start: 2026-01/, /^start$/), date: colourOf(/start: 2026-01/, /2026-01/), symbolKey: colourOf(/symbol:/, /symbol/) };
+    });
+    check('the YAML of a timeline block is coloured in the editor', tone.key && tone.key !== tone.plain && tone.date && tone.date !== tone.plain && tone.date !== tone.key, JSON.stringify(tone));
+
+    // Completion: typing after "symbol:" offers the symbols, and Enter takes one.
+    await cursorAt('symbol: ');
+    await page.keyboard.type('fl');
+    await popupHas('flag');
+    await shot('11a-completion');
+    const symbols = await popup();
+    check('typing a value offers what fits the key, narrowed as you type', symbols.some(x => x.includes('flag')) && !symbols.some(x => x.includes('diamond')), symbols.join());
+    await new Promise(r => setTimeout(r, 250));      // CodeMirror ignores Enter for 75 ms after a popup opens, so fast typing is not accepted by accident
+    await page.keyboard.press('Enter');
+    { const after = await view('v => v.state.doc.toString()'); check('Enter takes the suggestion', after.includes('symbol: flag }'), JSON.stringify(after.split('\n').find(l => l.includes('symbol')))); }
+
+    // Keys: a new line under the row offers the keys of a row, with a line of help.
+    await cursorAt('    start: 2026-01');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('mil');
+    await popupHas('milestones');
+    check('a new line offers the keys of its kind, and not those of another', (await popup()).some(x => x.includes('milestones')) && !(await popup()).some(x => x.includes('duration')));
+    await page.waitForFunction(() => document.querySelector('.cm-completionInfo')?.textContent.length > 10, { timeout: 4000 }).catch(() => {});
+    check('each suggestion explains itself', await page.evaluate(() => (document.querySelector('.cm-completionInfo')?.textContent ?? '').length > 10));
+    await page.keyboard.press('Escape');
+    await page.keyboard.down('Control'); await page.keyboard.press('z'); await page.keyboard.up('Control');   // undo the new line
+
+    // The live check: a mistake is underlined where it is, with its explanation.
+    await view(`v => { const t = v.state.doc.toString(); const at = t.indexOf('symbol: flag') + 8; v.dispatch({ changes: { from: at, to: at + 4, insert: 'heart' } }); }`);
+    await page.waitForSelector('.cm-lintRange-error', { timeout: 8000 });
+    const marked = await page.$eval('.cm-lintRange-error', e => e.textContent);
+    check('a mistake is underlined at the word that is wrong', marked === 'heart', marked);
+    await page.hover('.cm-lintRange-error');
+    const tipSays = await page.waitForFunction(() => /must be one of: diamond/.test(document.querySelector('.cm-tooltip-lint')?.textContent ?? ''), { timeout: 6000 }).then(() => true, () => false);
+    await shot('11b-lint');
+    check('and says what is wrong', tipSays);
+    await view(`v => { const t = v.state.doc.toString(); const at = t.indexOf('symbol: heart') + 8; v.dispatch({ changes: { from: at, to: at + 5, insert: 'flag' } }); }`);
+    await page.waitForFunction(() => !document.querySelector('.cm-lintRange-error'), { timeout: 8000 });
+    check('the underline goes when it is put right', true);
+
+    // The template: a button inserts a block with its fields to fill in, Tab moves between them.
+    await view(`v => { v.dispatch({ selection: { anchor: v.state.doc.length } }); v.focus(); }`);
+    await page.evaluate(() => [...document.querySelectorAll('.edit-bar button')].find(b => b.textContent === 'Timeline').click());
+    const selected = () => view('v => v.state.sliceDoc(v.state.selection.main.from, v.state.selection.main.to)');
+    await page.waitForFunction(() => (document.querySelector('.cm-content').cmTile.root.view.state.doc.toString().match(/```timeline/g) ?? []).length === 2, { timeout: 4000 });
+    check('the Timeline button inserts a block with the first field selected', (await selected()) === 'Programme name', await selected());
+    await page.keyboard.type('My plan');
+    await page.keyboard.press('Tab');
+    check('Tab moves to the next field', (await selected()) === 'Chip X', await selected());
+    await page.waitForFunction(() => document.querySelector('.preview-pane .doc-host')?.shadowRoot?.querySelectorAll('svg.tl').length === 2, { timeout: 8000 });
+    check('the inserted timeline is drawn in the preview, and is valid as it stands', await page.evaluate(() => {
+      const r = document.querySelector('.preview-pane .doc-host').shadowRoot;
+      return !r.querySelector('.diagram-error') && r.querySelectorAll('svg.tl').length === 2 && /My plan/.test(r.textContent);
+    }));
+    check('and nothing is underlined in it', !(await page.$('.cm-lintRange-error')));
+    await shot('11-timeline-editor');
+
+    acceptDialog = 'Discard';
+    await page.evaluate(() => [...document.querySelectorAll('.edit-bar button')].find(b => b.textContent === 'Done').click());
+    await page.waitForFunction(() => !document.querySelector('.cm-content'), { timeout: 5000 });
+    check('editing a timeline wrote nothing until saved', readFileSync(docPath, 'utf8').includes('symbol:  }') && !readFileSync(docPath, 'utf8').includes('My plan'));
+  }
+
   // 9. Nothing was blocked by the page's own security policy, and nothing logged errors.
   const csp = await page.evaluate(() => window.__csp);
   check('no CSP violations during the run', csp.length === 0, csp.join('; '));

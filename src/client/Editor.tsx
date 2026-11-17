@@ -4,7 +4,9 @@ import { EditorView, keymap, lineNumbers, highlightActiveLine, drawSelection } f
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { HighlightStyle, syntaxHighlighting, indentOnInput } from '@codemirror/language';
 import { markdown } from '@codemirror/lang-markdown';
+import { autocompletion } from '@codemirror/autocomplete';
 import { asciidoc } from './asciidoc.ts';
+import { insertTimeline, timelineCompletion, timelineLanguage, timelineLinter, timelineSnippetCompletion } from './timelineEditor.ts';
 import { tags as t } from '@lezer/highlight';
 
 export interface EditorHandle {
@@ -12,6 +14,8 @@ export interface EditorHandle {
   /** Replaces everything, keeping the scroll position. Does not count as an edit by the person. */
   replace(text: string): void;
   insert(text: string): void;
+  /** Puts a timeline template below the cursor, with its fields ready to fill in. */
+  insertTimeline(): void;
   view(): EditorView;
 }
 
@@ -38,6 +42,19 @@ const theme = EditorView.theme({
   '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--t-text)' },
   '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': { backgroundColor: 'var(--t-selection)' },
   '.cm-line': { padding: '0 14px 0 6px' },
+  // Completion and error popups, in the same colours as the rest of the app.
+  '.cm-tooltip': { backgroundColor: 'var(--t-surface-2)', color: 'var(--t-text)', border: '1px solid var(--t-border)', borderRadius: '8px', overflow: 'hidden', boxShadow: '0 6px 24px rgba(0,0,0,.28)' },
+  '.cm-tooltip-autocomplete > ul': { fontFamily: 'var(--t-font-mono)', fontSize: '13px', maxHeight: '16em' },
+  '.cm-tooltip-autocomplete > ul > li': { padding: '3px 10px', lineHeight: '1.5' },
+  '.cm-tooltip-autocomplete > ul > li[aria-selected]': { backgroundColor: 'var(--t-accent)', color: 'var(--t-bg)' },
+  '.cm-completionDetail': { marginLeft: '1em', fontStyle: 'normal', opacity: 0.7, fontFamily: 'var(--t-font-body)', fontSize: '12px' },
+  '.cm-completionMatchedText': { textDecoration: 'none', fontWeight: '700' },
+  '.cm-completionIcon': { display: 'none' },
+  '.cm-tooltip.cm-completionInfo': { fontFamily: 'var(--t-font-body)', fontSize: '12.5px', lineHeight: '1.45', padding: '6px 10px', maxWidth: '24em', whiteSpace: 'normal' },
+  '.cm-diagnostic': { padding: '4px 10px', fontFamily: 'var(--t-font-body)', fontSize: '12.5px', borderLeft: '3px solid var(--t-danger)' },
+  '.cm-diagnostic-error': { borderLeftColor: 'var(--t-danger)' },
+  // A wavy underline from CSS, not the default picture, so the page needs no image source for it.
+  '.cm-lintRange-error': { backgroundImage: 'none', textDecoration: 'underline wavy var(--t-danger)', textUnderlineOffset: '3px' },
 });
 
 const highlight = HighlightStyle.define([
@@ -54,6 +71,12 @@ const highlight = HighlightStyle.define([
   { tag: t.list, color: 'var(--t-accent)' },
   { tag: t.meta, color: 'var(--t-text-muted)' },
   { tag: t.variableName, color: 'var(--t-info)' },
+  // Timeline blocks: keys, dates and lengths, symbols and units, text, brackets.
+  { tag: t.propertyName, color: 'var(--t-info)' },
+  { tag: t.number, color: 'var(--t-warning)' },
+  { tag: t.atom, color: 'var(--t-success)' },
+  { tag: t.string, color: 'var(--t-text)' },
+  { tag: [t.bracket, t.punctuation, t.operator], color: 'var(--t-text-muted)' },
 ]);
 
 const imageFiles = (data: DataTransfer | null) =>
@@ -86,7 +109,14 @@ export function Editor({ ref, initial, kind, onChange, onSave, onImage, onScroll
       }),
       EditorView.contentAttributes.of({ 'aria-label': 'Document source', spellcheck: 'true' }),
     ];
-    extensions.push(kind === 'markdown' ? markdown() : asciidoc);
+    // Typing in a timeline block gets completion and a live check; "timeline" at the start of a line offers a whole block.
+    extensions.push(
+      autocompletion({ override: [timelineCompletion(kind), timelineSnippetCompletion(kind)], icons: false }),
+      timelineLinter(kind),
+    );
+    extensions.push(kind === 'markdown'
+      ? markdown({ codeLanguages: info => (/^timeline\b/i.test(info.trim()) ? timelineLanguage : null) })
+      : asciidoc);
     const v = new EditorView({ parent: host.current!, state: EditorState.create({ doc: initial, extensions }) });
     view.current = v;
     const scrolled = () => latest.current.onScroll();
@@ -104,8 +134,9 @@ export function Editor({ ref, initial, kind, onChange, onSave, onImage, onScroll
       finally { silent.current = false; }
     },
     insert(text) { const v = view.current!; v.dispatch(v.state.replaceSelection(text), { scrollIntoView: true }); },
+    insertTimeline() { insertTimeline(view.current!, kind); },
     view: () => view.current!,
-  }), []);
+  }), [kind]);
 
   return <div className="editor" ref={host} />;
 }
