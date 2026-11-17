@@ -65,7 +65,7 @@ export function layout(t: Timeline): Scene {
   // The extent of what is drawn, including the margins.
   let min = Infinity, max = -Infinity;
   for (const r of t.rows) {
-    for (const p of r.phases) { min = Math.min(min, p.start); max = Math.max(max, p.hi); }
+    for (const p of r.phases) { min = Math.min(min, p.start, p.lo); max = Math.max(max, p.end, p.hi); }
     for (const m of r.milestones) { min = Math.min(min, m.lo); max = Math.max(max, m.hi); }
   }
   if (!t.range && !Number.isFinite(min)) throw new TimelineError('There is nothing to draw: add phases or milestones to a row.');

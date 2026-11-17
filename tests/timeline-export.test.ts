@@ -8,8 +8,9 @@ import { visit } from 'unist-util-visit';
 import { HOST, makeApp, makeFixture, type Fixture } from './helpers.ts';
 import { newContext, renderDocument } from '../src/server/render/index.ts';
 import { standaloneTimeline, timelineFileName } from '../src/server/render/timeline/standalone.ts';
-import { ExportError, exportTimeline, listTimelines, pickTimeline, type TimelineInfo } from '../src/server/timelines.ts';
+import { ExportError, chooseTimelineFormat, exportTimeline, listTimelines, pickTimeline, type TimelineInfo } from '../src/server/timelines.ts';
 import { toDay } from '../src/server/render/timeline/dates.ts';
+import { readFileSync } from 'node:fs';
 
 const NOW = toDay(2026, 6, 15);
 const SMALL = `id: alpha
@@ -126,12 +127,14 @@ describe('finding timelines in documents', () => {
     ctx.sourceLines = true;
     const { html } = await renderDocument('markdown', md(SMALL, OTHER), ctx);
     expect([...html.matchAll(/data-timeline="(\d+)"/g)].map(m => m[1])).toEqual(['0', '1']);
-    expect(html).toMatch(/<div class="timeline" data-source-line="\d+" data-timeline="0">/);   // scroll sync still finds it
+    const tag = html.match(/<div class="timeline"[^>]*>/)![0];     // the scroll-sync marker is still there, whatever the order
+    expect(tag).toMatch(/data-source-line="\d+"/);
+    expect(tag).toMatch(/data-timeline-key="[0-9a-f]{12}"/);
   });
 });
 
 describe('choosing one', () => {
-  const t = (number: number, id = '', error?: string): TimelineInfo => ({ number, id, title: `T${number}`, source: '', error });
+  const t = (number: number, id = '', error?: string): TimelineInfo => ({ number, id, title: `T${number}`, key: `k${number}`, source: '', error });
   it('takes the only one when nothing is said', () => { expect(pickTimeline([t(1)]).number).toBe(1); });
   it('asks which, naming them, when there are several', () => {
     expect(() => pickTimeline([t(1, 'a'), t(2)])).toThrow(/2 timelines.*1: a; 2: T2/);
@@ -167,6 +170,71 @@ describe('exporting from a document', () => {
   });
 });
 
+describe('SVG files that open outside a browser', () => {
+  const light = standaloneTimeline(SMALL, 'svg', { scheme: 'light', now: NOW }).text;
+  const dark = standaloneTimeline(SMALL, 'svg', { scheme: 'dark', now: NOW }).text;
+  const auto = standaloneTimeline(SMALL, 'svg', { now: NOW }).text;
+  it('carry no custom properties, oklch() or rgba() colours, which many readers cannot use', () => {
+    for (const file of [light, dark, auto]) expect(file).not.toMatch(/var\(|oklch\(|rgba?\(|--tl-/);
+  });
+  it('keep the look of the translucent lines with a separate opacity', () => {
+    expect(light).toMatch(/\.tl-grid\{stroke:#64748b;stroke-width:1;shape-rendering:crispEdges;stroke-opacity:\.2\}|\.tl-grid\{stroke-opacity:\.2\}/);
+    expect(light).toMatch(/\.tl-ms\{[^}]*stroke:#0f172a;stroke-opacity:\.8/);
+  });
+  it('use no rgba() anywhere, in the page either', () => {
+    expect(standaloneTimeline(SMALL, 'html', { now: NOW }).text).not.toMatch(/rgba?\(/);
+  });
+  it('write out the colours of the chosen scheme', () => {
+    expect(light).toContain('fill:#1e293b');
+    expect(dark).toContain('fill:#e2e8f0');
+    expect(light).not.toContain('prefers-color-scheme');
+    expect(dark).not.toContain('prefers-color-scheme');
+    expect(light).toContain('.tl-seg.tl-c0{fill:#5862e1}');
+  });
+  it('follow the viewer when asked, with the dark colours under one media query', () => {
+    expect(auto.match(/@media \(prefers-color-scheme:dark\)/g)).toHaveLength(1);
+    expect(auto.indexOf('fill:#1e293b')).toBeLessThan(auto.indexOf('@media'));
+    expect(auto.slice(auto.indexOf('@media'))).toContain('fill:#e2e8f0');
+  });
+  it('leave the HTML page on custom properties, which every browser has', () => {
+    expect(standaloneTimeline(SMALL, 'html', { now: NOW }).text).toContain('var(--tl-text)');
+  });
+});
+
+describe('a saved timeline\'s name and format', () => {
+  it('takes the format from the name, or from --format when they agree', () => {
+    expect(chooseTimelineFormat(undefined, undefined)).toBe('html');
+    expect(chooseTimelineFormat('a.svg', undefined)).toBe('svg');
+    expect(chooseTimelineFormat('a.HTML', undefined)).toBe('html');
+    expect(chooseTimelineFormat('a.htm', 'html')).toBe('html');
+    expect(chooseTimelineFormat(undefined, 'svg')).toBe('svg');
+  });
+  it('refuses a name that says it is something else, or disagrees with --format', () => {
+    for (const bad of ['chart.pdf', 'chart', 'chart.png', 'chart.html.txt']) expect(() => chooseTimelineFormat(bad, undefined), bad).toThrow(/\.html, \.htm or \.svg/);
+    expect(() => chooseTimelineFormat('a.svg', 'html')).toThrow(/does not match/);
+    expect(() => chooseTimelineFormat('a.html', 'svg')).toThrow(/does not match/);
+    expect(() => chooseTimelineFormat(undefined, 'pdf')).toThrow(/html or svg/);
+    try { chooseTimelineFormat('x.pdf', undefined); } catch (e) { expect((e as ExportError).status).toBe(400); }
+  });
+});
+
+describe('a request for a timeline the page no longer matches', () => {
+  it('is refused when the file has changed since the page was drawn', async () => {
+    const { timelines } = await listTimelines(fx.repo, 'docs/two.md');
+    const ok = await exportTimeline(fx.repo, 'docs/two.md', '2', 'html', 'auto', 'r', timelines[1]!.key);
+    expect(ok.text).toContain('Second');
+    await expect(exportTimeline(fx.repo, 'docs/two.md', '2', 'html', 'auto', 'r', timelines[0]!.key)).rejects.toMatchObject({ status: 409, message: expect.stringContaining('has changed') });
+  });
+  it('is not checked when no key is given, as on the command line', async () => {
+    await expect(exportTimeline(fx.repo, 'docs/two.md', '2', 'html')).resolves.toBeTruthy();
+  });
+  it('gives the page the key of each timeline, matching what the server computes', async () => {
+    const { html } = await renderDocument('markdown', md(SMALL, OTHER), newContext('r', fx.repo, 'docs/two.md'));
+    const keys = [...html.matchAll(/data-timeline-key="([0-9a-f]{12})"/g)].map(m => m[1]);
+    expect(keys).toEqual((await listTimelines(fx.repo, 'docs/two.md')).timelines.map(t => t.key));
+  });
+});
+
 describe('the API', () => {
   let t: Awaited<ReturnType<typeof makeApp>>;
   beforeAll(async () => { t = await makeApp(fx.repo); });
@@ -190,6 +258,13 @@ describe('the API', () => {
     expect((await t.app.request(`http://${HOST}${url('docs/one.md')}`, { method: 'POST', headers: { Host: HOST } })).status).toBeGreaterThanOrEqual(400);
     expect((await t.app.request(`http://${HOST}${url('docs/one.md')}`, { method: 'POST', headers: { Host: HOST, Cookie: `lore_session=${t.session}` } })).status).toBe(403);
     expect((await t.get(url('docs/one.md'))).status).toBeGreaterThanOrEqual(400);
+  });
+  it('refuses a stale request with 409, and accepts the key the page was drawn with', async () => {
+    const keys = (await listTimelines(fx.repo, 'docs/two.md')).timelines.map(x => x.key);
+    expect((await t.send('POST', url('docs/two.md', `?n=1&key=${keys[0]}`))).status).toBe(200);
+    const stale = await t.send('POST', url('docs/two.md', `?n=1&key=${keys[1]}`));
+    expect(stale.status).toBe(409);
+    expect(((await stale.json()) as { error: string }).error).toMatch(/has changed/);
   });
   it('says what is wrong in words', async () => {
     const say = async (rel: string, q: string) => { const r = await t.send('POST', url(rel, q)); return [r.status, ((await r.json()) as { error: string }).error] as const; };

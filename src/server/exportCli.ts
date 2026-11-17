@@ -7,8 +7,8 @@ import { PdfError } from './pdf/errors.ts';
 import { exportDocument } from './pdf/export.ts';
 import { loadPdfTeam } from './pdf/team.ts';
 import { RepoRegistry } from './repos.ts';
-import { ExportError, exportTimeline, listTimelines } from './timelines.ts';
-import type { Scheme, TimelineFormat } from './render/timeline/standalone.ts';
+import { ExportError, chooseTimelineFormat, exportTimeline, listTimelines } from './timelines.ts';
+import type { Scheme } from './render/timeline/standalone.ts';
 
 const USAGE = `usage: lore export <file> [-o out.pdf] [--strict]
        lore export <file> --timeline <id|number> [--format html|svg] [--scheme auto|light|dark] [-o out.html|out.svg]
@@ -48,11 +48,9 @@ async function main(argv: string[]) {
       for (const t of timelines) console.log(`${t.number}\t${t.id || '-'}\t${t.title || '-'}${t.error ? `\t(mistake: ${t.error})` : ''}`);
       return;
     }
-    const ext = output ? path.extname(output).toLowerCase() : '';
-    const fmt = format ?? (ext === '.svg' ? 'svg' : 'html');
-    if (fmt !== 'html' && fmt !== 'svg') throw new PdfError('--format must be html or svg', 400);
+    const fmt = chooseTimelineFormat(output, format);
     if (scheme !== undefined && scheme !== 'auto' && scheme !== 'light' && scheme !== 'dark') throw new PdfError('--scheme must be auto, light or dark', 400);
-    const out = await exportTimeline(repo.root, rel, timeline, fmt as TimelineFormat, (scheme ?? 'auto') as Scheme, repo.name);
+    const out = await exportTimeline(repo.root, rel, timeline, fmt, (scheme ?? 'auto') as Scheme, repo.name);
     const target = path.resolve(output ?? out.filename);
     await mkdir(path.dirname(target), { recursive: true });
     await writeFile(target, out.text);

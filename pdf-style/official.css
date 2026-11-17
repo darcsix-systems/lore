@@ -27,6 +27,7 @@ td { border-bottom: 1px solid var(--rule); padding: 4pt 6pt; vertical-align: top
 td p { margin: 0; }
 img, svg { max-width: 100%; }
 .katex-display { margin: 10pt 0; break-inside: avoid; }
+.timeline { break-inside: avoid; }
 
 .cover { break-after: page; height: 235mm; display: flex; flex-direction: column; justify-content: flex-end; }
 .cover .org { color: var(--muted); font-weight: 600; letter-spacing: .04em; margin-bottom: 18pt; }

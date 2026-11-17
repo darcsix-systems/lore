@@ -87,6 +87,13 @@ function colorIndex(v: unknown, where: string): number {
   return v;
 }
 
+/** A name for exporting. It cannot be only digits, because a number on the command line means a position. */
+function timelineId(v: unknown): string {
+  const id = text(v, 'id', 60);
+  if (/^\d+$/.test(id)) throw new TimelineError(`id "${id}" is only digits, which would be taken for a position. Add a letter, such as "t${id}".`);
+  return id;
+}
+
 function parseAxis(raw: unknown): AxisSpec {
   const axis: AxisSpec = { unit: null, labels: null, format: 'short', gridlines: 'full', weekStart: 1 };
   if (raw === undefined || raw === null) return axis;
@@ -200,7 +207,7 @@ export function parseTimeline(source: string, now = todayDay()): Timeline {
 
   return {
     title: raw.title === undefined ? '' : text(raw.title, 'title', 160),
-    id: raw.id === undefined ? '' : text(raw.id, 'id', 60),
+    id: raw.id === undefined ? '' : timelineId(raw.id),
     range, today, axis: parseAxis(raw.axis), rows,
   };
 }

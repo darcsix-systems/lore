@@ -1,7 +1,7 @@
 import type { Element, Root, RootContent } from 'hast';
 import { visit } from 'unist-util-visit';
 import { toString } from 'hast-util-to-string';
-import { renderTimeline, isTimelineError } from './timeline/index.ts';
+import { renderTimeline, isTimelineError, timelineKey } from './timeline/index.ts';
 import type { RenderContext } from './types.ts';
 import { bundledLanguages, createCssVariablesTheme, createHighlighter } from 'shiki';
 
@@ -35,16 +35,17 @@ export function highlightCode(ctx?: RenderContext) {
       if (lang === 'timeline') {
         const source = toString(code);
         const number = nth++;
-        ctx?.timelines?.push({ source });
         // Keep the marker scroll sync reads, which this block would otherwise lose when it replaces the <pre>.
         const line = pre.properties.dataSourceLine;
         const keep = line === undefined ? {} : { dataSourceLine: line };
         try {
-          const drawn = renderTimeline(source);
-          drawn.properties = { ...drawn.properties, ...keep, dataTimeline: String(number) };
-          parent.children[index] = drawn;
+          const drawn = renderTimeline(source, undefined, number);
+          ctx?.timelines?.push({ source, id: drawn.id, title: drawn.title, key: drawn.key });
+          drawn.element.properties = { ...drawn.element.properties, ...keep };
+          parent.children[index] = drawn.element;
         } catch (e) {
           if (!isTimelineError(e)) throw e;
+          ctx?.timelines?.push({ source, id: '', title: '', key: timelineKey(source), error: e.message });
           // The author's mistake: show it above the source, and report it to `lore check`.
           const first = pre.position?.start.line;
           ctx?.problems?.push({ severity: 'error', kind: 'timeline', message: e.message,

@@ -42,7 +42,7 @@ rows:
 | Key | Meaning |
 |---|---|
 | `title` | Shown above the chart. |
-| `id` | A short name for exporting this timeline (see below). Optional. |
+| `id` | A short name for exporting this timeline (see below). Optional. It cannot be only digits, because a number means a position. |
 | `rows` | The bars. At least one, at most 40. |
 | `range` | `2026-01 .. 2027-06`. By default the axis fits what is drawn, rounded out to whole units. |
 | `today` | `true` for the current date, or a date. Draws a dashed line. |
@@ -115,7 +115,7 @@ In a PDF the chart uses fixed print colours. PDF styling never reads themes.
 
 ## Saving a timeline as a file
 
-In the app, hover a timeline and use the strip above it: **HTML** or **SVG**, and which colour scheme the file is for. From the command line:
+In the app, hover a timeline and use the strip above it: **HTML** or **SVG**, and which colour scheme the file is for. If the file changed after the page was drawn, the app refuses and asks you to reload, so you never get a different timeline from the one you chose. From the command line:
 
 ```sh
 lore export plan.md --list-timelines                  # number, id and title of each
@@ -124,12 +124,12 @@ lore export plan.md --timeline 2 --format svg         # by number, counting from
 lore export plan.md --timeline 1 --scheme dark
 ```
 
-With one timeline in the document the number is `1`. A timeline is chosen by `id` or number; the id must be unique in the document to be used. The format comes from `--format`, or from the extension given to `-o` (`.svg`, otherwise HTML). The file goes to `-o`, or to the folder you ran the command from, never into the repo.
+With one timeline in the document the number is `1`. A timeline is chosen by `id` or number; the id must be unique in the document to be used. The format comes from `--format`, or from the name given to `-o`, which must end in `.html`, `.htm` or `.svg` (if you give both, they must agree). The file goes to `-o`, or to the folder you ran the command from. If that is inside the repository, Lore warns, because the file will show up as untracked.
 
 The files need nothing else: no script, no network, no web fonts. Drawn text uses the system sans-serif font.
 
 - **HTML** is a page holding the chart, for hosting, or for showing in a frame.
-- **SVG** is the chart alone with its styles inside, for an image slot. It is 960 units wide and scales to whatever width you give it.
+- **SVG** is the chart alone with its styles inside, for an image slot. It is 960 units wide and scales to whatever width you give it. Its colours are written out, with no CSS variables, so vector editors and converters can open it. With `auto` it holds the light colours and the dark ones under a `prefers-color-scheme` media query. Only a browser applies that query, so anywhere else you get the light version: choose `light` or `dark` for those uses.
 - **Colour scheme.** `auto` (the default) follows the viewer's light or dark setting. A page shown in a frame, or an image on a page, cannot see the surrounding page's theme, so if you know it, choose `--scheme light` or `--scheme dark`. The background is transparent either way.
 
 ### Putting it on SharePoint or another site

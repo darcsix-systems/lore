@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { unified } from 'unified';
 import rehypeParse from 'rehype-parse';
 import { visit } from 'unist-util-visit';
 import { newContext, renderDocument } from '../src/server/render/index.ts';
-import { parseDate, parseMargin, shift, toDay, fromDay, isoWeek, periodLabels, floorTo, nextPeriod } from '../src/server/render/timeline/dates.ts';
+import { parseDate, parseMargin, shift, toDay, fromDay, isoWeek, periodLabels, floorTo, nextPeriod, todayDay } from '../src/server/render/timeline/dates.ts';
 import { parseTimeline, TimelineError } from '../src/server/render/timeline/spec.ts';
 import { layout } from '../src/server/render/timeline/layout.ts';
 import type { CheckProblem } from '../src/server/render/types.ts';
@@ -114,6 +115,17 @@ describe('parsing', () => {
   });
 });
 
+describe('today', () => {
+  afterEach(() => vi.useRealTimers());
+  it('is the date on the local calendar, whatever time zone that is', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 5, 15, 23, 45));      // 23:45 on 15 June where this runs
+    expect(todayDay()).toBe(toDay(2026, 6, 15));
+    vi.setSystemTime(new Date(2026, 5, 16, 0, 5));
+    expect(todayDay()).toBe(toDay(2026, 6, 16));
+  });
+});
+
 describe('the axis', () => {
   const axisOf = (axis: string, extra = '') => layout(parseTimeline(`${axis}\nrows:\n  - start: 2026-01-01\n    phases: [{ name: A, end: 2027-06-30 }]\n${extra}`, NOW));
   const labelsOf = (s: ReturnType<typeof layout>, tier: number) => s.tiers[tier]!.cells.map(c => c.label);
@@ -155,6 +167,33 @@ describe('the axis', () => {
   });
 });
 
+describe('margins and the axis', () => {
+  it('include an early margin that reaches before a phase starts', () => {
+    // The phase starts in February, but its end may be three months early: December.
+    const src = 'axis: { unit: month, labels: [month] }\nrows:\n  - phases: [{ name: A, start: 2026-02-01, end: 2026-03-01, margin: 3m }]\n';
+    const labels = layout(parseTimeline(src, NOW)).tiers[0]!.cells.map(c => c.label);
+    expect(labels[0]).toBe('Dec');
+    expect(labels.at(-1)).toBe('May');                         // and the late side reaches June 1: May is the last whole month
+    expect(fromDay(parseTimeline(src, NOW).rows[0]!.phases[0]!.lo)).toEqual({ y: 2025, m: 12, d: 1 });
+  });
+  it('include a late margin, and a milestone margin, as before', () => {
+    const s = layout(parseTimeline('rows:\n  - phases: [{ name: A, start: 2026-02-01, end: 2026-03-01, margin: 3m }]\n    milestones: [{ name: M, date: 2026-02-10, margin: 2m }]', NOW));
+    expect(s.rows[0]!.phases[0]!.tint!.x1).toBeLessThan(s.plotX1 + 0.01);
+    expect(s.rows[0]!.milestones[0]!.whisker!.x0).toBeGreaterThan(s.plotX0 - 0.01);
+  });
+});
+
+describe('ids', () => {
+  const doc = (id: string) => `id: ${id}\nrows:\n  - milestones: [{ name: a, date: 2026-01-01 }]`;
+  it('cannot be only digits, because a number on the command line means a position', () => {
+    for (const bad of ['2', '"007"', '2026']) expect(() => parseTimeline(doc(bad), NOW), bad).toThrow(/only digits/);
+  });
+  it('can contain digits', () => {
+    expect(parseTimeline(doc('t2'), NOW).id).toBe('t2');
+    expect(parseTimeline(doc('2026-plan'), NOW).id).toBe('2026-plan');
+  });
+});
+
 describe('layout', () => {
   it('stacks colliding milestone labels in levels instead of overlapping them', () => {
     const s = layout(parseTimeline('rows:\n  - milestones:\n      - { name: Alpha release, date: 2026-01-01 }\n      - { name: Beta release, date: 2026-01-03 }\n      - { name: Gamma release, date: 2026-01-05 }\n      - { name: Far away, date: 2026-12-01 }', NOW));
@@ -188,12 +227,18 @@ const md = (src: string, problems?: CheckProblem[]) => {
 };
 const ad = (src: string) => renderDocument('asciidoc', src, newContext('r', '/nonexistent', 'docs/a.adoc'));
 
+describe('in PDF', () => {
+  it('keeps a timeline on one page', () => {
+    expect(readFileSync(new URL('../pdf-style/official.css', import.meta.url), 'utf8')).toMatch(/\.timeline\s*\{[^}]*break-inside:\s*avoid/);
+  });
+});
+
 describe('in documents', () => {
   const fence = (body: string) => `# T\n\n\`\`\`timeline\n${body}\n\`\`\`\n`;
 
   it('draws a Markdown block as an SVG with a transparent background', async () => {
     const { html } = await md(fence(CHIP));
-    expect(html).toContain('<div class="timeline" data-timeline="0"><svg');
+    expect(html).toMatch(/<div class="timeline" data-timeline="0" data-timeline-key="[0-9a-f]{12}"><svg/);
     expect(html).toContain('viewBox="0 0 960');
     expect(html).toContain('Tape-out');
     expect(html).toContain('clip-path="url(#tl');
@@ -230,9 +275,21 @@ describe('in documents', () => {
     await md(fence('title: ok\nrows: [\n  - a: b: c'), broken);
     expect(broken[0]!.line).toBeGreaterThan(4);
   });
+  it('keeps ids apart even when the same block is on the page twice', async () => {
+    const block = fence('rows:\n  - phases: [{ name: A, start: 2026-01, end: 2026-03, margin: 1w }]');
+    const { html } = await md(`${block}\n${block}`);
+    const tree = unified().use(rehypeParse, { fragment: true }).parse(html);
+    const ids: string[] = [];
+    visit(tree, 'element', (e: any) => { if (e.properties.id) ids.push(String(e.properties.id)); });
+    expect(ids.length).toBeGreaterThanOrEqual(4);              // a pattern and a clip path in each
+    expect(new Set(ids).size).toBe(ids.length);
+    // and each drawing refers only to its own
+    const refs = [...html.matchAll(/url\(#([^)]+)\)/g)].map(m => m[1]);
+    for (const r of refs) expect(ids).toContain(r);
+  });
   it('gives two drawings of different text different ids, so their patterns do not clash', async () => {
     const { html } = await md(`${fence('rows:\n  - label: a\n    milestones: [{ name: One, date: 2026-01-01 }]')}\n${fence('rows:\n  - label: b\n    milestones: [{ name: Two, date: 2026-01-01 }]')}`);
-    const ids = [...html.matchAll(/id="(tl[0-9a-f]+-hatch)"/g)].map(m => m[1]);
+    const ids = [...html.matchAll(/id="(tl[0-9a-f]+-\d+-hatch)"/g)].map(m => m[1]);
     expect(ids).toHaveLength(2);
     expect(new Set(ids).size).toBe(2);
   });

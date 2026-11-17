@@ -17,6 +17,9 @@ export interface CheckProblem {
 /** A link to a place inside a document, to be checked once every document has been rendered. */
 export interface AnchorRef { repoId: string; rel: string; fragment: string; line?: number }
 
+/** A timeline block met while rendering. `error` is set when it could not be drawn, and then `id` and `title` are empty. */
+export interface TimelineEntry { source: string; id: string; title: string; key: string; error?: string }
+
 export interface RenderContext {
   repos?: RepoLookup;
   repoId: string;
@@ -39,7 +42,7 @@ export interface RenderContext {
   /** When set, links to document fragments are added here, to be checked later. */
   refs?: AnchorRef[];
   /** When set, the source of each timeline block is added here, in document order (the number in `data-timeline`), for export. */
-  timelines?: Array<{ source: string }>;
+  timelines?: Array<TimelineEntry>;
   /** Positions in the HTML tree are lines of the source (true for Markdown), so problems can say where. */
   lineNumbers?: boolean;
 }

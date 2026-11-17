@@ -1,6 +1,7 @@
 export type TimelineFormat = 'html' | 'svg';
 export type TimelineScheme = 'auto' | 'light' | 'dark';
-export type ExportTimeline = (number: number, format: TimelineFormat, scheme: TimelineScheme) => void;
+/** `key` identifies the timeline's text as drawn, so the server can refuse if the file has changed since. */
+export type ExportTimeline = (number: number, format: TimelineFormat, scheme: TimelineScheme, key: string) => void;
 
 const KEY = 'lore.timelineScheme';
 const readScheme = (): TimelineScheme => {
@@ -17,7 +18,8 @@ const rememberScheme = (v: TimelineScheme) => { try { localStorage.setItem(KEY, 
 export function addTimelineTools(root: ShadowRoot, run: () => ExportTimeline | undefined) {
   for (const box of root.querySelectorAll<HTMLElement>('.timeline[data-timeline]')) {
     const index = Number(box.dataset.timeline);
-    if (!Number.isInteger(index)) continue;
+    const key = box.dataset.timelineKey;
+    if (!Number.isInteger(index) || !key) continue;
     const bar = document.createElement('div');
     bar.className = 'timeline-tools';
     bar.setAttribute('role', 'group');
@@ -36,7 +38,7 @@ export function addTimelineTools(root: ShadowRoot, run: () => ExportTimeline | u
     for (const [format, text, hint] of [['html', 'HTML', 'Save as a web page'], ['svg', 'SVG', 'Save as an image']] as const) {
       const b = document.createElement('button');
       b.type = 'button'; b.textContent = text; b.title = `${hint} that needs nothing else, with a transparent background`;
-      b.addEventListener('click', () => run()?.(index + 1, format, scheme.value as TimelineScheme));
+      b.addEventListener('click', () => run()?.(index + 1, format, scheme.value as TimelineScheme, key));
       bar.append(b);
     }
     box.append(bar);

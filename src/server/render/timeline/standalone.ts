@@ -1,6 +1,6 @@
 import type { Element } from 'hast';
 import { toHtml } from 'hast-util-to-html';
-import { TIMELINE_CSS, timelineVars } from '../../../shared/timelineCss.ts';
+import { TIMELINE_CSS, timelineCssFor, timelineVars } from '../../../shared/timelineCss.ts';
 import type { Scheme } from '../../../shared/timelineCss.ts';
 import { todayDay } from './dates.ts';
 import { timelineDrawing } from './index.ts';
@@ -22,14 +22,15 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
  */
 export function standaloneTimeline(source: string, format: TimelineFormat, opts: StandaloneOptions = {}): StandaloneFile {
   const { svg, title, id } = timelineDrawing(source, opts.now ?? todayDay());
-  const css = `${TIMELINE_CSS}\n${timelineVars(opts.scheme ?? 'auto')}`;
+  const scheme = opts.scheme ?? 'auto';
 
   if (format === 'html') {
     const text = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="generator" content="Lore">
 <title>${esc(title || 'Timeline')}</title>
 <style>html,body{margin:0;padding:0;background:transparent}
-${css}
+${TIMELINE_CSS}
+${timelineVars(scheme)}
 body .timeline{margin:0}</style></head>
 <body><div class="timeline">${toHtml(svg)}</div></body></html>
 `;
@@ -37,6 +38,9 @@ body .timeline{margin:0}</style></head>
   }
 
   // The same drawing as an SVG document: the rules that read `.timeline` find a group that wraps everything.
+  // It may be opened outside a browser, so its style sheet has no custom properties: colours are written out.
+  // `auto` is the light colours with the dark ones under a media query, which only a browser applies.
+  const css = scheme === 'auto' ? `${timelineCssFor('light')}\n@media (prefers-color-scheme:dark){\n${timelineCssFor('dark')}\n}` : timelineCssFor(scheme);
   const style: Element = { type: 'element', tagName: 'style', properties: {}, children: [{ type: 'text', value: css }] };
   const group: Element = { type: 'element', tagName: 'g', properties: { className: ['timeline'] }, children: svg.children };
   const root: Element = { ...svg, children: [style, group] };

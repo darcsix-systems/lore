@@ -337,7 +337,7 @@ export function createApp(opts: AppOptions) {
     const scheme = c.req.query('scheme') ?? 'auto';
     if (format !== 'html' && format !== 'svg') throw new ExportError('format must be html or svg', 400);
     if (scheme !== 'auto' && scheme !== 'light' && scheme !== 'dark') throw new ExportError('scheme must be auto, light or dark', 400);
-    const out = await exportTimeline(repo.root, rel, c.req.query('n'), format, scheme, repo.name);
+    const out = await exportTimeline(repo.root, rel, c.req.query('n'), format, scheme, repo.name, c.req.query('key'));
     return new Response(out.text, { headers: {
       'Content-Type': out.contentType,
       'Content-Disposition': `attachment; filename="${out.filename}"`,

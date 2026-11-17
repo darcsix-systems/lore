@@ -30,8 +30,8 @@ export function addMonths(day: number, n: number): number {
   return toDay(ny, nm, Math.min(d, daysIn(ny, nm)));
 }
 
-/** The current day, in UTC. */
-export const todayDay = () => Math.floor(Date.now() / MS);
+/** Today's date on this computer's calendar, which is the one the person reads. (Days themselves are plain calendar days.) */
+export const todayDay = () => { const d = new Date(); return toDay(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
 
 /**
  * Reads a date. `2026-03-14` is a day, `2026-03` a month, `2026-Q2` a quarter and `2026` a year. A date that

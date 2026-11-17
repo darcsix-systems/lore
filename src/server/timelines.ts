@@ -3,18 +3,17 @@ import path from 'node:path';
 import { MAX_DOC_BYTES, docKind } from './kinds.ts';
 import { PathError, resolveSafe } from './paths.ts';
 import { newContext, renderDocument } from './render/index.ts';
-import { TimelineError } from './render/timeline/spec.ts';
-import { timelineDrawing } from './render/timeline/index.ts';
 import { standaloneTimeline, timelineFileName } from './render/timeline/standalone.ts';
 import type { Scheme, TimelineFormat } from './render/timeline/standalone.ts';
 
 /** A request the person can fix. `status` is the HTTP status the API uses. */
 export class ExportError extends Error {
-  readonly status: 400 | 404 | 413 | 422;
-  constructor(message: string, status: 400 | 404 | 413 | 422 = 422) { super(message); this.name = 'ExportError'; this.status = status; }
+  readonly status: 400 | 404 | 409 | 413 | 422;
+  constructor(message: string, status: 400 | 404 | 409 | 413 | 422 = 422) { super(message); this.name = 'ExportError'; this.status = status; }
 }
 
-export interface TimelineInfo { number: number; id: string; title: string; source: string; error?: string }
+/** One timeline of a document. `number` counts from 1; `key` identifies its text. */
+export interface TimelineInfo { number: number; id: string; title: string; key: string; source: string; error?: string }
 
 /**
  * Finds the timelines in a document by rendering it, so includes, nesting and every other rule are the viewer's own.
@@ -33,13 +32,8 @@ export async function listTimelines(root: string, relPath: string, repoId = 'exp
   const ctx = newContext(repoId, root, rel);
   ctx.timelines = [];
   await renderDocument(kind, await readFile(abs, 'utf8'), ctx);
-  const timelines = ctx.timelines.map(({ source }, i): TimelineInfo => {
-    try { const d = timelineDrawing(source); return { number: i + 1, id: d.id, title: d.title, source }; }
-    catch (e) {
-      if (!(e instanceof TimelineError)) throw e;
-      return { number: i + 1, id: '', title: '', source, error: e.message };
-    }
-  });
+  // The render has already read and drawn each one, so what it noted is used as it is.
+  const timelines = ctx.timelines.map((t, i): TimelineInfo => ({ number: i + 1, ...t }));
   return { rel, timelines };
 }
 
@@ -66,12 +60,27 @@ export function pickTimeline(timelines: TimelineInfo[], selector?: string): Time
   return found!;
 }
 
+/**
+ * The format of a saved timeline, from `--format` and the name given to `-o`. They must agree, and the name must say what
+ * the file is: a name like `chart.pdf` would otherwise get HTML in it without a word.
+ */
+export function chooseTimelineFormat(output: string | undefined, format: string | undefined): TimelineFormat {
+  const ext = output ? path.extname(output).toLowerCase() : '';
+  if (output && !['.html', '.htm', '.svg'].includes(ext)) throw new ExportError('A timeline is saved as .html, .htm or .svg: end the -o name with one of them.', 400);
+  if (format !== undefined && format !== 'html' && format !== 'svg') throw new ExportError('--format must be html or svg.', 400);
+  const chosen: TimelineFormat = (format as TimelineFormat | undefined) ?? (ext === '.svg' ? 'svg' : 'html');
+  if (output && (ext === '.svg') !== (chosen === 'svg')) throw new ExportError(`--format ${chosen} does not match the name ${path.basename(output)}.`, 400);
+  return chosen;
+}
+
 export interface TimelineExport { text: string; filename: string; contentType: string }
 
 /** Exports one timeline of a document as a standalone HTML page or SVG image. */
-export async function exportTimeline(root: string, relPath: string, selector: string | undefined, format: TimelineFormat, scheme: Scheme = 'auto', repoId = 'export'): Promise<TimelineExport> {
+export async function exportTimeline(root: string, relPath: string, selector: string | undefined, format: TimelineFormat, scheme: Scheme = 'auto', repoId = 'export', key?: string): Promise<TimelineExport> {
   const { rel, timelines } = await listTimelines(root, relPath, repoId);
   const t = pickTimeline(timelines, selector);
+  // The app names a timeline by its place in the page it drew. If the file has changed since, that place may hold another one.
+  if (key !== undefined && key !== t.key) throw new ExportError('The document has changed since this page was drawn, so that timeline may not be the one you chose. Reload the page and try again.', 409);
   const file = standaloneTimeline(t.source, format, { scheme });
   const base = path.posix.basename(rel).replace(/\.[^.]+$/, '');
   // Named by its id when that picks it out of the document, otherwise by its number.
