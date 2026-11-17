@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - **Timeline diagrams.** A `timeline` code block (Markdown) or `[source,timeline]` block (AsciiDoc) draws a Gantt-style bar whose stages are coloured separately, with milestone symbols and margins of error on dates. The axis can be set to days, weeks, months, quarters or years, with up to three rows of labels. The background is transparent and the colours suit dark themes. See [docs/timelines.md](docs/timelines.md).
 - **Save a timeline as a file.** Standalone HTML or SVG, from the strip over each timeline in the app or `lore export <file> --timeline <id|n>`. The files contain no script and make no network requests.
