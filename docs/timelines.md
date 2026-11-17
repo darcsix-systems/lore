@@ -148,6 +148,7 @@ rows:
 - **Two colours** (a list) ramp from the first to the second across the phase names of that type.
 - A colour is a **name** (`indigo`, `teal`, `amber`, `rose`, `green`, `violet`, `sky`, `slate`), a **number** 0 to 7 in that order, or **hex** such as `#0a8` or `#00aa88`.
 - **Defaults.** A type you do not list takes the next palette colour, in the order the types first appear. Phases with no type are coloured by name, as before. The same phase name has the same shade in every row of its type.
+- **Legend.** It lists the types (a ramp shows both its colours), not the phases, which are named on the bars. Phases with no type are listed by name.
 - A phase's own `type` beats its row's, and its own `color` beats both.
 
 ## Colours and backgrounds

@@ -67,6 +67,8 @@ export interface Timeline {
   today: number | null;
   axis: AxisSpec;
   rows: Row[];
+  /** The kinds of task in use, in order of first appearance, with the colour or two colours each is drawn from. */
+  types: Array<{ name: string; colors: string[] }>;
 }
 
 type Obj = Record<string, unknown>;
@@ -146,7 +148,7 @@ function parseTypes(raw: unknown): Map<string, string[]> {
  * `types`, else the next palette colour for each new type); the phases of a type that have different names get different
  * shades, and a name keeps its shade in every row. A phase with no type takes a palette colour by name, as before.
  */
-function paintPhases(rows: Row[], types: Map<string, string[]>) {
+function paintPhases(rows: Row[], types: Map<string, string[]>): Timeline['types'] {
   const typeOrder: string[] = [];
   const namesOf = new Map<string, string[]>();
   const plain: string[] = [];
@@ -169,6 +171,7 @@ function paintPhases(rows: Row[], types: Map<string, string[]>) {
       : (() => { const list = ramp.get(p.type)!; return list[namesOf.get(p.type)!.indexOf(p.name) % list.length]!; })();
     p.fill = paint.fill; p.on = paint.on;
   }
+  return typeOrder.map((name, i) => ({ name, colors: types.get(name) ?? [TIMELINE_PALETTE[i % PALETTE_SIZE]![0]] }));
 }
 
 /** A name for exporting. It cannot be only digits, because a number on the command line means a position. */
@@ -306,7 +309,7 @@ function build(raw: unknown, now: number): Timeline {
   if (rawRows.length > LIMITS.rows) throw fail(`A timeline can have at most ${LIMITS.rows} rows.`, 'rows');
   const types = parseTypes(raw.types);
   const rows = rawRows.map((r, i) => parseRow(r, i));
-  paintPhases(rows, types);
+  const usedTypes = paintPhases(rows, types);
 
   let range: Timeline['range'] = null;
   if (raw.range !== undefined) {
@@ -333,6 +336,6 @@ function build(raw: unknown, now: number): Timeline {
   return {
     title: raw.title === undefined ? '' : text(raw.title, 'title', 160),
     id: raw.id === undefined ? '' : timelineId(raw.id),
-    range, start, today, axis: parseAxis(raw.axis), rows,
+    range, start, today, axis: parseAxis(raw.axis), rows, types: usedTypes,
   };
 }

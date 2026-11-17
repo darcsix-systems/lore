@@ -27,7 +27,7 @@ export interface RowScene {
   /** A faint line across a row that has milestones but no phases. */
   track: boolean;
 }
-export interface LegendItem { x: number; y: number; kind: 'phase' | 'milestone' | 'margin'; fill: string; text: string }
+export interface LegendItem { x: number; y: number; kind: 'phase' | 'milestone' | 'margin'; fills: string[]; text: string }
 
 export interface Scene {
   width: number; height: number; barH: number;
@@ -169,7 +169,7 @@ export function layout(t: Timeline): Scene {
       const label = !gap ? null : textWidth(p.name, 11.5) <= room ? p.name : maxChars >= 4 ? `${p.name.slice(0, maxChars - 1)}…` : null;
       const margined = p.lo !== p.hi;
       if (margined) anyMargin = true;
-      if (!colorsUsed.some(c => c.name === p.name && c.fill === p.fill)) colorsUsed.push({ name: p.name, fill: p.fill });
+      if (p.type === null && !colorsUsed.some(c => c.name === p.name && c.fill === p.fill)) colorsUsed.push({ name: p.name, fill: p.fill });
       const tint = tints[k];
       return {
         x0: a, x1: b, fill: p.fill, on: p.on, name: p.name, label, labelX: gap ? (gap[0] + gap[1]) / 2 : (a + b) / 2,
@@ -198,10 +198,13 @@ export function layout(t: Timeline): Scene {
   const todayX = t.today !== null && t.today >= rs && t.today <= re ? xOf(t.today) : null;
   if (todayX !== null) y += 16;
 
-  // Legend: each distinct phase, then the symbols in use.
-  const legendDefs: Array<Omit<LegendItem, 'x' | 'y'>> = colorsUsed.map(c => ({ kind: 'phase' as const, fill: c.fill, text: c.name }));
-  if (anyMilestone) legendDefs.push({ kind: 'milestone', fill: '', text: 'Milestone' });
-  if (anyMargin) legendDefs.push({ kind: 'margin', fill: '', text: 'Date uncertainty' });
+  // Legend: each type, then each phase that has no type (the others are named on the bars), then the symbols in use.
+  const legendDefs: Array<Omit<LegendItem, 'x' | 'y'>> = [
+    ...t.types.map(ty => ({ kind: 'phase' as const, fills: ty.colors, text: ty.name })),
+    ...colorsUsed.map(c => ({ kind: 'phase' as const, fills: [c.fill], text: c.name })),
+  ];
+  if (anyMilestone) legendDefs.push({ kind: 'milestone', fills: [], text: 'Milestone' });
+  if (anyMargin) legendDefs.push({ kind: 'margin', fills: [], text: 'Date uncertainty' });
   const legend: LegendItem[] = [];
   let lx = x0, ly = y + 10;
   for (const d of legendDefs) {

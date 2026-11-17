@@ -127,6 +127,10 @@ describe('parsing', () => {
       expect(a!.fill).not.toBe(b!.fill);
       expect(c!.fill).toBe('#aabbcc');
     });
+    it('lists the types in the legend, and only the untyped phases by name', () => {
+      const t = parseTimeline('rows:\n  - start: 2026-01\n    type: hw\n    phases: [{ name: A, end: 2026-02 }, { name: B, end: 2026-03 }]\n  - start: 2026-01\n    phases: [{ name: Admin, end: 2026-02 }]', NOW);
+      expect(layout(t).legend.map(l => l.text)).toEqual(['hw', 'Admin']);
+    });
     it('refuses a colour it does not know', () => {
       expect(() => parseTimeline(`types: { hw: chartreuse }\n${rows('hw')}`, NOW)).toThrow(/not a colour/);
       expect(() => parseTimeline(`types: { hw: [red, green, blue] }\n${rows('hw')}`, NOW)).toThrow(/one colour, or two/);

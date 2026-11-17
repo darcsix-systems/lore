@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Timeline legend shows types.** Where phases have a type, the legend lists the types instead of every phase name; phases with no type are still listed by name.
 - **Timeline start date.** `start: 2026-03` at the top of a timeline begins the axis there. Tasks that began earlier are cut at the edge with an arrow, so a nearly finished long task no longer takes up the chart. Bars cut by `range` get the same arrows.
 - **Timeline types.** A row or phase can have a `type` (hardware, software, ...), and everything of one type is drawn in shades of one colour. Colours default to the palette and are set under `types:`, by name, number or hex; give two colours to ramp between them. See [docs/timelines.md](docs/timelines.md).
 - **Example specification.** `docs/examples/ethernet-mac-spec.md` is a worked technical specification for a fictional Ethernet MAC core, using tables, maths, code in four languages, ten Mermaid diagrams, eight timing diagrams, and three timelines. Open the project in Lore to read it, or export it to PDF.

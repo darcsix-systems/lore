@@ -132,7 +132,11 @@ export function drawScene(s: Scene, uid: string, label: string): Element {
 
   for (const l of s.legend) {
     const g: Element[] = [];
-    if (l.kind === 'phase') g.push(el('rect', { className: ['tl-seg'], fill: l.fill, x: n(l.x), y: n(l.y - 5), width: 12, height: 10, rx: 2.5 }));
+    if (l.kind === 'phase') {
+      // One colour is a plain swatch; two colours (a ramp) are shown side by side.
+      const w = 12 / l.fills.length;
+      l.fills.forEach((f, i) => g.push(el('rect', { className: ['tl-seg'], fill: f, x: n(l.x + i * w), y: n(l.y - 5), width: w, height: 10, rx: l.fills.length === 1 ? 2.5 : undefined })));
+    }
     else if (l.kind === 'milestone') g.push(el('polygon', { className: ['tl-ms'], points: `${n(l.x + 6)},${n(l.y - 6)} ${n(l.x + 12)},${n(l.y)} ${n(l.x + 6)},${n(l.y + 6)} ${n(l.x)},${n(l.y)}` }));
     else {
       g.push(el('rect', { className: ['tl-swatch-tint'], x: n(l.x), y: n(l.y - 5), width: 12, height: 10, rx: 2 }));
