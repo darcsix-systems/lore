@@ -1,4 +1,10 @@
 import { token } from './theme.ts';
+import { TIMELINE_PALETTE } from '../shared/timelineCss.ts';
+
+// Slices and bars take their colours from the palette timelines use, in an order that keeps neighbours apart.
+// (Left alone, Mermaid derives them from the surface colour, which is nearly black in a dark theme.)
+const CATEGORICAL = [0, 1, 3, 5, 4, 6, 7, 2].map(i => TIMELINE_PALETTE[i]![0]);
+
 
 let counter = 0;
 
@@ -25,6 +31,26 @@ export async function drawDiagrams(root: ShadowRoot, stillCurrent: () => boolean
       noteBkgColor: token('surface-2'),
       noteTextColor: token('text'),
       edgeLabelBackground: token('surface'),
+      // Pie charts: coloured slices, text that can be read against the page, and the page colour between slices.
+      ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`pie${i + 1}`, CATEGORICAL[i % CATEGORICAL.length]])),
+      pieTitleTextColor: token('text'),
+      pieLegendTextColor: token('text'),
+      pieSectionTextColor: '#ffffff',
+      pieStrokeColor: token('bg'),
+      pieOuterStrokeColor: token('border'),
+      pieOpacity: '1',
+      // Charts with axes.
+      xyChart: {
+        backgroundColor: 'transparent', titleColor: token('text'),
+        xAxisLabelColor: token('text'), xAxisTitleColor: token('text'), xAxisTickColor: token('text-muted'), xAxisLineColor: token('text-muted'),
+        yAxisLabelColor: token('text'), yAxisTitleColor: token('text'), yAxisTickColor: token('text-muted'), yAxisLineColor: token('text-muted'),
+        plotColorPalette: CATEGORICAL.join(','),
+      },
+      // Packet diagrams: boxes in the surface colour, with the bit numbers and labels in the text colour.
+      packet: {
+        blockFillColor: token('surface-2'), blockStrokeColor: token('accent'), labelColor: token('text'),
+        startByteColor: token('text-muted'), endByteColor: token('text-muted'), titleColor: token('text'),
+      },
     },
   });
   for (const block of blocks) {

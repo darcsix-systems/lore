@@ -67,6 +67,21 @@ async function extract(bytes: Uint8Array): Promise<Extract> {
 // setup waits for fonts first, a loaded machine can fire the load event in between, and the diagram is then drawn with
 // the library's default theme and font while our own run() finds nothing to do. That made PDFs differ from run to run.
 // It only shows under load, so the order is checked in the page itself.
+describe('the contents of a document with footnotes', () => {
+  const page = (headings: Array<{ id: string; text: string; level: number }>) => buildPage({
+    title: 'T', html: '<h2 id="a">A</h2>', headings, team: NO_TEAM,
+    prov: { repo: 'r', path: 'a.md', commit: 'a'.repeat(40), branch: 'main', tag: '', status: 'clean' },
+  });
+  it('leaves out the hidden "Footnotes" heading, which has nowhere to point to', () => {
+    const html = page([{ id: 'a', text: 'A', level: 2 }, { id: 'footnote-label', text: 'Footnotes', level: 2 }]);
+    expect(html).toContain('href="#a"');
+    expect(html).not.toContain('footnote-label');
+  });
+  it('still lists a heading that the author called Footnotes', () => {
+    expect(page([{ id: 'footnotes', text: 'Footnotes', level: 2 }])).toContain('href="#footnotes"');
+  });
+});
+
 describe('the PDF page script', () => {
   const page = buildPage({
     title: 'T', html: '<pre class="mermaid">flowchart LR\n  A --> B</pre>', headings: [], team: NO_TEAM,
@@ -80,6 +95,18 @@ describe('the PDF page script', () => {
   it('leaves only the fonts and run() to the part that waits', () => {
     expect(body).not.toContain('mermaid.initialize');
     expect(body).toMatch(/document\.fonts\.load[\s\S]*mermaid\.run\(\)/);
+  });
+});
+
+suite('a document with a footnote', () => {
+  it('exports, with the note at the end and not in the contents', async () => {
+    const root = makeRepo({ 'a.md': '# Notes\n\nA claim.[^1]\n\n## Second part\n\nMore text.\n\n[^1]: The source of the claim.\n' });
+    const out = await run(root, 'a.md');
+    const x = await extract(out.bytes);
+    expect(x.text).toContain('The source of the claim.');
+    expect(x.text).toContain('Contents');
+    expect(x.text).toContain('Second part');
+    expect(x.text).not.toMatch(/Footnotes/);          // the heading is hidden in print, and so is its place in the contents
   });
 });
 

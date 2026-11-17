@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed:** a Markdown document with a footnote could not be exported to PDF ("The PDF has no destination for the heading footnote-label"). The hidden "Footnotes" heading is now left out of the contents.
+- **Fixed:** Mermaid pie charts, bar charts and packet diagrams were close to unreadable in dark themes: near-black slices, cream bars, and black text on a dark page. They now use the same palette as timelines, and text in the page's colours.
+
 ## 0.3.0
 
 - **Timeline diagrams.** A `timeline` code block (Markdown) or `[source,timeline]` block (AsciiDoc) draws a Gantt-style bar whose stages are coloured separately, with milestone symbols and margins of error on dates. The axis can be set to days, weeks, months, quarters or years, with up to three rows of labels. The background is transparent and the colours suit dark themes. See [docs/timelines.md](docs/timelines.md).

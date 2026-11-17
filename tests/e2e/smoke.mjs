@@ -19,6 +19,7 @@ const repo = path.join(dir, 'sample-docs');
 cpSync(path.join(root, 'tests/fixtures/sample-docs'), repo, { recursive: true });
 writeFileSync(path.join(repo, 'xss.md'), '# XSS probe\n\n<script>window.__pwned = 1</script>\n<img src=x onerror="window.__pwned = 2">\n<a href="javascript:window.__pwned=3" id="evil">click</a>\n<iframe src="javascript:window.__pwned=4"></iframe>\n');
 writeFileSync(path.join(repo, 'roadmap.md'), '# Roadmap\n\nSchedule overview.\n\n```timeline\nid: roadmap\ntitle: Product roadmap\ntoday: 2026-06-15\naxis: { labels: [month, quarter, year] }\nrows:\n  - label: Chip X\n    start: 2026-01-05\n    phases:\n      - { name: Development, end: 2026-09-30, margin: 2w }\n      - { name: Manufacture, duration: 4m, margin: -1w/+3w }\n    milestones:\n      - { name: Tape-out, date: 2026-09-30, margin: 1w, symbol: flag }\n```\n');
+writeFileSync(path.join(repo, 'charts.md'), '# Charts\n\n```mermaid\npie showData\n  title Area\n  "A" : 40\n  "B" : 30\n  "C" : 20\n  "D" : 10\n```\n\n```mermaid\nxychart-beta\n  title "Rate"\n  x-axis [a, b, c]\n  y-axis "n" 0 --> 10\n  bar [3, 6, 9]\n```\n\n```mermaid\npacket-beta\ntitle Header\n0-15: "Source"\n16-31: "Destination"\n```\n');
 writeFileSync(path.join(repo, 'roadmap-broken.md'), '# Broken roadmap\n\n```timeline\nrows:\n  - phasez: []\n```\n');
 git(repo, 'init', '-q', '-b', 'main'); git(repo, 'add', '-A'); git(repo, 'commit', '-q', '-m', 'sample'); git(repo, 'tag', 'v2.1');
 
@@ -325,6 +326,21 @@ try {
   check('a mistake in a timeline is shown above its source, with no export strip', await shadow(r => /Timeline error: Unknown key "phasez"/.test(r.querySelector('.diagram-error')?.textContent ?? '') && !r.querySelector('.timeline-tools') && !!r.querySelector('.timeline-failed pre')));
   check('exporting left the docs repo as it was (timelines)', execFileSync('git', ['-C', repo, 'status', '--porcelain']).toString().trim() === '');
   await cdp.detach();
+
+  // Mermaid pie, bar and packet diagrams get colours that show on the page, in a dark theme.
+  await page.goto(`${origin}/view/sample-docs/charts.md`, { waitUntil: 'networkidle2' });
+  await page.waitForFunction(() => { const r = document.querySelector('.doc-host')?.shadowRoot; const p = r ? [...r.querySelectorAll('pre.mermaid')] : []; return p.length === 3 && p.every(x => x.classList.contains('rendered') || x.classList.contains('failed')); }, { timeout: 60000 });
+  const charts = await shadow(r => {
+    const light = c => { const m = /rgb\((\d+), (\d+), (\d+)/.exec(c); return m ? Math.max(+m[1], +m[2], +m[3]) : 0; };
+    const fills = [...r.querySelectorAll('path.pieCircle')].map(e => getComputedStyle(e).fill);
+    const pk = [...r.querySelectorAll('pre.mermaid.rendered')].find(p => /packet/.test(p.dataset.source ?? ''));
+    const bars = [...r.querySelectorAll('g.bar-plot-0 rect')].map(e => e.getAttribute('fill'));
+    return { failed: r.querySelectorAll('pre.mermaid.failed').length, slices: fills.length, distinct: new Set(fills).size, dimmest: Math.min(...fills.map(light)),
+      bars: bars.length, barColour: bars[0], packetText: Math.min(...[...pk.querySelectorAll('text')].map(t => light(getComputedStyle(t).fill))) };
+  });
+  check('pie, bar and packet diagrams are drawn', charts.failed === 0 && charts.slices === 4 && charts.bars === 3, JSON.stringify(charts));
+  check('pie slices are told apart and none is nearly black on the dark page', charts.distinct === 4 && charts.dimmest > 80, JSON.stringify(charts));
+  check('bars use a palette colour, and packet labels are light text on the dark page', charts.barColour === '#5862e1' && charts.packetText > 120, JSON.stringify(charts));
 
   // Multi-repo: temporary, kept, and team repos; not-cloned hints; links between repos.
   const mk = (name, files) => {

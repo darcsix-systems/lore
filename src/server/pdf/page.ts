@@ -45,7 +45,11 @@ function withoutTitleHeading(html: string, title: string, headings: Heading[]) {
   return first && first.text === title ? html.replace(/<h1[^>]*>[\s\S]*?<\/h1>/, '') : html;
 }
 
-export function tocHeadings(headings: Heading[]) { return headings.filter(h => h.level === 2 || h.level === 3); }
+/**
+ * The headings listed on the contents page. The "Footnotes" heading that a document with footnotes gets is a label for
+ * screen readers, hidden in the PDF (see official.css), so it has no place on the page to point to and is left out.
+ */
+export function tocHeadings(headings: Heading[]) { return headings.filter(h => (h.level === 2 || h.level === 3) && h.id !== 'footnote-label'); }
 
 /** The whole document as one HTML page in the official style. Scripts here are ours; document content was sanitised earlier. */
 export function buildPage({ title, html, headings, prov, team, pages }: PageInput): string {
