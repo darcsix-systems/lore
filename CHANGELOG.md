@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Example specification.** `docs/examples/ethernet-mac-spec.md` is a worked technical specification for a fictional Ethernet MAC core, using tables, maths, code in four languages, ten Mermaid diagrams, eight timing diagrams, and three timelines. Open the project in Lore to read it, or export it to PDF.
 - **Fixed:** a Markdown document with a footnote could not be exported to PDF ("The PDF has no destination for the heading footnote-label"). The hidden "Footnotes" heading is now left out of the contents.
 - **Fixed:** Mermaid pie charts, bar charts and packet diagrams were close to unreadable in dark themes: near-black slices, cream bars, and black text on a dark page. They now use the same palette as timelines, and text in the page's colours.
 

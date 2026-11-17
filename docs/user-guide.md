@@ -45,7 +45,7 @@ Names cannot start with a dot, contain characters such as `: * ? " < > | \`, use
 
 ## Timelines
 
-A `timeline` code block draws a bar chart of stages, milestones and margins of error, with a transparent background that suits dark themes. Hover one to save it as a standalone HTML or SVG file. [Timelines](timelines.md) has the format and the command line.
+A `timeline` code block draws a bar chart of stages, milestones and margins of error, with a transparent background that suits dark themes. Hover one to save it as a standalone HTML or SVG file. [Timelines](timelines.md) has the format and the command line. For a whole document that uses them, with timing diagrams, block diagrams, tables, maths and code, see the [example specification](examples/ethernet-mac-spec.md).
 
 ## Several repositories
 

@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 906 322" width="906" height="322" role="img" aria-labelledby="t d">
+<title id="t">Reset: asynchronous assertion, synchronous release</title><desc id="d">The reset input can assert at any time and clears the synchroniser at once. It is released only on a clock edge, two cycles after arst_n goes high, and mac_ready follows two cycles later.</desc>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#b45309"/></marker></defs>
+<g font-family="system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif" font-size="12">
+<rect x="130.0" y="26" width="118.8" height="248" fill="#fde68a" opacity=".38"/>
+<rect x="248.8" y="26" width="57.2" height="248" fill="#bbf7d0" opacity=".38"/>
+<rect x="552.4" y="26" width="118.8" height="248" fill="#fecdd3" opacity=".38"/>
+<line x1="130.0" y1="24" x2="130.0" y2="274" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="152.0" y="18" text-anchor="middle" fill="#64748b" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">0</text>
+<line x1="174.0" y1="24" x2="174.0" y2="274" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="196.0" y="18" text-anchor="middle" fill="#64748b" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">1</text>
+<line x1="218.0" y1="24" x2="218.0" y2="274" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="240.0" y="18" text-anchor="middle" fill="#64748b" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">2</text>
+<line x1="262.0" y1="24" x2="262.0" y2="274" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="284.0" y="18" text-anchor="middle" fill="#64748b" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">3</text>
+<line x1="306.0" y1="24" x2="306.0" y2="274" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="328.0" y="18" text-anchor="middle" fill="#64748b" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">4</text>
+<line x1="350.0" y1="24" x2="350.0" y2="274" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="372.0" y="18" text-anchor="middle" fill="#64748b" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">5</text>
+<line x1="394.0" y1="24" x2="394.0" y2="274" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="416.0" y="18" text-anchor="middle" fill="#64748b" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">6</text>
+<line x1="438.0" y1="24" x2="438.0" y2="274" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="460.0" y="18" text-anchor="middle" fill="#64748b" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">7</text>
+<line x1="482.0" y1="24" x2="482.0" y2="274" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="504.0" y="18" text-anchor="middle" fill="#64748b" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">8</text>
+<line x1="526.0" y1="24" x2="526.0" y2="274" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="548.0" y="18" text-anchor="middle" fill="#64748b" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">9</text>
+<line x1="570.0" y1="24" x2="570.0" y2="274" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="592.0" y="18" text-anchor="middle" fill="#64748b" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">10</text>
+<line x1="614.0" y1="24" x2="614.0" y2="274" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="636.0" y="18" text-anchor="middle" fill="#64748b" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">11</text>
+<line x1="658.0" y1="24" x2="658.0" y2="274" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="680.0" y="18" text-anchor="middle" fill="#64748b" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">12</text>
+<line x1="702.0" y1="24" x2="702.0" y2="274" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="724.0" y="18" text-anchor="middle" fill="#64748b" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">13</text>
+<line x1="746.0" y1="24" x2="746.0" y2="274" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="768.0" y="18" text-anchor="middle" fill="#64748b" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">14</text>
+<line x1="790.0" y1="24" x2="790.0" y2="274" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="812.0" y="18" text-anchor="middle" fill="#64748b" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">15</text>
+<line x1="834.0" y1="24" x2="834.0" y2="274" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="856.0" y="18" text-anchor="middle" fill="#64748b" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">16</text>
+<line x1="878.0" y1="24" x2="878.0" y2="274" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="118" y="57.0" text-anchor="end" fill="#1e293b" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="12.5">pll_lock</text>
+<path d="M130.0 63.0 H162.1 L164.1 43.0 H878.0" fill="none" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="118" y="97.0" text-anchor="end" fill="#1e293b" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="12.5">ref_clk</text>
+<path d="M130.0 83.0 H152.0 V103.0 H174.0 V83.0 H196.0 V103.0 H218.0 V83.0 H240.0 V103.0 H262.0 V83.0 H284.0 V103.0 H306.0 V83.0 H328.0 V103.0 H350.0 V83.0 H372.0 V103.0 H394.0 V83.0 H416.0 V103.0 H438.0 V83.0 H460.0 V103.0 H482.0 V83.0 H504.0 V103.0 H526.0 V83.0 H548.0 V103.0 H570.0 V83.0 H592.0 V103.0 H614.0 V83.0 H636.0 V103.0 H658.0 V83.0 H680.0 V103.0 H702.0 V83.0 H724.0 V103.0 H746.0 V83.0 H768.0 V103.0 H790.0 V83.0 H812.0 V103.0 H834.0 V83.0 H856.0 V103.0 H878.0 V83.0 H878.0" fill="none" stroke="#0f766e" stroke-width="1.8" stroke-linejoin="miter"/>
+<text x="118" y="137.0" text-anchor="end" fill="#1e293b" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="12.5">arst_n</text>
+<path d="M130.0 143.0 H252.3 L254.3 123.0 H555.9 L557.9 143.0 H674.7 L676.7 123.0 H878.0" fill="none" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="118" y="177.0" text-anchor="end" fill="#1e293b" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="12.5">rst_q1</text>
+<path d="M130.0 183.0 H265.5 L267.5 163.0 H562.5 L564.5 183.0 H705.5 L707.5 163.0 H878.0" fill="none" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="118" y="217.0" text-anchor="end" fill="#1e293b" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="12.5">rst_n_sync</text>
+<path d="M130.0 223.0 H309.5 L311.5 203.0 H569.1 L571.1 223.0 H749.5 L751.5 203.0 H878.0" fill="none" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="118" y="257.0" text-anchor="end" fill="#1e293b" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="12.5">mac_ready</text>
+<path d="M130.0 263.0 H397.5 L399.5 243.0 H575.7 L577.7 263.0 H837.5 L839.5 243.0 H878.0" fill="none" stroke="#1d4ed8" stroke-width="1.8"/>
+<path d="M132.0 282 V286 H246.8 V282" fill="none" stroke="#64748b" stroke-width="1"/>
+<text x="189.4" y="300" text-anchor="middle" fill="#1e293b" font-size="11.5">in reset</text>
+<path d="M250.8 282 V286 H304.0 V282" fill="none" stroke="#64748b" stroke-width="1"/>
+<text x="277.4" y="300" text-anchor="middle" fill="#1e293b" font-size="11.5">release: 2 cycles</text>
+<path d="M554.4 282 V286 H669.2 V282" fill="none" stroke="#64748b" stroke-width="1"/>
+<text x="611.8" y="300" text-anchor="middle" fill="#1e293b" font-size="11.5">async assertion</text>
+</g></svg>
