@@ -77,7 +77,8 @@ Unknown keys are an error, so a typo is caught instead of ignored.
 
 | Key | Meaning |
 |---|---|
-| `name`, `date` | Required. |
+| `name` | Required. |
+| `date` or `after` | Exactly one. `after` is the name of a phase in the same row: the milestone sits at the end of it, so you need not work out the date, and it moves with the phase. |
 | `symbol` | `diamond` (the default), `circle`, `triangle`, `flag` or `star`. |
 | `margin` | How uncertain the date is. |
 | `color` | A palette number 0 to 7 (below). Milestones are white by default. |

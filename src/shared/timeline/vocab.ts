@@ -59,6 +59,7 @@ export const KEYS = {
   milestone: [
     { word: 'name', doc: 'Shown above the bar.' },
     { word: 'date', doc: 'When it happens: 2026-03-14, 2026-03, 2026-Q2 or 2026.' },
+    { word: 'after', doc: 'Instead of date: the name of a phase in this row. The milestone sits at the end of that phase, so a change to the phase moves it.' },
     { word: 'margin', doc: 'How uncertain the date is: 2w, or -1w/+3w for early/late. Drawn as an error bar.' },
     { word: 'symbol', doc: 'diamond (default), circle, triangle, flag or star.' },
     { word: 'color', doc: 'A palette colour, 0 to 7. Milestones are white by default.' },

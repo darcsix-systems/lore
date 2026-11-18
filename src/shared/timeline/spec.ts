@@ -248,7 +248,13 @@ function parseRow(raw: unknown, i: number): Row {
     const ma = `${at}.milestones[${j}]`;
     if (!isObj(m)) throw fail(`${ma} must be a set of settings (name, date, ...).`, ma);
     only(m, keyNames('milestone'), ma);
-    const d = date(m.date, 'start', `${ma}.date`);
+    if ((m.date === undefined) === (m.after === undefined)) throw fail(`${ma} needs exactly one of "date" or "after" (the name of a phase in this row, to sit at its end).`, ma);
+    let d: number;
+    if (m.after !== undefined) {
+      const target = typeof m.after === 'string' ? phases.find(p => p.name === m.after) : undefined;
+      if (!target) throw fail(`${ma}.after: ${phases.length ? `"${String(m.after)}" is not a phase of this row. Its phases are: ${phases.map(p => p.name).join(', ')}.` : 'this row has no phases to follow.'}`, `${ma}.after`);
+      d = target.end;
+    } else d = date(m.date, 'start', `${ma}.date`);
     let lo = d, hi = d;
     if (m.margin !== undefined) { const mm = margin(m.margin, `${ma}.margin`); lo = shift(d, mm.early, -1); hi = shift(d, mm.late, 1); }
     milestones.push({

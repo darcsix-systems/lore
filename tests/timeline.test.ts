@@ -106,6 +106,18 @@ describe('parsing', () => {
       expect(html).not.toContain('>2025<');
     });
   });
+  describe('after', () => {
+    const src = (ms: string) => `rows:\n  - start: 2026-01-05\n    phases: [{ name: Build, duration: 34w }, { name: Test, duration: 6w }]\n    milestones: [${ms}]`;
+    it('puts a milestone at the end of a named phase', () => {
+      const t = parseTimeline(src('{ name: Done, after: Build }'), NOW);
+      expect(t.rows[0]!.milestones[0]!.date).toBe(t.rows[0]!.phases[0]!.end);
+    });
+    it('refuses both or neither of date and after, and an unknown phase', () => {
+      expect(() => parseTimeline(src('{ name: M }'), NOW)).toThrow(/exactly one of "date" or "after"/);
+      expect(() => parseTimeline(src('{ name: M, date: 2026-02, after: Build }'), NOW)).toThrow(/exactly one/);
+      expect(() => parseTimeline(src('{ name: M, after: Nope }'), NOW)).toThrow(/Its phases are: Build, Test/);
+    });
+  });
   describe('types', () => {
     const rows = (type: string) => `rows:\n  - start: 2026-01\n    type: ${type}\n    phases: [{ name: A, end: 2026-02 }, { name: B, end: 2026-03 }, { name: C, end: 2026-04 }]`;
     it('gives the phases of one type shades of one colour, darkest first', () => {
