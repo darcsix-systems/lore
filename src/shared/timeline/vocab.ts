@@ -48,7 +48,8 @@ export const KEYS = {
     { word: 'milestones', doc: 'Symbols placed on the bar.' },
   ],
   phase: [
-    { word: 'name', doc: 'Shown in the bar and the legend. The same name has the same colour in every row.' },
+    { word: 'name', doc: 'Shown on the bar, and can be long and descriptive. The same name has the same colour in every row of its type.' },
+    { word: 'id', doc: 'A short token for this phase, such as dev. A milestone can sit at its end with after: dev. Unique within the row.' },
     { word: 'start', doc: 'Optional. Defaults to the end of the previous phase. Set it to leave a gap.' },
     { word: 'end', doc: 'When the phase ends. A month, quarter or year means the end of it.' },
     { word: 'duration', doc: 'Instead of end: 10d, 6w, 4m or 2y.' },
@@ -59,7 +60,7 @@ export const KEYS = {
   milestone: [
     { word: 'name', doc: 'Shown above the bar.' },
     { word: 'date', doc: 'When it happens: 2026-03-14, 2026-03, 2026-Q2 or 2026.' },
-    { word: 'after', doc: 'Instead of date: the name of a phase in this row. The milestone sits at the end of that phase, so a change to the phase moves it.' },
+    { word: 'after', doc: 'Instead of date: the id (or name) of a phase in this row. The milestone sits at the end of that phase, so a change to the phase moves it.' },
     { word: 'margin', doc: 'How uncertain the date is: 2w, or -1w/+3w for early/late. Drawn as an error bar.' },
     { word: 'symbol', doc: 'diamond (default), circle, triangle, flag or star.' },
     { word: 'color', doc: 'A palette colour, 0 to 7. Milestones are white by default.' },

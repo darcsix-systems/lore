@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Phase ids.** A phase can have a short `id` besides its descriptive `name`; a milestone's `after` finds a phase by id (or name).
 - **Milestones can follow a phase.** `after: Build` puts a milestone at the end of that phase in its row, instead of a `date`.
 - **Timeline legend shows types.** Where phases have a type, the legend lists the types instead of every phase name; phases with no type are still listed by name.
 - **Timeline start date.** `start: 2026-03` at the top of a timeline begins the axis there. Tasks that began earlier are cut at the edge with an arrow, so a nearly finished long task no longer takes up the chart. Bars cut by `range` get the same arrows.

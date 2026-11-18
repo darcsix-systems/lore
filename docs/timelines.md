@@ -66,7 +66,8 @@ Unknown keys are an error, so a typo is caught instead of ignored.
 
 | Key | Meaning |
 |---|---|
-| `name` | Shown inside the bar and in the legend. The same name has the same colour in every row. |
+| `name` | Shown on the bar. It can be long and descriptive. |
+| `id` | Optional short token (letters, digits, `-`, `_`; unique in the row) that a milestone's `after` can use instead of the long name. |
 | `start` | Optional. Defaults to the end of the previous phase, or the row's `start`. Set it to leave a gap. |
 | `end` or `duration` | Exactly one. A duration is `10d`, `6w`, `4m` or `2y` (months and years are calendar months). |
 | `margin` | How uncertain the **end** is (below). |
@@ -78,7 +79,7 @@ Unknown keys are an error, so a typo is caught instead of ignored.
 | Key | Meaning |
 |---|---|
 | `name` | Required. |
-| `date` or `after` | Exactly one. `after` is the name of a phase in the same row: the milestone sits at the end of it, so you need not work out the date, and it moves with the phase. |
+| `date` or `after` | Exactly one. `after` is the `id` (or the name) of a phase in the same row: the milestone sits at the end of it, so you need not work out the date, and it moves with the phase. |
 | `symbol` | `diamond` (the default), `circle`, `triangle`, `flag` or `star`. |
 | `margin` | How uncertain the date is. |
 | `color` | A palette number 0 to 7 (below). Milestones are white by default. |

@@ -112,10 +112,20 @@ describe('parsing', () => {
       const t = parseTimeline(src('{ name: Done, after: Build }'), NOW);
       expect(t.rows[0]!.milestones[0]!.date).toBe(t.rows[0]!.phases[0]!.end);
     });
+    it('finds a phase by its id, which wins over a name, and keeps the long name for display', () => {
+      const t = parseTimeline('rows:\n  - start: 2026-01-05\n    phases: [{ name: Silicon build and bring-up, id: si, duration: 34w }, { name: si, duration: 2w }]\n    milestones: [{ name: M, after: si }]', NOW);
+      expect(t.rows[0]!.milestones[0]!.date).toBe(t.rows[0]!.phases[0]!.end);
+      expect(t.rows[0]!.phases[0]!.name).toBe('Silicon build and bring-up');
+    });
+    it('refuses a bad or repeated id', () => {
+      const rows = (a: string, b: string) => `rows:\n  - start: 2026-01\n    phases: [{ name: A, id: ${a}, end: 2026-02 }, { name: B, id: ${b}, end: 2026-03 }]`;
+      expect(() => parseTimeline(rows('x', 'x'), NOW)).toThrow(/already used/);
+      expect(() => parseTimeline(rows('"1a"', 'y'), NOW)).toThrow(/short token/);
+    });
     it('refuses both or neither of date and after, and an unknown phase', () => {
       expect(() => parseTimeline(src('{ name: M }'), NOW)).toThrow(/exactly one of "date" or "after"/);
       expect(() => parseTimeline(src('{ name: M, date: 2026-02, after: Build }'), NOW)).toThrow(/exactly one/);
-      expect(() => parseTimeline(src('{ name: M, after: Nope }'), NOW)).toThrow(/Its phases are: Build, Test/);
+      expect(() => parseTimeline(src('{ name: M, after: Nope }'), NOW)).toThrow(/Use an id or name: Build, Test/);
     });
   });
   describe('types', () => {

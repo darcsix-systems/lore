@@ -39,7 +39,10 @@ export const LIMITS = { bytes: 64 * 1024, rows: 40, phases: 24, milestones: 40, 
 
 /** One stage of a bar. `lo` and `hi` bound where its end may fall; they equal `end` when there is no margin. */
 export interface Phase {
-  name: string; start: number; end: number; lo: number; hi: number;
+  name: string;
+  /** A short token to refer to the phase by (`after`), or null. */
+  id: string | null;
+  start: number; end: number; lo: number; hi: number;
   /** The kind of task, from the phase or its row; null when neither says. */
   type: string | null;
   /** The bar's colour as `#rrggbb`, and the text colour that reads on it. */
@@ -229,6 +232,12 @@ function parseRow(raw: unknown, i: number): Row {
     if (end <= start) throw fail(`${pa} ("${name}") ends before it starts.`, pa);
     let lo = end, hi = end;
     if (p.margin !== undefined) { const m = margin(p.margin, `${pa}.margin`); lo = shift(end, m.early, -1); hi = shift(end, m.late, 1); }
+    let id: string | null = null;
+    if (p.id !== undefined) {
+      id = text(p.id, `${pa}.id`, 30);
+      if (!/^[A-Za-z][\w-]*$/.test(id)) throw fail(`${pa}.id "${id}" must be a short token: letters, digits, "-" or "_", starting with a letter.`, `${pa}.id`);
+      if (phases.some(q => q.id === id)) throw fail(`${pa}.id "${id}" is already used by another phase in this row.`, `${pa}.id`);
+    }
     const type = p.type === undefined ? rowType : text(p.type, `${pa}.type`, 60);
     let fill = '', on = '';
     if (p.color !== undefined) {
@@ -236,7 +245,7 @@ function parseRow(raw: unknown, i: number): Row {
       if (!c) throw fail(`${pa}.color: "${String(p.color)}" is not a colour. Use a name (${PALETTE_NAMES.join(', ')}), a number 0 to ${PALETTE_SIZE - 1}, or hex like #0a8.`, `${pa}.color`);
       ({ fill, on } = paintOf(c));
     }
-    phases.push({ name, start, end, lo, hi, type, fill, on });
+    phases.push({ name, id, start, end, lo, hi, type, fill, on });
     cursor = end;
   });
 
@@ -248,11 +257,11 @@ function parseRow(raw: unknown, i: number): Row {
     const ma = `${at}.milestones[${j}]`;
     if (!isObj(m)) throw fail(`${ma} must be a set of settings (name, date, ...).`, ma);
     only(m, keyNames('milestone'), ma);
-    if ((m.date === undefined) === (m.after === undefined)) throw fail(`${ma} needs exactly one of "date" or "after" (the name of a phase in this row, to sit at its end).`, ma);
+    if ((m.date === undefined) === (m.after === undefined)) throw fail(`${ma} needs exactly one of "date" or "after" (the id or name of a phase in this row, to sit at its end).`, ma);
     let d: number;
     if (m.after !== undefined) {
-      const target = typeof m.after === 'string' ? phases.find(p => p.name === m.after) : undefined;
-      if (!target) throw fail(`${ma}.after: ${phases.length ? `"${String(m.after)}" is not a phase of this row. Its phases are: ${phases.map(p => p.name).join(', ')}.` : 'this row has no phases to follow.'}`, `${ma}.after`);
+      const target = typeof m.after === 'string' ? phases.find(p => p.id === m.after) ?? phases.find(p => p.name === m.after) : undefined;
+      if (!target) throw fail(`${ma}.after: ${phases.length ? `"${String(m.after)}" is not a phase of this row. Use an id or name: ${phases.map(p => p.id ?? p.name).join(', ')}.` : 'this row has no phases to follow.'}`, `${ma}.after`);
       d = target.end;
     } else d = date(m.date, 'start', `${ma}.date`);
     let lo = d, hi = d;
