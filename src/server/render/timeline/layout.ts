@@ -61,18 +61,21 @@ function widestGap(a: number, b: number, covered: Array<[number, number]>): [num
   return gaps.reduce<[number, number] | null>((best, g) => (!best || g[1] - g[0] > best[1] - best[0] ? g : best), null);
 }
 
+/** A phase of no length (0d) is not drawn; it exists to hold a colour, a type and an id. */
+const drawn = (p: { start: number; end: number }) => p.end > p.start;
+
 export function layout(t: Timeline): Scene {
   // The extent of what is drawn, including the margins.
   let min = Infinity, max = -Infinity;
   for (const r of t.rows) {
-    for (const p of r.phases) { min = Math.min(min, p.start, p.lo); max = Math.max(max, p.end, p.hi); }
+    for (const p of r.phases.filter(drawn)) { min = Math.min(min, p.start, p.lo); max = Math.max(max, p.end, p.hi); }
     for (const m of r.milestones) { min = Math.min(min, m.lo); max = Math.max(max, m.hi); }
   }
   // With a start date, work before it does not count towards the extent.
   if (t.start !== null) {
     max = -Infinity;
     for (const r of t.rows) {
-      for (const p of r.phases) if (p.end > t.start) max = Math.max(max, p.end, p.hi);
+      for (const p of r.phases.filter(drawn)) if (p.end > t.start) max = Math.max(max, p.end, p.hi);
       for (const m of r.milestones) if (m.hi >= t.start) max = Math.max(max, m.hi);
     }
     min = t.start;
@@ -127,6 +130,7 @@ export function layout(t: Timeline): Scene {
   if (spacing >= 6) for (const s of fineStarts) grid.push({ x: xOf(s), major: floorTo(s, majorUnit, ws) === s && majorUnit !== fine });
 
   // Rows.
+  const typesShown = new Set<string>();
   const colorsUsed: Array<{ name: string; fill: string }> = [];
   let anyMilestone = false, anyMargin = false;
   const rows: RowScene[] = [];
@@ -153,7 +157,7 @@ export function layout(t: Timeline): Scene {
 
     const clampedMs = placed.map(({ m, x }) => ({ x, lo: clampX(xOf(m.lo)), hi: clampX(xOf(m.hi)), margined: m.lo !== m.hi }));
     // Places a phase label in the widest stretch of its segment that nothing else is drawn over.
-    const visible = r.phases.filter(p => p.end > rs && p.start < re);
+    const visible = r.phases.filter(p => drawn(p) && p.end > rs && p.start < re);
     const tints = visible.map(p => (p.lo !== p.hi ? ([clampX(xOf(p.lo)), clampX(xOf(p.hi))] as [number, number]) : null));
     const occupied: Array<[number, number]> = [
       ...visible.flatMap(p => [...(p.start < rs ? [[x0, x0 + 16] as [number, number]] : []), ...(p.end > re ? [[x1 - 16, x1] as [number, number]] : [])]),
@@ -169,6 +173,7 @@ export function layout(t: Timeline): Scene {
       const label = !gap ? null : textWidth(p.name, 11.5) <= room ? p.name : maxChars >= 4 ? `${p.name.slice(0, maxChars - 1)}…` : null;
       const margined = p.lo !== p.hi;
       if (margined) anyMargin = true;
+      if (p.type !== null) typesShown.add(p.type);
       if (p.type === null && !colorsUsed.some(c => c.name === p.name && c.fill === p.fill)) colorsUsed.push({ name: p.name, fill: p.fill });
       const tint = tints[k];
       return {
@@ -200,7 +205,7 @@ export function layout(t: Timeline): Scene {
 
   // Legend: each type, then each phase that has no type (the others are named on the bars), then the symbols in use.
   const legendDefs: Array<Omit<LegendItem, 'x' | 'y'>> = [
-    ...t.types.map(ty => ({ kind: 'phase' as const, fills: ty.colors, text: ty.name })),
+    ...t.types.filter(ty => typesShown.has(ty.name)).map(ty => ({ kind: 'phase' as const, fills: ty.colors, text: ty.name })),
     ...colorsUsed.map(c => ({ kind: 'phase' as const, fills: [c.fill], text: c.name })),
   ];
   if (anyMilestone) legendDefs.push({ kind: 'milestone', fills: [], text: 'Milestone' });
@@ -216,7 +221,7 @@ export function layout(t: Timeline): Scene {
   const height = legend.length ? ly + 22 : y + 6;
 
   const summary = t.rows.map(r => {
-    const bits = [...r.phases.map(p => `${p.name} ${dateLabel(p.start)} to ${dateLabel(p.end)}`), ...r.milestones.map(m => `${m.name} ${dateLabel(m.date)}`)];
+    const bits = [...r.phases.filter(drawn).map(p => `${p.name} ${dateLabel(p.start)} to ${dateLabel(p.end)}`), ...r.milestones.map(m => `${m.name} ${dateLabel(m.date)}`)];
     return `${r.label || 'Row'}: ${bits.join('; ')}`;
   }).join('. ');
 

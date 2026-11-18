@@ -106,6 +106,22 @@ describe('parsing', () => {
       expect(html).not.toContain('>2025<');
     });
   });
+  describe('zero-length phases', () => {
+    const SRC = 'rows:\n  - start: 2026-01\n    type: t\n    phases: [{ name: Ghost, duration: 0d }, { name: Real, end: 2026-03 }, { name: Edge, duration: 0w }]';
+    it('are allowed, hold their place in the colour sequence, and are not drawn', () => {
+      const t = parseTimeline(SRC, NOW);
+      const [ghost, real, edge] = t.rows[0]!.phases;
+      expect(ghost!.end).toBe(ghost!.start);
+      expect(new Set([ghost!.fill, real!.fill, edge!.fill]).size).toBe(3);   // each has its own shade
+      expect(layout(t).rows[0]!.phases.map(p => p.name)).toEqual(['Real']);
+    });
+    it('do not widen the axis or add to the legend', () => {
+      const t = parseTimeline('rows:\n  - start: 2026-01\n    phases: [{ name: Real, end: 2026-02 }, { name: Far, type: x, duration: 0d, start: 2030-01 }]', NOW);
+      const s = layout(t);
+      expect(s.legend.map(l => l.text)).toEqual(['Real']);
+      expect(s.summary).not.toContain('Far');
+    });
+  });
   describe('after', () => {
     const src = (ms: string) => `rows:\n  - start: 2026-01-05\n    phases: [{ name: Build, duration: 34w }, { name: Test, duration: 6w }]\n    milestones: [${ms}]`;
     it('puts a milestone at the end of a named phase', () => {

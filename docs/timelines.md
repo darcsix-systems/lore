@@ -151,6 +151,7 @@ rows:
 - A colour is a **name** (`indigo`, `teal`, `amber`, `rose`, `green`, `violet`, `sky`, `slate`), a **number** 0 to 7 in that order, or **hex** such as `#0a8` or `#00aa88`.
 - **Defaults.** A type you do not list takes the next palette colour, in the order the types first appear. Phases with no type are coloured by name, as before. The same phase name has the same shade in every row of its type.
 - **Legend.** It lists the types (a ramp shows both its colours), not the phases, which are named on the bars. Phases with no type are listed by name.
+- **Reserving a colour.** A phase of no length (`duration: 0d`, or `end` equal to `start`) is not drawn, does not widen the axis and is not in the legend, but it still takes its place in the colour sequence of its type. Put one first to push the real phases onto later shades, or use it to make two rows agree on which shade a name gets.
 - A phase's own `type` beats its row's, and its own `color` beats both.
 
 ## Colours and backgrounds

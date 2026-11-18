@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Zero-length phases.** A phase with `duration: 0d` (or `end` equal to its start) is no longer an error: it is not drawn, but it still takes a shade in its type, so you can steer which colour each real phase gets.
 - **Phase ids.** A phase can have a short `id` besides its descriptive `name`; a milestone's `after` finds a phase by id (or name).
 - **Milestones can follow a phase.** `after: Build` puts a milestone at the end of that phase in its row, instead of a `date`.
 - **Timeline legend shows types.** Where phases have a type, the legend lists the types instead of every phase name; phases with no type are still listed by name.

@@ -226,10 +226,10 @@ function parseRow(raw: unknown, i: number): Row {
     if (p.end !== undefined) end = date(p.end, 'end', `${pa}.end`);
     else {
       const dur = typeof p.duration === 'string' ? parseDuration(p.duration) : null;
-      if (!dur || dur.n === 0) throw fail(`${pa}.duration: "${String(p.duration)}" is not a length. Use 10d, 6w, 3m or 2y.`, `${pa}.duration`);
+      if (!dur) throw fail(`${pa}.duration: "${String(p.duration)}" is not a length. Use 10d, 6w, 3m or 2y.`, `${pa}.duration`);
       end = shift(start, dur, 1);
     }
-    if (end <= start) throw fail(`${pa} ("${name}") ends before it starts.`, pa);
+    if (end < start) throw fail(`${pa} ("${name}") ends before it starts.`, pa);
     let lo = end, hi = end;
     if (p.margin !== undefined) { const m = margin(p.margin, `${pa}.margin`); lo = shift(end, m.early, -1); hi = shift(end, m.late, 1); }
     let id: string | null = null;
@@ -341,7 +341,7 @@ function build(raw: unknown, now: number): Timeline {
   if (raw.start !== undefined) {
     if (range) throw fail('Set either start or range, not both: range already says where the axis begins.', 'start');
     start = date(raw.start, 'start', 'start');
-    if (rows.every(r => r.phases.every(p => p.end <= start!) && r.milestones.every(m => m.hi < start!))) throw fail('Nothing in the timeline falls after start, so there would be nothing to draw.', 'start');
+    if (rows.every(r => r.phases.every(p => p.end <= start! || p.end === p.start) && r.milestones.every(m => m.hi < start!))) throw fail('Nothing in the timeline falls after start, so there would be nothing to draw.', 'start');
   }
 
   let today: number | null = null;
