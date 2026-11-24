@@ -38,23 +38,46 @@ export async function readRepoConfig(root: string): Promise<{ id: string | null;
   } catch { return { id: null, paths: [] }; }
 }
 
-/** Glob to regex: `*` within a folder, `**` across folders, `?` one character. A plain folder name covers what is inside it. */
+/** One path segment against one pattern segment: `*` any run of characters, `?` one. Linear in practice, never exponential. */
+function segmentMatches(pat: string, text: string): boolean {
+  let p = 0, t = 0, star = -1, mark = 0;
+  while (t < text.length) {
+    if (p < pat.length && pat[p] === '*') { star = p++; mark = t; }
+    else if (p < pat.length && (pat[p] === '?' || pat[p] === text[t])) { p++; t++; }
+    else if (star >= 0) { p = star + 1; t = ++mark; }
+    else return false;
+  }
+  while (p < pat.length && pat[p] === '*') p++;
+  return p === pat.length;
+}
+
+/**
+ * Glob matching by folder: `*` within a name, a whole `**` segment across any number of folders, `?` one character.
+ * A plain folder name covers what is inside it. It does not use regular expressions: patterns come from untrusted
+ * repos, and a long run of `**` segments in a regex backtracks without end. Here the work is bounded by patterns x path segments.
+ */
 export function scopeMatcher(patterns: string[]): (rel: string) => boolean {
   if (patterns.length === 0) return () => true;
-  const res = patterns.map(p => {
-    const clean = p.replace(/^\.?\//, '').replace(/\/+$/, '');
-    let src = '';
-    for (let i = 0; i < clean.length; i++) {
-      const ch = clean[i]!;
-      if (ch === '*') {
-        if (clean[i + 1] === '*') { i++; if (clean[i + 1] === '/') { i++; src += '(?:.*/)?'; } else src += '.*'; }
-        else src += '[^/]*';
-      } else if (ch === '?') src += '[^/]';
-      else src += ch.replace(/[.+^${}()|[\]\\]/g, '\\$&');
-    }
-    return new RegExp(`^${src}(?:/.*)?$`);
+  const compiled = patterns.map(p => {
+    const segs = p.replace(/^\.?\//, '').split('/').filter(Boolean);
+    return segs.filter((s, i) => !(s === '**' && segs[i - 1] === '**'));      // two `**` in a row are one
   });
-  return rel => res.some(r => r.test(rel));
+  const matches = (pat: string[], path: string[]): boolean => {
+    const seen = new Set<number>();
+    const walk = (i: number, j: number): boolean => {
+      if (i === pat.length) return true;                                      // the pattern named a folder: all inside it counts
+      const key = i * (path.length + 1) + j;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      if (pat[i] === '**') {
+        for (let k = j; k <= path.length; k++) if (walk(i + 1, k)) return true;
+        return false;
+      }
+      return j < path.length && segmentMatches(pat[i]!, path[j]!) && walk(i + 1, j + 1);
+    };
+    return walk(0, 0);
+  };
+  return rel => { const segs = rel.split('/').filter(Boolean); return compiled.some(c => matches(c, segs)); };
 }
 
 /** A folder may be given with a leading ~. */

@@ -289,3 +289,14 @@ describe('repo:// links', () => {
     expect(anchor('uncloned')).toContain('git clone https://gitlab.example.com/acme/t.git');
   });
 });
+
+describe('scopeMatcher with hostile patterns', () => {
+  it('stays fast with many wildcards', () => {
+    const m = scopeMatcher([Array(60).fill('**').join('/') + '/x', Array(60).fill('*a').join('') + 'b']);
+    const t = Date.now();
+    expect(m(Array(40).fill('d').join('/') + '/y.md')).toBe(false);
+    expect(m('a'.repeat(100) + '/z.md')).toBe(false);
+    expect(Date.now() - t).toBeLessThan(500);
+    expect(m('d/d/x/q.md')).toBe(true);
+  });
+});
