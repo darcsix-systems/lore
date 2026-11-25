@@ -52,6 +52,13 @@ export interface Arrow { from: Point; to: Point; kind: ArrowKind; text: string }
 export interface Style {
   palette: PaletteName;
   lineWidth: number;
+  arrowWidth: number;
+  gridWidth: number;
+  /** The base text size; every other size in the drawing is a multiple of it. */
+  fontSize: number;
+  /** A font-family list, or null for the page's own font. */
+  font: string | null;
+  fontWeight: number;
   slope: number;
   rowHeight: number;
   tickWidth: number;
@@ -304,6 +311,22 @@ function flag(v: unknown, where: string): boolean {
   throw fail(`${where} must be true or false.`, where);
 }
 
+/**
+ * A font name or list. It becomes an attribute of the drawing, and in a file it may be read as CSS, so only the characters
+ * of font names are allowed: no `;`, braces, brackets, backslashes, or `url(`.
+ */
+function fontFamily(v: unknown): string {
+  const s = text(v, 'style.font', 100);
+  if (!/^[\w ,.'"-]+$/.test(s)) throw fail('style.font may have only letters, digits, spaces, commas, dots, quotes and hyphens, such as "Inter, sans-serif".', 'style.font');
+  return s;
+}
+
+function fontWeight(v: unknown): number {
+  const w = v === 'normal' ? 400 : v === 'bold' ? 700 : v;
+  if (typeof w !== 'number' || ![400, 500, 600, 700].includes(w)) throw fail('style.font-weight must be 400, 500, 600 or 700 (or normal or bold).', 'style.font-weight');
+  return w;
+}
+
 function parseColors(v: unknown): Map<string, Paint> {
   const out = new Map<string, Paint>();
   if (v === undefined) return out;
@@ -313,13 +336,18 @@ function parseColors(v: unknown): Map<string, Paint> {
 }
 
 function parseStyle(v: unknown): Style {
-  const base: Style = { palette: 'pastel', lineWidth: 1.6, slope: 0.12, rowHeight: 34, tickWidth: 44, busFill: 'tint', busEnds: 'angled' };
+  const base: Style = { palette: 'pastel', lineWidth: 1.6, arrowWidth: 1.2, gridWidth: 1, fontSize: 12, font: null, fontWeight: 500, slope: 0.12, rowHeight: 34, tickWidth: 44, busFill: 'tint', busEnds: 'angled' };
   if (v === undefined) return base;
   if (!isObj(v)) throw fail('style must be a set of settings (palette, colors, line-width, ...).', 'style');
   only(v, keyNames('style'), 'style');
   return {
     palette: v.palette === undefined ? base.palette : oneOf(v.palette, PALETTES, 'style.palette'),
     lineWidth: v['line-width'] === undefined ? base.lineWidth : numberIn(v['line-width'], 1, 4, 'style.line-width'),
+    arrowWidth: v['arrow-width'] === undefined ? base.arrowWidth : numberIn(v['arrow-width'], 0.5, 4, 'style.arrow-width'),
+    gridWidth: v['grid-width'] === undefined ? base.gridWidth : numberIn(v['grid-width'], 0.5, 3, 'style.grid-width'),
+    fontSize: v['font-size'] === undefined ? base.fontSize : numberIn(v['font-size'], 8, 24, 'style.font-size'),
+    font: v.font === undefined ? null : fontFamily(v.font),
+    fontWeight: v['font-weight'] === undefined ? base.fontWeight : fontWeight(v['font-weight']),
     slope: v.slope === undefined ? base.slope : numberIn(v.slope, 0, 0.5, 'style.slope'),
     rowHeight: v['row-height'] === undefined ? base.rowHeight : numberIn(v['row-height'], 24, 80, 'style.row-height'),
     tickWidth: v['tick-width'] === undefined ? base.tickWidth : numberIn(v['tick-width'], 16, 120, 'style.tick-width'),

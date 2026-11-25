@@ -102,3 +102,18 @@ describe('timing arrows', () => {
     expect(bad(`${base}arrows:\n  - { from: PSEL@1 }\n`).message).toMatch(/"from" and "to"/);
   });
 });
+
+describe('timing style', () => {
+  const one = 'signals:\n  - { name: A, wave: "0" }\n';
+  it('reads widths, text size, font and weight', () => {
+    expect(ok(`${one}style: { arrow-width: 2, grid-width: 1.5, font-size: 14, font: "Inter, sans-serif", font-weight: bold }\n`).style)
+      .toMatchObject({ arrowWidth: 2, gridWidth: 1.5, fontSize: 14, font: 'Inter, sans-serif', fontWeight: 700 });
+    expect(ok(one).style).toMatchObject({ arrowWidth: 1.2, gridWidth: 1, fontSize: 12, font: null, fontWeight: 500 });
+  });
+  it('refuses out-of-range values and a font that could carry CSS', () => {
+    expect(bad(`${one}style: { font-size: 40 }\n`).message).toMatch(/font-size/);
+    expect(bad(`${one}style: { arrow-width: 0 }\n`).message).toMatch(/arrow-width/);
+    expect(bad(`${one}style: { font-weight: 550 }\n`).message).toMatch(/font-weight/);
+    for (const f of ['x; color: red', 'a} b{', 'url(evil)', 'a\\\\b', '<b>']) expect(bad(`${one}style: { font: "${f}" }\n`).message, f).toMatch(/style\.font/);
+  });
+});
