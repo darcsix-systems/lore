@@ -162,7 +162,7 @@ In a PDF the chart uses fixed print colours. PDF styling never reads themes.
 
 ## Saving a timeline as a file
 
-In the app, hover a timeline and use the strip above it: **HTML** or **SVG**, and which colour scheme the file is for. If the file changed after the page was drawn, the app refuses and asks you to reload, so you never get a different timeline from the one you chose. From the command line:
+In the app, hover a timeline and use the strip above it: **HTML**, **SVG** or **PNG**, and which colour scheme the file is for. (A PNG is made by the PDF engine; see [Saving a diagram as a file](timing.md#saving-a-diagram-as-a-file).) If the file changed after the page was drawn, the app refuses and asks you to reload, so you never get a different timeline from the one you chose. From the command line:
 
 ```sh
 lore export plan.md --list-timelines                  # number, id and title of each
@@ -171,7 +171,7 @@ lore export plan.md --timeline 2 --format svg         # by number, counting from
 lore export plan.md --timeline 1 --scheme dark
 ```
 
-With one timeline in the document the number is `1`. A timeline is chosen by `id` or number; the id must be unique in the document to be used. The format comes from `--format`, or from the name given to `-o`, which must end in `.html`, `.htm` or `.svg` (if you give both, they must agree). The file goes to `-o`, or to the folder you ran the command from. If that is inside the repository, Lore warns, because the file will show up as untracked.
+With one timeline in the document the number is `1`. A timeline is chosen by `id` or number; the id must be unique in the document to be used. The format comes from `--format`, or from the name given to `-o`, which must end in `.html`, `.htm`, `.svg` or `.png` (if you give both, they must agree). The file goes to `-o`, or to the folder you ran the command from. If that is inside the repository, Lore warns, because the file will show up as untracked.
 
 The files need nothing else: no script, no network, no web fonts. Drawn text uses the system sans-serif font.
 
