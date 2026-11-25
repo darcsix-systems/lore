@@ -163,7 +163,7 @@ describe('the API', () => {
     expect((await t.send('POST', url('docs/two.md', `?n=1&key=${keys[0]}`))).status).toBe(200);
     expect((await t.send('POST', url('docs/two.md', `?n=1&key=${keys[1]}`))).status).toBe(409);
     const say = async (rel: string, q: string) => { const r = await t.send('POST', url(rel, q)); return [r.status, ((await r.json()) as { error: string }).error] as const; };
-    expect(await say('docs/one.md', '?format=pdf')).toEqual([400, 'format must be html or svg']);
+    expect(await say('docs/one.md', '?format=pdf')).toEqual([400, 'format must be html, svg or png']);
     expect((await say('docs/none.md', ''))[0]).toBe(404);
     expect((await say('docs/mixed.md', '?n=1'))[0]).toBe(422);
   });

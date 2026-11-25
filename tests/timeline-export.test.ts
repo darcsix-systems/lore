@@ -243,7 +243,7 @@ describe('a saved timeline\'s name and format', () => {
     expect(chooseTimelineFormat(undefined, 'svg')).toBe('svg');
   });
   it('refuses a name that says it is something else, or disagrees with --format', () => {
-    for (const bad of ['chart.pdf', 'chart', 'chart.png', 'chart.html.txt']) expect(() => chooseTimelineFormat(bad, undefined), bad).toThrow(/\.html, \.htm or \.svg/);
+    for (const bad of ['chart.pdf', 'chart', 'chart.gif', 'chart.html.txt']) expect(() => chooseTimelineFormat(bad, undefined), bad).toThrow(/\.html, \.htm, \.svg or \.png/);
     expect(() => chooseTimelineFormat('a.svg', 'html')).toThrow(/does not match/);
     expect(() => chooseTimelineFormat('a.html', 'svg')).toThrow(/does not match/);
     expect(() => chooseTimelineFormat(undefined, 'pdf')).toThrow(/html or svg/);
@@ -308,7 +308,7 @@ describe('the API', () => {
   });
   it('says what is wrong in words', async () => {
     const say = async (rel: string, q: string) => { const r = await t.send('POST', url(rel, q)); return [r.status, ((await r.json()) as { error: string }).error] as const; };
-    expect(await say('docs/one.md', '?format=pdf')).toEqual([400, 'format must be html or svg']);
+    expect(await say('docs/one.md', '?format=pdf')).toEqual([400, 'format must be html, svg or png']);
     expect(await say('docs/one.md', '?scheme=blue')).toEqual([400, 'scheme must be auto, light or dark']);
     expect((await say('docs/two.md', ''))[0]).toBe(400);               // which one?
     expect((await say('docs/two.md', '?n=7'))[0]).toBe(404);
