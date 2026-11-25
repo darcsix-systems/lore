@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: ${{ matrix.os }}, Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: [22]
+        include:
+          - os: ubuntu-latest
+            node: 24
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+      - name: Install the PDF engine
+        shell: bash
+        run: |
+          npx --no-install browsers install "$(node -p 'require("./engine.json").browser')@$(node -p 'require("./engine.json").buildId')" --path .engine
+      - name: Browser checks
+        run: npm run e2e
+        env:
+          LORE_NO_SANDBOX: ${{ runner.os == 'Linux' && '1' || '' }}
+      - name: Keep the screenshots if a check failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-${{ matrix.os }}-${{ matrix.node }}
+          path: out/e2e
+          if-no-files-found: ignore

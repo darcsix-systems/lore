@@ -51,7 +51,7 @@ const url = main.url;
 const origin = new URL(url).origin;
 
 process.on('unhandledRejection', e => { console.error('unhandled:', e); for (const sv of servers) sv.kill(); process.exit(2); });
-const browser = await puppeteer.launch({ executablePath: enginePath(), headless: 'shell', defaultViewport: { width: 1440, height: 900 } });
+const browser = await puppeteer.launch({ executablePath: enginePath(), headless: 'shell', args: process.env.LORE_NO_SANDBOX ? ['--no-sandbox'] : [], defaultViewport: { width: 1440, height: 900 } });
 try {
   const page = await browser.newPage();
   const problems = [];

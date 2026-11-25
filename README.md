@@ -17,7 +17,7 @@ The installer installs the dependencies, builds the app, downloads the pinned PD
 
 `lore doctor` checks that everything is in place.
 
-> Linux is the reference platform. Windows 11 and macOS are supported but have not been tested yet.
+> Linux is the reference platform. The build, unit tests and browser checks also run on macOS and Windows in CI (`.github/workflows/ci.yml`); PDF page layout has not been compared across them yet.
 
 ## Use
 
