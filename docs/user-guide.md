@@ -33,6 +33,8 @@ AsciiDoc is coloured as you type: titles, attribute lines, block delimiters, lis
 
 **Timelines.** Inside a `timeline` block the editor helps you write the YAML: it colours keys, dates and lengths, suggests the keys that fit where you are and the values that fit each key, and underlines a mistake as you type, with the reason in a tooltip. The **Timeline** button in the toolbar inserts a complete example with its fields selected, and `Tab` moves from one to the next. See [Timelines](timelines.md#writing-one-in-the-editor).
 
+**Timing diagrams** get the same help inside a `timing` block, and each entry of a wave is coloured by what it is. The **Timing** button inserts an example; typing `timin` at the start of a line offers it too. See [Timing diagrams](timing.md).
+
 HTML documents cannot be edited here.
 
 ### New documents and renaming
@@ -46,6 +48,10 @@ Names cannot start with a dot, contain characters such as `: * ? " < > | \`, use
 ## Timelines
 
 A `timeline` code block draws a bar chart of stages, milestones and margins of error, with a transparent background that suits dark themes. Hover one to save it as a standalone HTML or SVG file. [Timelines](timelines.md) has the format and the command line. For a whole document that uses them, with timing diagrams, block diagrams, tables, maths and code, see the [example specification](examples/ethernet-mac-spec.md).
+
+## Timing diagrams
+
+A `timing` code block draws signals over time: clocks, bits, buses, and the arrows, measures and shaded regions that explain them. It has a soft pastel palette for dark themes, which deepens on light themes and in PDFs, and it can be restyled. Hover one to save it as a standalone HTML or SVG file. [Timing diagrams](timing.md) has the format, and [`lore import-wavedrom`](timing.md#importing-a-wavedrom-diagram) turns a WaveDrom diagram into one.
 
 ## Several repositories
 

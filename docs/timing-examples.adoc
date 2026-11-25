@@ -1,0 +1,19 @@
+= Timing examples
+
+A short AsciiDoc example of a link:timing.md[timing diagram]. The block is `[source,timing]`.
+
+[source,timing]
+----
+title: Read from memory
+numbers: true
+signals:
+  - { name: clk, clock: rising }
+  - { name: cs, type: control, wave: "0 1 1 1 0" }
+  - { name: addr, type: data, wave: "x [A0] . . x" }
+  - { name: dout, type: data, wave: "z z z [Q0] z" }
+regions:
+  - "1..3: address phase"
+  - "3..4: data phase"
+arrows:
+  - "addr@1 -> dout@3: access time"
+----

@@ -223,12 +223,18 @@ export function drawTiming(t: Timing, uid: string, label: string): Element {
         line.push(`M${n(a + lead)} ${n(top)}L${n(a)} ${n(mid)}L${n(a + lead)} ${n(bot)}M${n(z - lead)} ${n(top)}L${n(z)} ${n(mid)}L${n(z - lead)} ${n(bot)}`);
         hline(top, a + lead, z - lead, hs); hline(bot, a + lead, z - lead, hs);
         if (g.level === 'bus' && g.label) {
-          const room = (z - a) - lead - 6;
+          // A label goes in the widest stretch between the breaks, so that a break mark never cuts through it.
+          const pieces: Array<[number, number]> = [];
+          let from = a;
+          for (const [h0, h1] of [...hs].sort((p, q) => p[0] - q[0])) { if (h0 > from) pieces.push([from, h0]); from = Math.max(from, h1); }
+          pieces.push([from, z]);
+          const [pa, pz] = pieces.reduce((best, p) => (p[1] - p[0] > best[1] - best[0] ? p : best));
+          const room = (pz - pa) - (pa === a ? lead : 4) - (pz === z ? lead : 4) - 6;
           const fit = Math.floor(room / (11.5 * f * CHAR));
           const cut = g.label.length > fit;
           if (fit >= 2) {
             // The text sits in the larger of the two stretches either side of a break.
-            const cx = g.gaps.length ? (a + z) / 2 : (a + z) / 2;
+            const cx = (pa + pz) / 2;
             kids.push(el('text', { className: ['tm-bus-text'], fontWeight: st.fontWeight, x: n(cx), y: n(mid), dy: '.35em' }, [
               ...(cut ? [el('title', {}, [txt(g.label)])] : []),
               txt(cut ? `${g.label.slice(0, Math.max(1, fit - 1))}…` : g.label),

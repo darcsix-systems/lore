@@ -28,12 +28,14 @@ lore ~/work/other-docs            # open a different folder
 lore --repo ../other-docs         # add another repo for this session only
 lore export guide/api.md          # make a PDF
 lore export plan.md --timeline 1  # save one timeline diagram as an HTML page
+lore export spec.md --timing 2    # save one timing diagram as an SVG or HTML file
+lore import-wavedrom wave.json    # turn a WaveDrom diagram into a timing block
 lore check                        # find broken links, includes, images and anchors
 ```
 
 `lore` prints a link and opens it. The link works once, for the first browser that opens it. Run `lore` again for a new one.
 
-The [user guide](docs/user-guide.md) covers the app: reading, editing, search, themes, several repos, timelines and PDFs. [Team setup](docs/team-setup.md) is for whoever looks after the shared configuration. [Contributing](CONTRIBUTING.md) is for people changing the tool itself.
+The [user guide](docs/user-guide.md) covers the app: reading, editing, search, themes, several repos, timelines, timing diagrams and PDFs. [Team setup](docs/team-setup.md) is for whoever looks after the shared configuration. [Contributing](CONTRIBUTING.md) is for people changing the tool itself.
 
 ## What it will not do
 

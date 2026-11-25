@@ -103,3 +103,13 @@ describe('clock pulses and bottom measures', () => {
     expect(touching).toBeGreaterThan(apart);
   });
 });
+
+describe('bus labels and breaks', () => {
+  it('puts a label in the widest stretch between breaks, never across one', () => {
+    const svg = draw('signals:\n  - { name: A, wave: "[LONGER] . | . ." }\nstyle: { tick-width: 40 }\n');
+    const x = Number(svg.match(/class="tm-bus-text"[^>]* x="([\d.]+)"/)![1]);
+    const first = Number(svg.match(/<path class="tm-wave"[^>]* d="M([\d.]+)/)![1]);   // the left end of the wave, where the bus starts
+    const mid = first + 2.5 * 40;                                                        // the middle of the whole value: the break is here
+    expect(x).toBeLessThan(mid - 0.17 * 40);
+  });
+});

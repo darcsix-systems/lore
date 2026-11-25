@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **Timing diagrams.** A `timing` code block (Markdown) or `[source,timing]` block (AsciiDoc) draws clocks, bits, buses with values, unknown and high-impedance states, and breaks in time, one entry per tick. Arrows, curved arrows and measures join points on the signals; regions shade spans of time with a label below; marks and a legend explain sampling edges. Signals are coloured by type from a soft pastel palette made for dark pages, which deepens on light pages and in PDFs. Line widths, text size, font and weight, tick width, row height and bus shapes are set under `style`. See [docs/timing.md](docs/timing.md) and [docs/timing-examples.md](docs/timing-examples.md).
+- **Save a timing diagram as a file.** Standalone HTML or SVG, from the strip over each diagram or `lore export <file> --timing <id|n>` (and `--list-timings`). The files need nothing else and have a transparent background.
+- **`lore import-wavedrom`.** Turns a WaveDrom diagram (its JSON, or the looser JavaScript notation) into a `timing` block, and lists what it could not carry across.
+- **Writing a timing diagram in the editor.** The same help as for timelines: colours (each entry of a wave is coloured), suggestions, a **Timing** button that inserts an example, and a live check.
+- `lore check` reports mistakes in timing diagrams, with the line in Markdown.
+- **Fixed:** a `.lore.yaml` `paths` pattern made of many `**` segments could hang the server. Patterns are now matched by folder without a regular expression.
+- **Fixed:** a document inside a new, untracked folder was shown as clean, although its PDF is marked DRAFT.
+- **Fixed:** a file that is not valid UTF-8 could be saved over with replacement characters, and showed a false "changed on disk". It is now refused for editing.
+- **Fixed:** the reading position was lost whenever the window regained focus or the document was reloaded unchanged.
+- **Fixed:** a link inside a repo that leads into `.git` could be followed by an image paste or a new document. A rename could also replace a link to the file itself.
+- **Fixed:** pasted images in a folder with a space or bracket in its name did not show, scroll sync drifted around code blocks, a malformed image file name gave a server error and an upload without a length was read without a limit, and a settings file with a mistake in it was overwritten by the next change instead of being left alone.
+
 - **Zero-length phases.** A phase with `duration: 0d` (or `end` equal to its start) is no longer an error: it is not drawn, but it still takes a shade in its type, so you can steer which colour each real phase gets.
 - **Phase ids.** A phase can have a short `id` besides its descriptive `name`; a milestone's `after` finds a phase by id (or name).
 - **Milestones can follow a phase.** `after: Build` puts a milestone at the end of that phase in its row, instead of a `date`.
