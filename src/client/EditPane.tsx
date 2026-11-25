@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { markdownTarget } from '../shared/imageFolder.ts';
 import type { DocResponse, RenderedDoc } from '../shared/api.ts';
 import { ConflictError, api, saveSource, uploadImage } from './api.ts';
 import { DocView } from './DocView.tsx';
@@ -142,7 +143,7 @@ export function EditPane({ ref, repo, path, kind, diskHash, customCss, themeKey,
       const r = await uploadImage(repo, path, file, name);
       setNote(`Saved image ${r.path}`);
       onSaved();
-      return kind === 'markdown' ? `![](${r.relative})` : `image::${r.relative}[]`;
+      return kind === 'markdown' ? `![](${markdownTarget(r.relative)})` : `image::${r.relative}[]`;
     } catch (e) { onError(e); return null; }
   }, [repo, path, kind, onSaved, onError]);
 

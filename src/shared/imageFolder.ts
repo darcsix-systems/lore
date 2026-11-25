@@ -15,3 +15,6 @@ export function parseImageFolder(input: unknown): string | null {
   if (segments.some(s => s === '' || s === '.' || s === '..' || s.toLowerCase() === '.git' || /^\s|\s$/.test(s))) return null;
   return v;
 }
+
+/** A path for a Markdown image: spaces and brackets would end the link early, so they are written as %-codes (the renderer decodes them). */
+export const markdownTarget = (p: string) => p.replace(/[ ()<>\\]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`);

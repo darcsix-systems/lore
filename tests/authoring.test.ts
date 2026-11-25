@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import path from 'node:path';
 import { existsSync, lstatSync, readFileSync, readdirSync, writeFileSync, chmodSync, statSync, mkdirSync, symlinkSync } from 'node:fs';
-import { parseImageFolder } from '../src/shared/imageFolder.ts';
+import { markdownTarget, parseImageFolder } from '../src/shared/imageFolder.ts';
 import { commitAll, link, makeApp, makeFixture, git, HOST, type Fixture } from './helpers.ts';
 
 // A tiny valid PNG and JPEG header, enough for signature checks.
@@ -469,5 +469,12 @@ describe('a link that leads into .git', () => {
     expect((await upload('sub/page.md', PNG)).status).toBe(403);
     expect((await t.send('POST', `/api/files/${id()}`, { path: 'sub/gitlink/new.md' })).status).toBeGreaterThanOrEqual(400);
     expect(readdirSync(path.join(fx.repo, '.git')).filter(f => f.endsWith('.png') || f === 'new.md')).toEqual([]);
+  });
+});
+
+describe('image paths written into Markdown', () => {
+  it('keep spaces and brackets from ending the link', () => {
+    expect(markdownTarget('../my images/pic (1).png')).toBe('../my%20images/pic%20%281%29.png');
+    expect(markdownTarget('images/pasted-1.png')).toBe('images/pasted-1.png');
   });
 });
