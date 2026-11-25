@@ -25,15 +25,16 @@ export function DiagramPopover({ block, customCss, themeKey, onClose }: Props) {
   const [warnings, setWarnings] = useState<string[]>([]);
 
   useEffect(() => {
-    const abort = new AbortController();
+    // An answer for text that has since changed is ignored. The request is not cancelled: a cancelled request is a failed one to the browser's own checks, and these are small.
+    let stale = false;
     const timer = setTimeout(() => {
-      api.diagram(block.lang, block.source, abort.signal).then(r => {
-        if (abort.signal.aborted) return;
+      api.diagram(block.lang, block.source).then(r => {
+        if (stale) return;
         if (r.html !== undefined) { setHtml(r.html); setError(null); } else setError(r.error ?? 'This could not be drawn.');
         setWarnings(r.warnings ?? []);
-      }, e => { if (!abort.signal.aborted) setError((e as Error).message); });
+      }, e => { if (!stale) setError((e as Error).message); });
     }, 200);
-    return () => { clearTimeout(timer); abort.abort(); };
+    return () => { clearTimeout(timer); stale = true; };
   }, [block.lang, block.source]);
 
   const doc: RenderedDoc | null = html === null ? null : { repo: '', path: '', fileStatus: 'unknown', kind: 'markdown', title: '', html, headings: [], blocked: [] };
