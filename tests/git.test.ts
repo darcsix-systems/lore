@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { readFileSync, readdirSync, writeFileSync, mkdtempSync, rmSync, realpathSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync, mkdirSync, mkdtempSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { ALLOWED, findGitRoot, gitState, runGit } from '../src/server/git.ts';
@@ -69,6 +69,14 @@ describe('git state', () => {
     expect(by['new file.md']).toBe('??');
     expect(by['c.md']).toBe('R');
     expect(Object.keys(by)).not.toContain('b.md');
+  });
+  it('lists a file inside a new folder by its own path', async () => {
+    fx = makeFixture({ 'a.md': '# a' });
+    commitAll(fx.repo);
+    mkdirSync(path.join(fx.repo, 'guide'));
+    writeFileSync(path.join(fx.repo, 'guide', 'setup.md'), '# s');
+    const s = await gitState(fx.repo);
+    expect(s.changed).toEqual([{ path: 'guide/setup.md', code: '??' }]);
   });
   it('reports a detached HEAD and no tag when untagged', async () => {
     fx = makeFixture({ 'a.md': '# a' });

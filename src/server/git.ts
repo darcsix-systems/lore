@@ -41,7 +41,7 @@ export async function gitState(root: string): Promise<GitState> {
     attempt(root, 'rev-parse', ['HEAD']),
     attempt(root, 'symbolic-ref', ['--short', 'HEAD']),
     attempt(root, 'tag', ['--points-at', 'HEAD']),
-    runGit(root, 'status', ['--porcelain=v1', '-z']).catch(() => ''),
+    runGit(root, 'status', ['--porcelain=v1', '-z', '--untracked-files=all']).catch(() => ''),
   ]);
   const changed: GitState['changed'] = [];
   const parts = status.split('\0');
