@@ -31,6 +31,15 @@ ${colors}
 .timing .tm-solid{fill:currentColor;fill-opacity:.5;stroke:none}
 .timing .tm-hatch{fill:none;stroke:currentColor;stroke-opacity:.5;stroke-width:1}
 .timing .tm-bus-text{font-size:.96em;fill:var(--tm-text);text-anchor:middle}
+.timing .tm-region{fill:currentColor;fill-opacity:.15;stroke:none}
+.timing .tm-swatch{fill:currentColor;fill-opacity:.45;stroke:none}
+.timing .tm-bracket{fill:none;stroke:var(--tm-muted);stroke-opacity:.8;stroke-linecap:round;stroke-linejoin:round}
+.timing .tm-region-text,.timing .tm-legend{font-size:.96em;fill:var(--tm-muted);text-anchor:middle}
+.timing .tm-legend{text-anchor:start}
+.timing .tm-mark{fill:currentColor;stroke:none}
+.timing .tm-dotted{stroke-dasharray:.1 4.2}
+.timing .tm-z-text{font-size:.9em;font-style:italic;fill:var(--tm-muted);text-anchor:middle}
+.timing .tm-drop{fill:none;stroke:var(--tm-muted);stroke-opacity:.7;stroke-dasharray:1.5 3}
 .timing .tm-break{fill:none;stroke:var(--tm-muted);stroke-linecap:round}
 .timing .tm-arrow{fill:none;stroke:var(--tm-text);stroke-opacity:.85;stroke-linecap:round}
 .timing .tm-head,.timing .tm-dot{fill:var(--tm-text);fill-opacity:.9;stroke:none}

@@ -1,7 +1,7 @@
 import { parseDocument } from 'yaml';
 import { TimelineError, fail, isObj, locate, oneOf, only, text } from '../timeline/spec.ts';
 import {
-  ARROW_KINDS, BUS_ENDS, BUS_FILLS, CLOCKS, GRIDS, PALETTES, PALETTE_NAMES, PALETTE_SIZE, keyNames,
+  ARROW_KINDS, BUS_ENDS, BUS_FILLS, CLOCKS, GRIDS, PALETTES, PALETTE_NAMES, PALETTE_SIZE, PLACES, keyNames,
 } from './vocab.ts';
 import type { ArrowKind, PaletteName } from './vocab.ts';
 
@@ -9,7 +9,7 @@ import type { ArrowKind, PaletteName } from './vocab.ts';
 export { TimelineError as TimingError } from '../timeline/spec.ts';
 export { PALETTE_NAMES, PALETTE_SIZE } from './vocab.ts';
 
-export const LIMITS = { bytes: 64 * 1024, signals: 60, ticks: 200, arrows: 80, groups: 20, label: 40 };
+export const LIMITS = { bytes: 64 * 1024, signals: 60, ticks: 200, arrows: 80, groups: 20, label: 40, regions: 30, marks: 120, legend: 12 };
 
 /** A colour: a place in the palette (which differs by page colour) or fixed hex as `#rrggbb`. */
 export type Paint = { palette: number } | { hex: string };
@@ -47,7 +47,12 @@ export interface Signal {
 export interface Group { name: string; first: number; last: number }
 
 export interface Point { signal: number; tick: number }
-export interface Arrow { from: Point; to: Point; kind: ArrowKind; text: string }
+export interface Arrow { from: Point; to: Point; kind: ArrowKind; text: string; place: 'inline' | 'bottom' }
+/** A shaded span of time across all signals, with an optional label below. */
+export interface Region { from: number; to: number; text: string; paint: Paint }
+/** A dot on a signal. */
+export interface Mark { at: Point; paint: Paint }
+export interface LegendItem { text: string; swatch: { kind: 'mark' | 'region'; paint: Paint } | null }
 
 export interface Style {
   palette: PaletteName;
@@ -78,6 +83,9 @@ export interface Timing {
   signals: Signal[];
   groups: Group[];
   arrows: Arrow[];
+  regions: Region[];
+  marks: Mark[];
+  legend: LegendItem[];
   style: Style;
   /** The kinds of signal in use, in order of first appearance, and the colour of each. */
   types: Array<{ name: string; paint: Paint }>;
@@ -113,9 +121,9 @@ function token(v: unknown, where: string, what: string): string {
   return s;
 }
 
-/** Splits a wave into its entries: a `[bus label]` may hold spaces; everything else is separated by them. */
+/** Splits a wave into its entries: a `[bus label]` may hold spaces, and brackets one level deep (`[D0[3:0]]`); everything else is separated by spaces. */
 export function waveTokens(wave: string): string[] {
-  return wave.match(/\[[^\]]*\]|[^\s[]+|\[/g) ?? [];
+  return wave.match(/z?\[(?:[^[\]]|\[[^\]]*\])*\]|[^\s[]+|\[/g) ?? [];
 }
 
 const SINGLE = new Set(['0', '1', 'x', 'z', '=', 'p', 'n', '.', '|']);
@@ -131,10 +139,11 @@ function parseWave(wave: string, data: string[] | null, where: string): Tick[] {
       out.push({ ...prev, fresh: prev.level === 'p' || prev.level === 'n' ? t === '.' : false, gap: t === '|' });
       continue;
     }
-    if (t.startsWith('[')) {
+    if (t.startsWith('[') || t.startsWith('z[')) {
       if (!t.endsWith(']')) throw fail(`${where}: the bus label ${t} has no closing "]".`, where);
-      const inner = t.slice(1, -1).trim();
-      out.push({ level: 'bus', label: inner === '' ? '' : text(inner, `${where} bus label`, LIMITS.label), fresh: true, gap: false });
+      const z = t.startsWith('z');
+      const inner = t.slice(z ? 2 : 1, -1).trim();
+      out.push({ level: z ? 'z' : 'bus', label: inner === '' ? '' : text(inner, `${where} bus label`, LIMITS.label), fresh: true, gap: false });
       continue;
     }
     if (!SINGLE.has(t)) {
@@ -170,14 +179,14 @@ function parseStrings(v: unknown, where: string): string[] {
 const REF = '(.+?)@(\\d+(?:\\.\\d+)?)';
 const ARROW_TEXT = new RegExp(`^\\s*${REF}\\s*(<->|->|~>|-)\\s*${REF}\\s*(?::\\s*(.*?))?\\s*$`);
 
-interface RawArrow { from: string; to: string; kind: ArrowKind; text: string }
+interface RawArrow { from: string; to: string; kind: ArrowKind; text: string; place: 'inline' | 'bottom' }
 
 /** An arrow is a line of text like `PSEL@1 -> PENABLE@2: setup`, or a set of settings with from, to, kind and text. */
 function rawArrow(v: unknown, at: string): RawArrow {
   if (typeof v === 'string') {
     const m = ARROW_TEXT.exec(v);
     if (!m) throw fail(`${at}: "${v}" is not an arrow. Write it like PSEL@1 -> PENABLE@2: setup. The kinds are ${ARROW_KINDS.join('  ')}.`, at);
-    return { from: `${m[1]}@${m[2]}`, to: `${m[4]}@${m[5]}`, kind: m[3] as ArrowKind, text: m[6] ?? '' };
+    return { from: `${m[1]}@${m[2]}`, to: `${m[4]}@${m[5]}`, kind: m[3] as ArrowKind, text: m[6] ?? '', place: 'inline' };
   }
   if (!isObj(v)) throw fail(`${at} must be a line like "PSEL@1 -> PENABLE@2: setup", or a set of settings (from, to, kind, text).`, at);
   only(v, keyNames('arrow'), at);
@@ -186,6 +195,7 @@ function rawArrow(v: unknown, at: string): RawArrow {
     from: v.from, to: v.to,
     kind: v.kind === undefined ? '->' : oneOf(v.kind, ARROW_KINDS, `${at}.kind`),
     text: v.text === undefined ? '' : text(v.text, `${at}.text`, LIMITS.label),
+    place: v.place === undefined ? 'inline' : oneOf(v.place, PLACES, `${at}.place`),
   };
 }
 
@@ -289,7 +299,59 @@ function build(raw: unknown): Timing {
   const arrows: Arrow[] = rawArrows.map((a, i) => {
     const at = `arrows[${i}]`;
     const r = rawArrow(a, at);
-    return { from: point(r.from, at), to: point(r.to, at), kind: r.kind, text: r.text };
+    if (r.place === 'bottom' && r.kind !== '<->') throw fail(`${at}: only a measure (kind <->) can be placed at the bottom.`, `${at}.place`);
+    return { from: point(r.from, at), to: point(r.to, at), kind: r.kind, text: r.text, place: r.place };
+  });
+
+  // Regions, marks and the legend.
+  const rawRegions = raw.regions ?? [];
+  if (!Array.isArray(rawRegions)) throw fail('regions must be a list.', 'regions');
+  if (rawRegions.length > LIMITS.regions) throw fail(`A timing diagram can have at most ${LIMITS.regions} regions.`, 'regions');
+  const REGION_ORDER = [5, 0, 1, 3, 4, 2, 6, 7];            // butter, sky, mint, rose, lilac, ... each region takes the next in turn
+  const regions: Region[] = rawRegions.map((v, i) => {
+    const at = `regions[${i}]`;
+    let from: unknown, to: unknown, label: unknown, color: unknown;
+    if (typeof v === 'string') {
+      const m = /^\s*(\d+(?:\.\d+)?)\s*\.\.\s*(\d+(?:\.\d+)?)\s*(?::\s*(.*?))?\s*$/.exec(v);
+      if (!m) throw fail(`${at}: "${v}" is not a region. Write it like 1..3: SETUP.`, at);
+      [from, to, label] = [Number(m[1]), Number(m[2]), m[3]];
+    } else if (isObj(v)) {
+      only(v, keyNames('region'), at);
+      [from, to, label, color] = [v.from, v.to, v.text, v.color];
+    } else throw fail(`${at} must be a line like "1..3: SETUP", or a set of settings (from, to, text, color).`, at);
+    const a = numberIn(from, 0, count, `${at}.from`), b = numberIn(to, 0, count, `${at}.to`);
+    if (b <= a) throw fail(`${at} ends before it starts.`, at);
+    return {
+      from: a, to: b,
+      text: label === undefined || label === '' ? '' : text(label, `${at}.text`, 80),
+      paint: color === undefined ? { palette: REGION_ORDER[i % REGION_ORDER.length]! } : paintOf(color, `${at}.color`),
+    };
+  });
+  const rawMarks = raw.marks ?? [];
+  if (!Array.isArray(rawMarks)) throw fail('marks must be a list.', 'marks');
+  if (rawMarks.length > LIMITS.marks) throw fail(`A timing diagram can have at most ${LIMITS.marks} marks.`, 'marks');
+  const PEACH: Paint = { palette: 2 };
+  const marks: Mark[] = rawMarks.map((v, i) => {
+    const at = `marks[${i}]`;
+    if (typeof v === 'string') return { at: point(v, at), paint: PEACH };
+    if (!isObj(v)) throw fail(`${at} must be a point like "clk@1.5", or a set of settings (at, color).`, at);
+    only(v, keyNames('mark'), at);
+    if (typeof v.at !== 'string') throw fail(`${at} needs "at", a point like clk@1.5.`, at);
+    return { at: point(v.at, at), paint: v.color === undefined ? PEACH : paintOf(v.color, `${at}.color`) };
+  });
+  const rawLegend = raw.legend ?? [];
+  if (!Array.isArray(rawLegend)) throw fail('legend must be a list.', 'legend');
+  if (rawLegend.length > LIMITS.legend) throw fail(`A legend can have at most ${LIMITS.legend} items.`, 'legend');
+  const legend: LegendItem[] = rawLegend.map((v, i) => {
+    const at = `legend[${i}]`;
+    if (typeof v === 'string') return { text: text(v, at, 120), swatch: null };
+    if (!isObj(v)) throw fail(`${at} must be some text, or a set of settings (text, mark, region).`, at);
+    only(v, keyNames('legend'), at);
+    if (v.mark !== undefined && v.region !== undefined) throw fail(`${at} can have a mark or a region, not both.`, at);
+    let swatch: LegendItem['swatch'] = null;
+    if (v.mark !== undefined) swatch = { kind: 'mark', paint: v.mark === true ? PEACH : paintOf(v.mark, `${at}.mark`) };
+    else if (v.region !== undefined) swatch = { kind: 'region', paint: paintOf(v.region, `${at}.region`) };
+    return { text: text(v.text, `${at}.text`, 120), swatch };
   });
 
   return {
@@ -301,7 +363,7 @@ function build(raw: unknown): Timing {
     numbers: flag(raw.numbers, 'numbers'),
     first: raw.first === undefined ? 0 : numberIn(raw.first, -10000, 10000, 'first'),
     grid: raw.grid === undefined ? 'none' : oneOf(raw.grid, GRIDS, 'grid'),
-    signals, groups, arrows, style, types,
+    signals, groups, arrows, regions, marks, legend, style, types,
   };
 }
 

@@ -88,10 +88,10 @@ describe('timing arrows', () => {
   it('reads the short form and the long form', () => {
     const t = ok(`${base}arrows:\n  - "PSEL@1 -> pe@2: setup"\n  - { from: PSEL@1.5, to: PSEL@3, kind: "<->", text: tHOLD }\n  - PSEL@0 ~> pe@1\n  - PSEL@0 - pe@1\n`);
     expect(t.arrows).toEqual([
-      { from: { signal: 0, tick: 1 }, to: { signal: 1, tick: 2 }, kind: '->', text: 'setup' },
-      { from: { signal: 0, tick: 1.5 }, to: { signal: 0, tick: 3 }, kind: '<->', text: 'tHOLD' },
-      { from: { signal: 0, tick: 0 }, to: { signal: 1, tick: 1 }, kind: '~>', text: '' },
-      { from: { signal: 0, tick: 0 }, to: { signal: 1, tick: 1 }, kind: '-', text: '' },
+      { from: { signal: 0, tick: 1 }, to: { signal: 1, tick: 2 }, kind: '->', text: 'setup', place: 'inline' },
+      { from: { signal: 0, tick: 1.5 }, to: { signal: 0, tick: 3 }, kind: '<->', text: 'tHOLD', place: 'inline' },
+      { from: { signal: 0, tick: 0 }, to: { signal: 1, tick: 1 }, kind: '~>', text: '', place: 'inline' },
+      { from: { signal: 0, tick: 0 }, to: { signal: 1, tick: 1 }, kind: '-', text: '', place: 'inline' },
     ]);
   });
   it('says what is wrong', () => {
@@ -115,5 +115,39 @@ describe('timing style', () => {
     expect(bad(`${one}style: { arrow-width: 0 }\n`).message).toMatch(/arrow-width/);
     expect(bad(`${one}style: { font-weight: 550 }\n`).message).toMatch(/font-weight/);
     for (const f of ['x; color: red', 'a} b{', 'url(evil)', 'a\\\\b', '<b>']) expect(bad(`${one}style: { font: "${f}" }\n`).message, f).toMatch(/style\.font/);
+  });
+});
+
+describe('timing labels with brackets', () => {
+  it('keeps a label with brackets inside it whole, and reads a labelled high-Z', () => {
+    expect(waveTokens('0 [D0[3:0]] z[released (Z)] [A B]')).toEqual(['0', '[D0[3:0]]', 'z[released (Z)]', '[A B]']);
+    const t = ok('signals:\n  - { name: A, wave: "[D0[3:0]] z[idle] . [x]" }\n');
+    expect(t.signals[0]!.ticks.map(x => [x.level, x.label])).toEqual([['bus', 'D0[3:0]'], ['z', 'idle'], ['z', 'idle'], ['bus', 'x']]);
+  });
+});
+
+describe('timing regions, marks and legend', () => {
+  const base = 'signals:\n  - { name: clk, clock: rising }\n  - { name: D, wave: "0 1 0 1" }\n';
+  it('reads regions in both forms, giving each the next colour in turn', () => {
+    const t = ok(`${base}regions:\n  - "0..1: SETUP"\n  - { from: 1, to: 2.5, text: GO, color: rose }\n  - 2..4\n`);
+    expect(t.regions).toEqual([
+      { from: 0, to: 1, text: 'SETUP', paint: { palette: 5 } },
+      { from: 1, to: 2.5, text: 'GO', paint: { palette: 3 } },
+      { from: 2, to: 4, text: '', paint: { palette: 1 } },
+    ]);
+    expect(bad(`${base}regions:\n  - "3..1"\n`).message).toMatch(/ends before/);
+    expect(bad(`${base}regions:\n  - "0..9"\n`).message).toMatch(/from 0 to 4/);
+    expect(bad(`${base}regions:\n  - nope\n`).message).toMatch(/not a region/);
+  });
+  it('reads marks and a legend', () => {
+    const t = ok(`${base}marks:\n  - clk@1\n  - { at: D@2, color: mint }\nlegend:\n  - plain note\n  - { mark: true, text: edge }\n  - { region: sky, text: span }\n`);
+    expect(t.marks).toEqual([{ at: { signal: 0, tick: 1 }, paint: { palette: 2 } }, { at: { signal: 1, tick: 2 }, paint: { palette: 1 } }]);
+    expect(t.legend.map(l => [l.text, l.swatch?.kind ?? null])).toEqual([['plain note', null], ['edge', 'mark'], ['span', 'region']]);
+    expect(bad(`${base}legend:\n  - { text: x, mark: true, region: sky }\n`).message).toMatch(/not both/);
+    expect(bad(`${base}marks:\n  - nope@1\n`).message).toMatch(/no signal "nope"/);
+  });
+  it('lets only a measure go at the bottom', () => {
+    expect(ok(`${base}arrows:\n  - { from: D@1, to: D@2, kind: "<->", place: bottom }\n`).arrows[0]!.place).toBe('bottom');
+    expect(bad(`${base}arrows:\n  - { from: D@1, to: D@2, place: bottom }\n`).message).toMatch(/only a measure/);
   });
 });

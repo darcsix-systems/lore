@@ -42,6 +42,7 @@ export const GRIDS = ['none', 'ticks', 'full'] as const;
 export const BUS_FILLS = ['tint', 'none', 'solid'] as const;
 export const BUS_ENDS = ['angled', 'square'] as const;
 export const CLOCKS = ['rising', 'falling'] as const;
+export const PLACES = ['inline', 'bottom'] as const;
 export const ARROW_KINDS = ['->', '~>', '<->', '-'] as const;
 export type ArrowKind = (typeof ARROW_KINDS)[number];
 
@@ -51,6 +52,7 @@ export const WAVE_TOKENS: Word[] = [
   { word: '1', doc: 'High.' },
   { word: 'x', doc: 'Unknown or don\'t care, hatched.' },
   { word: 'z', doc: 'High impedance: a line in the middle.' },
+  { word: 'z[text]', doc: 'High impedance with a label written on the line, such as z[released].' },
   { word: '[text]', doc: 'A bus value with a label, such as [ADDR]. Starts a new value.' },
   { word: '=', doc: 'A bus value taking its label from the next entry of the signal\'s data list.' },
   { word: 'p', doc: 'A clock pulse: high for the first half of the tick, then low.' },
@@ -71,6 +73,9 @@ export const KEYS = {
     { word: 'first', doc: 'The number of the first tick when numbers is on. Default 0.' },
     { word: 'grid', doc: 'none, ticks (marks at the top and bottom) or full (a faint line through every tick).' },
     { word: 'signals', doc: 'The waves, top to bottom. A list with at least one signal. A group is a list item with group: and signals:.' },
+    { word: 'regions', doc: 'Shaded spans of time across every signal, each with a bracket and a label below: "1..3: SETUP", or { from, to, text, color }.' },
+    { word: 'marks', doc: 'Dots on a signal at a point in time, such as "clk@1.5", for sampling edges and the like.' },
+    { word: 'legend', doc: 'Notes at the bottom, each with a dot or a coloured swatch: { mark: true, text: "sampling edge" }.' },
     { word: 'arrows', doc: 'Arrows and measures between points, such as "PSEL@1 -> PENABLE@2: setup".' },
     { word: 'style', doc: 'Colours and sizes: palette, colors, line-width, slope, row-height, tick-width, bus-fill, bus-ends.' },
   ],
@@ -93,6 +98,22 @@ export const KEYS = {
     { word: 'to', doc: 'Where it ends: a signal and a tick, like PENABLE@2.' },
     { word: 'kind', doc: '->  an arrow, ~>  a curved arrow, <->  a measure with a head at each end, -  a plain line. Default ->.' },
     { word: 'text', doc: 'A label drawn on it, such as tSU.' },
+    { word: 'place', doc: 'bottom puts a <-> measure below the signals, with dotted lines down from its ends. Default inline.' },
+  ],
+  region: [
+    { word: 'from', doc: 'Where the span begins, in ticks.' },
+    { word: 'to', doc: 'Where it ends, in ticks.' },
+    { word: 'text', doc: 'A label below, under a bracket.' },
+    { word: 'color', doc: 'A palette name or hex. By default the next colour in turn.' },
+  ],
+  mark: [
+    { word: 'at', doc: 'A signal and a tick, like clk@1.5.' },
+    { word: 'color', doc: 'A palette name or hex. Default peach.' },
+  ],
+  legend: [
+    { word: 'text', doc: 'The note.' },
+    { word: 'mark', doc: 'true, or a colour: shows a dot like the marks.' },
+    { word: 'region', doc: 'A colour: shows a swatch like the regions.' },
   ],
   style: [
     { word: 'palette', doc: 'pastel (default: soft colours for dark pages) or vivid.' },
@@ -123,6 +144,7 @@ export const VALUES: Record<string, readonly Word[]> = {
   'bus-fill': BUS_FILLS.map(word => ({ word, doc: 'How a bus value is filled.' })),
   'font-weight': [{ word: '400', doc: 'Regular.' }, { word: '500', doc: 'Medium (default).' }, { word: '600', doc: 'Semibold.' }, { word: '700', doc: 'Bold.' }],
   'bus-ends': BUS_ENDS.map(word => ({ word, doc: 'The shape of a bus value\'s ends.' })),
+  place: PLACES.map(word => ({ word, doc: 'Where a measure is drawn.' })),
   kind: ARROW_KINDS.map(word => ({ word, doc: 'Arrow kind.' })),
   numbers: [{ word: 'true', doc: 'Number the ticks.' }],
   wave: WAVE_TOKENS,

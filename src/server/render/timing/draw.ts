@@ -1,5 +1,5 @@
 import type { Element, ElementContent } from 'hast';
-import type { Level, Signal, Timing } from '../../../shared/timing/spec.ts';
+import type { Arrow, LegendItem, Level, Paint, Signal, Timing } from '../../../shared/timing/spec.ts';
 
 type Prop = string | number | boolean | string[] | undefined;
 
@@ -60,8 +60,42 @@ export function drawTiming(t: Timing, uid: string, label: string): Element {
     if (g && g.last === i) cursor += GROUP_GAP;
   });
   const rowsBottom = cursor - (t.groups.length && t.signals.at(-1)!.group !== null ? GROUP_GAP : 0);
-  const footerY = t.footer ? rowsBottom + 6 + 14 * f : 0;
-  const height = (t.footer ? footerY + 8 : rowsBottom + 8) + (t.grid !== 'none' ? 6 : 0);
+  // Below the signals: a lane for the labels of regions, one for each measure placed at the bottom, then the legend.
+  const LANE = 22 * f;
+  const lanesTop = rowsBottom + 10;
+  let laneCount = t.regions.some(g => g.text) ? 1 : 0;
+  const bottomLane = new Map<Arrow, number>();
+  // Measures at the bottom share a lane when they do not touch, label included.
+  const laneUse: Array<Array<[number, number]>> = [];
+  const firstMeasureLane = laneCount;
+  for (const a of t.arrows) {
+    if (a.place !== 'bottom') continue;
+    const xa = x0 + a.from.tick * TW, xb = x0 + a.to.tick * TW, mid = (xa + xb) / 2;
+    const half = Math.max(Math.abs(xb - xa) / 2, a.text ? (a.text.length * 10.5 * f * CHAR) / 2 : 0) + 6;
+    let k = 0;
+    while (laneUse[k]?.some(([l, r]) => mid - half < r && mid + half > l)) k++;
+    (laneUse[k] ??= []).push([mid - half, mid + half]);
+    bottomLane.set(a, firstMeasureLane + k);
+  }
+  laneCount += laneUse.length;
+  const lanesBottom = lanesTop + laneCount * LANE;
+  const LEGEND_LINE = 18 * f;
+  const legendPlaced: Array<{ item: LegendItem; x: number; line: number }> = [];
+  let legendLines = 0;
+  if (t.legend.length) {
+    let lx = 10;
+    for (const item of t.legend) {
+      const w = (item.swatch ? 18 : 0) + item.text.length * 11.5 * f * CHAR + 22;
+      if (lx > 10 && lx + w > width) { lx = 10; legendLines++; }
+      legendPlaced.push({ item, x: lx, line: legendLines });
+      lx += w;
+    }
+    legendLines++;
+  }
+  const legendTop = lanesBottom + (laneCount ? 4 : 10);
+  const legendBottom = t.legend.length ? legendTop + legendLines * LEGEND_LINE : lanesBottom;
+  const footerY = t.footer ? legendBottom + 6 + 14 * f : 0;
+  const height = (t.footer ? footerY + 8 : legendBottom + 8) + (t.grid !== 'none' && !laneCount && !t.legend.length ? 6 : 0);
 
   const xt = (tick: number) => x0 + tick * TW;
   const body: Element[] = [];
@@ -78,6 +112,21 @@ export function drawTiming(t: Timing, uid: string, label: string): Element {
       if (!full) body.push(el('line', { className: ['tm-grid'], strokeWidth: st.gridWidth, x1: n(xt(i)), y1: n(rowsBottom + 1), x2: n(xt(i)), y2: n(rowsBottom + 6) }));
     }
   }
+
+  // A colour for a shape: a palette class, or fixed hex in the style attribute (the shape then draws in currentColor).
+  const paintProps = (p: Paint): Record<string, Prop> => ('palette' in p ? { className: [`tm-c${p.palette}`] } : { style: `color:${p.hex}` });
+
+  // Regions are shaded behind the waves, with a bracket and a label below.
+  t.regions.forEach(g => {
+    const a = xt(g.from), z = xt(g.to);
+    body.push(el('g', paintProps(g.paint), [el('rect', { className: ['tm-region'], x: n(a), y: n(rowsTop - (t.grid !== 'none' ? 6 : 0)), width: n(z - a), height: n(rowsBottom - rowsTop + (t.grid !== 'none' ? 6 : 0)) })]));
+    if (g.text) {
+      // The label is centred under the bracket and may be wider than it: a short span can have a long note.
+      const ly = lanesTop + 2;
+      body.push(el('path', { className: ['tm-bracket'], strokeWidth: st.gridWidth, d: `M${n(a + 1)} ${n(ly)}V${n(ly + 5)}H${n(z - 1)}V${n(ly)}` }));
+      body.push(el('text', { className: ['tm-region-text'], x: n((a + z) / 2), y: n(ly + 8 + 11 * f) }, [txt(g.text)]));
+    }
+  });
 
   // Groups: a bracket and a name at the left.
   t.groups.forEach(g => {
@@ -108,19 +157,23 @@ export function drawTiming(t: Timing, uid: string, label: string): Element {
     const segs = segmentsOf(s, N).map(g => ({ ...g, from: g.from + s.phase, to: Math.min(N, g.to + s.phase), gaps: g.gaps.map(k => k + s.phase) })).filter(g => g.from < N);
     const holes = (g: Seg) => g.gaps.map(c => [xt(c + 0.5) - 0.17 * TW, xt(c + 0.5) + 0.17 * TW] as const);
     const slashes: string[] = [];
-    const hline = (yy: number, a: number, z: number, hs: ReadonlyArray<readonly [number, number]>) => {
+    const dots: string[] = [];        // high impedance is a dotted line
+    const hline = (yy: number, a: number, z: number, hs: ReadonlyArray<readonly [number, number]>, into: string[] = line) => {
       let from = a;
       for (const [h0, h1] of [...hs].sort((p, q) => p[0] - q[0])) {
         if (h1 <= from || h0 >= z) continue;
-        if (h0 > from) line.push(`M${n(from)} ${n(yy)}H${n(h0)}`);
+        if (h0 > from) into.push(`M${n(from)} ${n(yy)}H${n(h0)}`);
         from = Math.max(from, h1);
       }
-      if (z > from) line.push(`M${n(from)} ${n(yy)}H${n(z)}`);
+      if (z > from) into.push(`M${n(from)} ${n(yy)}H${n(z)}`);
     };
 
     // Before a delayed wave begins, it holds its first value.
     const first = segs[0]!;
-    if (s.phase > 0 && first.level !== 'bus' && first.level !== 'x') line.push(`M${n(x0)} ${n(isPulse(first.level) ? (first.level === 'p' ? b.bot : b.top) : yOf(first.level))}H${n(xt(first.from))}`);
+    if (s.phase > 0 && first.level !== 'bus' && first.level !== 'x') {
+      const lead0 = `M${n(x0)} ${n(isPulse(first.level) ? (first.level === 'p' ? b.bot : b.top) : yOf(first.level))}H${n(xt(first.from))}`;
+      (first.level === 'z' ? dots : line).push(lead0);
+    }
 
     let pulse: Array<[number, number]> | null = null;
     const flush = () => { if (pulse) { line.push(`M${pulse.map(([px, py]) => `${n(px)} ${n(py)}`).join('L')}`); pulse = null; } };
@@ -140,11 +193,14 @@ export function drawTiming(t: Timing, uid: string, label: string): Element {
         // A run of clock pulses is one trace.
         const hi = b.top, lo = b.bot;
         if (!pulse) pulse = [];
-        const startY = g.level === 'p' ? lo : hi, midY = g.level === 'p' ? hi : lo;
+        // A `p` pulse is high for the first half of its tick, an `n` pulse low: it rests at the other level and is active first.
+        const restY = g.level === 'p' ? lo : hi, startY = g.level === 'p' ? hi : lo, midY = restY;
         for (let k = Math.ceil(g.from - 1e-9); k < g.to - 1e-9; k++) {
           const xs = xt(k), xm = xt(k + 0.5), prevY = pulse.at(-1)?.[1];
-          if (pulse.length === 0) pulse.push([prev || k > 0 ? xs - slope / 2 : xs, startY]);
-          else if (prevY !== startY) { pulse.push([xs - slope / 2, prevY!]); pulse.push([xs + slope / 2, startY]); }
+          if (pulse.length === 0) {
+            const early = prev || k > 0;
+            pulse.push([early ? xs - slope / 2 : xs, restY], [xs + slope / 2, startY]);
+          } else if (prevY !== startY) { pulse.push([xs - slope / 2, prevY!]); pulse.push([xs + slope / 2, startY]); }
           pulse.push([xm - slope / 2, startY], [xm + slope / 2, midY]);
         }
         const endY = midY;
@@ -167,7 +223,7 @@ export function drawTiming(t: Timing, uid: string, label: string): Element {
         line.push(`M${n(a + lead)} ${n(top)}L${n(a)} ${n(mid)}L${n(a + lead)} ${n(bot)}M${n(z - lead)} ${n(top)}L${n(z)} ${n(mid)}L${n(z - lead)} ${n(bot)}`);
         hline(top, a + lead, z - lead, hs); hline(bot, a + lead, z - lead, hs);
         if (g.level === 'bus' && g.label) {
-          const room = (z - a) - 2 * lead - 6;
+          const room = (z - a) - lead - 6;
           const fit = Math.floor(room / (11.5 * f * CHAR));
           const cut = g.label.length > fit;
           if (fit >= 2) {
@@ -189,7 +245,17 @@ export function drawTiming(t: Timing, uid: string, label: string): Element {
       const meets = (o: Seg | undefined) => (o ? (isHex(o.level) ? lead : o.level === g.level ? 0 : slope / 2) : 0);
       const startX = a + meets(prev);
       const endX = z - meets(next);
-      hline(yy, startX, endX, hs);
+      if (g.level === 'z') {
+        // A label sits on the line, which stops either side of it: the background is transparent, so it cannot be covered.
+        const hz = [...hs];
+        const tw = g.label.length * 11 * f * CHAR + 10;
+        if (g.label && endX - startX > tw + 8) {
+          const cx = (startX + endX) / 2;
+          hz.push([cx - tw / 2, cx + tw / 2]);
+          kids.push(el('text', { className: ['tm-z-text'], x: n(cx), y: n(yy), dy: '.35em' }, [txt(g.label)]));
+        }
+        hline(yy, startX, endX, hz, dots);
+      } else hline(yy, startX, endX, hs);
       if (next && !isHex(next.level) && !isPulse(next.level) && yOf(next.level) !== yy) line.push(`M${n(z - slope / 2)} ${n(yy)}L${n(z + slope / 2)} ${n(yOf(next.level))}`);
       if (next && isPulse(next.level) && (next.level === 'p' ? b.bot : b.top) !== yy) line.push(`M${n(z - slope / 2)} ${n(yy)}L${n(z + slope / 2)} ${n(next.level === 'p' ? b.bot : b.top)}`);
     });
@@ -201,24 +267,53 @@ export function drawTiming(t: Timing, uid: string, label: string): Element {
       el('title', {}, [txt(s.name)]),
       ...kids,
       el('path', { className: ['tm-wave'], strokeWidth: st.lineWidth, d: line.join('') }),
+      ...(dots.length ? [el('path', { className: ['tm-wave', 'tm-dotted'], strokeWidth: st.lineWidth * 0.8, d: dots.join('') })] : []),
       ...(slashes.length ? [el('path', { className: ['tm-break'], strokeWidth: n(st.lineWidth * 0.8), d: slashes.join('') })] : []),
     ]);
     body.push(el('text', { className: ['tm-name'], fontWeight: st.fontWeight, x: n(x0 - 10), y: n(b.mid), dy: '.35em' }, [txt(s.name)]));
     body.push(g);
   });
 
+  const k = Math.max(0.8, st.arrowWidth / 1.2);        // heads and dots grow with the line
+  const head = (x: number, yy: number, dx: number, dy: number): Element => {
+    const len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+    const bx = x - ux * 7.5 * k, by = yy - uy * 7.5 * k;
+    return el('polygon', { className: ['tm-head'], points: `${n(x)},${n(yy)} ${n(bx - uy * 3.2 * k)},${n(by + ux * 3.2 * k)} ${n(bx + uy * 3.2 * k)},${n(by - ux * 3.2 * k)}` });
+  };
+
+  // The level of signal `i` at a point in time; an edge is its middle, so a dot sits on the slope.
+  const markY = (i: number, tick: number) => {
+    const s = t.signals[i]!, b = band(i), at = tick - s.phase;
+    const k = Math.min(N - 1, Math.max(0, Math.floor(at)));
+    const here = s.ticks[k]!.level;
+    const frac = at - Math.floor(at);
+    if ((here === 'p' || here === 'n') && (frac === 0 || frac === 0.5)) return b.mid;
+    const y = (l: Level) => (l === '1' ? b.top : l === '0' ? b.bot : b.mid);
+    if (frac === 0 && k > 0) { const before = y(s.ticks[k - 1]!.level); const after = y(here); if (before !== after) return (before + after) / 2; }
+    return y(here);
+  };
+
   // Arrows go on top of the waves.
   for (const a of t.arrows) {
+    if (a.place === 'bottom') {
+      // A measure under the signals, with dotted lines down from the two points it measures.
+      const xa = xt(a.from.tick), xb = xt(a.to.tick), ly = lanesTop + bottomLane.get(a)! * LANE + LANE / 2;
+      const left = Math.min(xa, xb), right = Math.max(xa, xb), mx = (xa + xb) / 2;
+      const parts: Element[] = [
+        el('path', { className: ['tm-drop'], strokeWidth: st.gridWidth, d: `M${n(xa)} ${n(markY(a.from.signal, a.from.tick))}V${n(ly + 4)}M${n(xb)} ${n(markY(a.to.signal, a.to.tick))}V${n(ly + 4)}` }),
+      ];
+      const room = right - left - 2 * 8 * k, needs = a.text ? a.text.length * 10.5 * f * CHAR + 8 : 0;
+      const inside = !!a.text && needs < room;
+      parts.push(el('path', { className: ['tm-arrow'], strokeWidth: st.arrowWidth, d: inside ? `M${n(left)} ${n(ly)}H${n(mx - needs / 2)}M${n(mx + needs / 2)} ${n(ly)}H${n(right)}` : `M${n(left)} ${n(ly)}H${n(right)}` }));
+      parts.push(head(left, ly, -1, 0), head(right, ly, 1, 0));
+      if (a.text) parts.push(el('text', { className: ['tm-arrow-text', 'tm-mid'], x: n(mx), y: n(inside ? ly : ly + 4 + 10 * f), dy: inside ? '.35em' : undefined }, [txt(a.text)]));
+      body.push(el('g', {}, parts));
+      continue;
+    }
     const xa = xt(a.from.tick), xb = xt(a.to.tick);
     const sameRow = a.from.signal === a.to.signal;
     let ya = yAt(a.from.signal, a.from.tick), yb = yAt(a.to.signal, a.to.tick);
     if (a.kind === '<->' && sameRow) ya = yb = band(a.from.signal).bot + Math.max(3, PAD - 4);
-    const k = Math.max(0.8, st.arrowWidth / 1.2);        // heads and dots grow with the line
-    const head = (x: number, yy: number, dx: number, dy: number): Element => {
-      const len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
-      const bx = x - ux * 7.5 * k, by = yy - uy * 7.5 * k;
-      return el('polygon', { className: ['tm-head'], points: `${n(x)},${n(yy)} ${n(bx - uy * 3.2 * k)},${n(by + ux * 3.2 * k)} ${n(bx + uy * 3.2 * k)},${n(by - ux * 3.2 * k)}` });
-    };
     const parts: Element[] = [];
     const mx = (xa + xb) / 2, my = (ya + yb) / 2;
     const label = a.text;
@@ -245,6 +340,22 @@ export function drawTiming(t: Timing, uid: string, label: string): Element {
       if (label) parts.push(el('text', { className: ['tm-arrow-text'], x: n(Math.max(xa, xb) + 5), y: n(my), dy: '.35em' }, [txt(label)]));
     }
     body.push(el('g', {}, parts));
+  }
+
+  // Marks sit on top of everything else.
+  for (const m of t.marks) body.push(el('g', paintProps(m.paint), [el('circle', { className: ['tm-mark'], cx: n(xt(m.at.tick)), cy: n(markY(m.at.signal, m.at.tick)), r: n(3.4 * Math.max(1, f * 0.9)) })]));
+
+  for (const { item, x, line } of legendPlaced) {
+    const ly = legendTop + line * LEGEND_LINE + LEGEND_LINE / 2;
+    let tx = x;
+    if (item.swatch) {
+      const sw = item.swatch;
+      body.push(el('g', paintProps(sw.paint), [sw.kind === 'mark'
+        ? el('circle', { className: ['tm-mark'], cx: n(x + 6), cy: n(ly), r: n(3.4 * Math.max(1, f * 0.9)) })
+        : el('rect', { className: ['tm-swatch'], x: n(x), y: n(ly - 5 * f), width: 12, height: n(10 * f), rx: 2 })]));
+      tx = x + 18;
+    }
+    body.push(el('text', { className: ['tm-legend'], x: n(tx), y: n(ly), dy: '.35em' }, [txt(item.text)]));
   }
 
   if (t.footer) body.push(el('text', { className: ['tm-footer'], x: 10, y: n(footerY) }, [txt(t.footer)]));

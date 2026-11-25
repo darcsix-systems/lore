@@ -324,7 +324,25 @@ All timing diagrams show the signals as seen at the core's pins. A new value app
 
 **Transmit.** The source drives `tvalid`, `tdata`, `tkeep` and `tlast`; the core drives `tready`. A beat is transferred on a rising edge where both `tvalid` and `tready` are high. Once `tvalid` is high, the source shall keep `tvalid`, `tdata`, `tkeep` and `tlast` unchanged until the beat is transferred (`REQ-TX-002`).
 
-![Timing of the transmit stream, with tready low for two cycles](images/tx-stream-timing.svg)
+```timing
+title: Transmit stream
+numbers: true
+grid: full
+signals:
+  - { name: clk, clock: rising }
+  - { name: tvalid, type: control, wave: "0 1 1 1 1 1 1 1 0 0" }
+  - { name: tready, type: control, wave: "1 1 1 0 0 1 1 1 1 1" }
+  - { name: "tdata[63:0]", type: data, wave: "z [D0] [D1] [D2] . . [D3] [D4] z ." }
+  - { name: "tkeep[7:0]", type: data, wave: "z [FF] . . . . . [0F] z ." }
+  - { name: tlast, type: control, wave: "0 0 0 0 0 0 0 1 0 0" }
+regions:
+  - { from: 3, to: 5, text: "tready low: D2 is held", color: butter }
+  - { from: 7, to: 8, text: "last beat, 4 bytes valid", color: sky }
+marks: [clk@2, clk@3, clk@6, clk@7, clk@8]
+legend:
+  - { mark: true, text: "transfer: tvalid and tready both high at the rising edge" }
+style: { tick-width: 78 }
+```
 
 *Figure 4.1: Transmit stream. Beat D2 waits for two cycles while `tready` is low. The last beat, D4, has `tlast` high and `tkeep` of `0x0F`, so only its low four bytes belong to the frame.*
 
@@ -343,7 +361,26 @@ assert property (@(posedge clk_host) disable iff (!rst_n)
 
 **Receive.** The receive stream has no `tready`, because the PHY cannot be stopped. The sink shall accept every beat (`REQ-RX-004`). The core marks a frame that failed the FCS check by driving `tuser` high together with `tlast`, and it pulses `rx_stat_vld` with a status code in the cycle after the last beat.
 
-![Timing of the receive stream, with one good frame and one frame with an FCS error](images/rx-stream-timing.svg)
+```timing
+title: Receive stream
+numbers: true
+grid: full
+signals:
+  - { name: clk, clock: rising }
+  - { name: rx_tvalid, type: control, wave: "0 1 1 1 0 1 1 1 1 0 0 0" }
+  - { name: "rx_tdata[63:0]", type: data, wave: "z [D0] [D1] [D2] z [E0] [E1] [E2] [E3] z z z" }
+  - { name: rx_tlast, type: control, wave: "0 0 0 1 0 0 0 0 1 0 0 0" }
+  - { name: rx_tuser, type: fault, wave: "0 0 0 0 0 0 0 0 1 0 0 0" }
+  - { name: rx_stat_vld, type: control, wave: "0 0 0 0 1 0 0 0 0 1 0 0" }
+  - { name: "rx_stat", type: fault, wave: "z z z z [GOOD] . z z z [FCS_ERR] . z", color: sky }
+regions:
+  - { from: 1, to: 4, text: "frame 1: good", color: mint }
+  - { from: 5, to: 9, text: "frame 2: ends with tuser = 1", color: rose }
+legend:
+  - { region: mint, text: good frame }
+  - { region: rose, text: frame to be discarded by the sink }
+style: { tick-width: 64, colors: { fault: rose } }
+```
 
 *Figure 4.2: Receive stream. The second frame has a bad FCS, so `tuser` is high on its last beat and the status code is `FCS_ERR`.*
 
@@ -354,11 +391,45 @@ assert property (@(posedge clk_host) disable iff (!rst_n)
 
 The register bus is AMBA APB 3. A transfer has a SETUP cycle (`psel` high) and one or more ACCESS cycles (`penable` high) until `pready` is high. Register writes complete in one ACCESS cycle. Reads of the statistics counters add one wait state.
 
-![Timing of an APB write with one wait state](images/apb-write-timing.svg)
+```timing
+title: APB write
+numbers: true
+grid: full
+signals:
+  - { name: pclk, clock: rising }
+  - { name: psel, type: control, wave: "0 1 1 1 0 0 0" }
+  - { name: penable, type: control, wave: "0 0 1 1 0 0 0" }
+  - { name: pwrite, type: control, wave: "0 1 1 1 0 0 0" }
+  - { name: "paddr[11:0]", type: data, wave: "z [0x010] . . z z z" }
+  - { name: "pwdata[31:0]", type: data, wave: "z [0x0000_0001] . . z z z" }
+  - { name: pready, type: control, wave: "0 0 0 1 0 0 0" }
+regions: ["1..2: SETUP", "2..3: ACCESS (wait)", "3..4: ACCESS (done)"]
+marks: [pclk@4]
+legend:
+  - { mark: true, text: "transfer completes: psel, penable and pready all high" }
+style: { tick-width: 96 }
+```
 
 *Figure 4.3: APB write.*
 
-![Timing of an APB read with one wait state](images/apb-read-timing.svg)
+```timing
+title: APB read
+numbers: true
+grid: full
+signals:
+  - { name: pclk, clock: rising }
+  - { name: psel, type: control, wave: "0 1 1 1 0 0 0" }
+  - { name: penable, type: control, wave: "0 0 1 1 0 0 0" }
+  - { name: pwrite, type: control, wave: "0" }
+  - { name: "paddr[11:0]", type: data, wave: "z [0x084] . . z z z" }
+  - { name: "prdata[31:0]", type: data, wave: "z z z [0xA5A5_0001] z z z" }
+  - { name: pready, type: control, wave: "0 0 0 1 0 0 0" }
+regions: ["1..2: SETUP", "2..3: ACCESS (wait)", "3..4: ACCESS (done)"]
+marks: [pclk@4]
+legend:
+  - { mark: true, text: "transfer completes: psel, penable and pready all high" }
+style: { tick-width: 96 }
+```
 
 *Figure 4.4: APB read. `prdata` is only valid in the cycle where `pready` is high.*
 
@@ -374,13 +445,43 @@ The register bus is AMBA APB 3. A transfer has a SETUP cycle (`psel` high) and o
 
 **GMII.** At 1 Gb/s the transmit interface sends one byte per `gtx_clk` cycle. `tx_en` is high from the first preamble byte to the last FCS byte. After `tx_en` falls the core waits for the inter-frame gap before it starts the next frame. At 10 and 100 Mb/s the core uses the low four bits of `txd` (MII) and `tx_clk` runs at 2.5 or 25 MHz.
 
-![Timing of a GMII transmit](images/gmii-tx-timing.svg)
+```timing
+title: GMII transmit at 1 Gb/s
+numbers: true
+grid: full
+signals:
+  - { name: gtx_clk, clock: rising }
+  - { name: tx_en, type: control, wave: "0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 0 0 0 0" }
+  - { name: tx_er, type: fault, wave: "0" }
+  - { name: "txd[7:0]", type: data, wave: "z [55] [55] [55] [... x4] . [D5] [DA0] [DA1] [DA2] [payload ...] . [F0] [F1] [F2] [F3] z z z z" }
+regions:
+  - { from: 1, to: 6, text: "preamble: 7 x 0x55", color: butter }
+  - { from: 6, to: 7, text: SFD, color: sky }
+  - { from: 7, to: 16, text: "DA, SA, type/length, payload, FCS", color: mint }
+  - { from: 16, to: 20, text: "IFG: 12 byte times", color: rose }
+style: { tick-width: 46, colors: { fault: rose } }
+```
 
 *Figure 4.5: GMII transmit at 1 Gb/s. Seven preamble bytes of `0x55`, the SFD `0xD5`, the frame, and the IFG.*
 
 **RGMII.** RGMII uses four data lines and carries a byte as two nibbles, one on each clock edge. The control line carries data valid on the rising edge and data valid XOR error on the falling edge. The receive clock is centred in the data eye by the PHY, so the core samples with whatever the pad delay gives it and needs these setup and hold times at its pins:
 
-![Timing of an RGMII receive](images/rgmii-rx-timing.svg)
+```timing
+title: RGMII receive
+header: One tick is half a clock cycle
+grid: full
+signals:
+  - { name: rxc, wave: "1 0 1 0 1 0 1 0 1 0 1 0", type: clock }
+  - { name: rx_ctl, type: control, phase: 0.5, wave: "z [DV] [DV^ER] [DV] [DV^ER] [DV] [DV^ER] [DV] [DV^ER] z z" }
+  - { name: "rxd[3:0]", type: data, phase: 0.5, wave: "z [D0[3:0]] [D0[7:4]] [D1[3:0]] [D1[7:4]] [D2[3:0]] [D2[7:4]] [D3[3:0]] [D3[7:4]] z z" }
+marks: [rxc@2, rxc@3, rxc@4, rxc@5, rxc@6, rxc@7, rxc@8, rxc@9]
+arrows:
+  - { from: "rxd[3:0]@1.5", to: "rxd[3:0]@2", kind: "<->", text: t_su, place: bottom }
+  - { from: "rxd[3:0]@2", to: "rxd[3:0]@2.5", kind: "<->", text: t_h, place: bottom }
+legend:
+  - { mark: true, text: "sampling edge (rising: low nibble, falling: high nibble)" }
+style: { tick-width: 66, colors: { clock: stone } }
+```
 
 *Figure 4.6: RGMII receive. The clock edge is in the middle of each nibble.*
 
@@ -395,7 +496,21 @@ The register bus is AMBA APB 3. A transfer has a SETUP cycle (`psel` high) and o
 
 An MDIO read is a frame of 64 bits, each sent on one cycle of `mdc`. The MAC drives the first 46 bits; at the turnaround the PHY takes over the line, and drives 16 data bits.
 
-![Timing of an MDIO read frame](images/mdio-read-timing.svg)
+```timing
+title: MDIO read frame
+header: Not to scale. The preamble is 32 cycles.
+grid: ticks
+signals:
+  - { name: "mdio (MAC drives)", type: data, wave: "[PRE: 32 x 1] . . . . . [ST] [OP] [PHYAD] . [REGAD] . z[released (Z)] . . . . . . . . . . . ." }
+  - { name: "mdio (PHY drives)", type: data, wave: "z[released (Z)] . . . . . . . . . . . . [0] = . . . . . . . . .", data: ["DATA[15:0]"] }
+regions:
+  - { from: 0, to: 6, text: preamble, color: butter }
+  - { from: 6, to: 8, text: "ST + OP", color: sky }
+  - { from: 8, to: 12, text: addresses, color: mint }
+  - { from: 12, to: 14, text: "TA: Z, 0", color: rose }
+  - { from: 14, to: 24, text: read data, color: lilac }
+style: { tick-width: 38 }
+```
 
 *Figure 4.7: MDIO read frame. The preamble is 32 ones, ST is `01` and OP is `10` for a read.*
 
@@ -410,7 +525,23 @@ An MDIO read is a frame of 64 bits, each sent on one cycle of `mdc`. The MAC dri
 
 Reset may assert at any time, with no clock edge needed; the synchroniser clears at once, and the whole domain stops. Reset is released only on a clock edge, two cycles after `arst_n` goes high, and the core reports `mac_ready` two cycles later.
 
-![Timing of reset assertion and release](images/reset-sequence.svg)
+```timing
+title: Reset assertion and release
+header: One tick is half a clock cycle
+grid: full
+signals:
+  - { name: pll_lock, type: control, wave: "0 1 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ." }
+  - { name: ref_clk, wave: "1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0" }
+  - { name: arst_n, type: control, wave: "0 . . . . 1 . . . . . . . . . . . . . 0 . . . . 1 . . . . . . . . ." }
+  - { name: rst_q1, type: control, wave: "0 . . . . . 1 . . . . . . . . . . . . 0 . . . . . . 1 . . . . . . ." }
+  - { name: rst_n_sync, type: control, wave: "0 . . . . . . . 1 . . . . . . . . . . 0 . . . . . . . . 1 . . . . ." }
+  - { name: mac_ready, type: control, wave: "0 . . . . . . . . . . . 1 . . . . . . 0 . . . . . . . . . . . . 1 ." }
+regions:
+  - { from: 0, to: 5, text: in reset, color: butter }
+  - { from: 5, to: 8, text: "release: 2 cycles", color: mint }
+  - { from: 19, to: 24, text: async assertion, color: rose }
+style: { tick-width: 27 }
+```
 
 *Figure 4.8: Asynchronous assertion and synchronous release. `rst_q1` and `rst_n_sync` are the two flops of the reset synchroniser.*
 

@@ -82,3 +82,24 @@ describe('drawing size', () => {
     expect(svg).toContain(`max-width:${w}px`);
   });
 });
+
+describe('clock pulses and bottom measures', () => {
+  it('draws a p pulse high for the first half of its tick, rising on the tick boundary', () => {
+    const svg = draw('ticks: 2\nsignals:\n  - { name: C, clock: rising }\nstyle: { tick-width: 40, slope: 0 }\n');
+    const d = svg.match(/class="tm-wave" stroke-width="[\d.]+" d="([^"]+)"/)![1]!;
+    const pts = d.replace(/^M/, '').split('L').map(p => p.split(' ').map(Number) as [number, number]);
+    const [x0] = pts[0]!;
+    const low = pts[0]![1], high = Math.min(...pts.map(p => p[1]));
+    expect(pts[1]).toEqual([x0, high]);                       // rises at once at the start of the tick (slope 0)
+    expect(pts[2]![0]).toBeCloseTo(x0 + 20);                  // and falls in the middle
+    expect(pts[2]![1]).toBe(high);
+    expect(pts[3]).toEqual([x0 + 20, low]);
+  });
+  it('puts two measures that do not touch in one lane, and two that do in two', () => {
+    const base = 'signals:\n  - { name: D, wave: "0 1 0 1 0 1" }\narrows:\n';
+    const height = (arrows: string) => Number(draw(base + arrows).match(/viewBox="0 0 [\d.]+ ([\d.]+)"/)![1]);
+    const apart = height('  - { from: D@0, to: D@1, kind: "<->", place: bottom }\n  - { from: D@3, to: D@4, kind: "<->", place: bottom }\n');
+    const touching = height('  - { from: D@0, to: D@2, kind: "<->", place: bottom }\n  - { from: D@1, to: D@3, kind: "<->", place: bottom }\n');
+    expect(touching).toBeGreaterThan(apart);
+  });
+});
