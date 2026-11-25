@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = new URL('../', import.meta.url);
 const app = fileURLToPath(new URL('dist/server/cli.mjs', root));
@@ -18,6 +18,9 @@ async function enginePath() {
   const { browser, buildId } = JSON.parse(readFileSync(new URL('engine.json', root), 'utf8'));
   return computeExecutablePath({ browser, buildId, cacheDir: fileURLToPath(new URL('.engine', root)) });
 }
+
+/** import() takes a URL: a bare Windows path (C:\...) is refused. */
+const load = file => import(pathToFileURL(file).href);
 
 const [cmd, ...args] = process.argv.slice(2);
 
@@ -53,7 +56,7 @@ async function doctor() {
     }
   }
   // Problems with the repos that are open are warnings, not failures: lore still works.
-  if (existsSync(doctorRepos)) await import(doctorRepos);
+  if (existsSync(doctorRepos)) await load(doctorRepos);
   if (!ok) process.exitCode = 1;
 }
 
@@ -61,18 +64,18 @@ if (cmd === 'doctor') await doctor();
 else if (cmd === 'export') {
   needBuild(exporter);
   process.argv.splice(2, 1);          // the exporter reads its own arguments
-  await import(exporter);
+  await load(exporter);
 } else if (cmd === 'import-wavedrom' || cmd === 'import-bitfield') {
   needBuild(importer);
   process.argv[2] = cmd.slice('import-'.length);          // the importer is told which kind of diagram, then reads its own arguments
-  await import(importer);
+  await load(importer);
 } else if (cmd === 'check') {
   needBuild(checker);
   process.argv.splice(2, 1);
-  await import(checker);
+  await load(checker);
 } else if (cmd === undefined || cmd === '-h' || cmd === '--help' || cmd.startsWith('-') || existsSync(cmd) || cmd === '.') {
   needBuild(app);
-  await import(app);
+  await load(app);
 } else {
   console.error(`unknown command or directory: ${cmd}\nusage: lore [dir] [--repo <dir>] [--port <n>] [--no-open] | lore check [dir] | lore doctor | lore export <file> | lore import-wavedrom <file> | lore import-bitfield <file>`);
   process.exitCode = 2;

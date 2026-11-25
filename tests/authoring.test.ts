@@ -72,7 +72,7 @@ describe('saving', () => {
     expect(readdirSync(path.join(fx.repo, 'docs')).filter(f => f.endsWith('.tmp'))).toEqual([]);
   });
 
-  it('keeps the file mode', async () => {
+  it.skipIf(process.platform === 'win32')('keeps the file mode', async () => {
     chmodSync(path.join(fx.repo, 'docs/guide.adoc'), 0o640);
     const v = await load('docs/guide.adoc');
     await put('docs/guide.adoc', { source: '= Guide\n\nnew\n', baseHash: v.hash });
@@ -337,7 +337,7 @@ describe('renaming documents', () => {
   const rename = (from: unknown, to: unknown) => t.send('POST', `/api/rename/${id()}`, { from, to });
   const seed = (rel: string, text = '# R\n') => { mkdirSync(path.dirname(path.join(fx.repo, rel)), { recursive: true }); writeFileSync(path.join(fx.repo, rel), text); };
 
-  it('renames in place and moves into a new folder, keeping the content and the mode', async () => {
+  it.skipIf(process.platform === 'win32')('renames in place and moves into a new folder, keeping the content and the mode', async () => {
     seed('r/one.md', '# One\n\nbody\n'); chmodSync(path.join(fx.repo, 'r/one.md'), 0o640);
     const a = await rename('r/one.md', 'r/two.md');
     expect(a.status).toBe(200);

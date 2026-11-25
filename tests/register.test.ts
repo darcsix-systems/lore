@@ -47,7 +47,7 @@ describe('register fields', () => {
     expect(bad('fields:\n  - { name: A, bits: 2, value: "x" }\n').message).toMatch(/whole number such as/);
     expect(bad('fields:\n  - { name: A, bits: 2, nope: 1 }\n').message).toMatch(/Unknown key "nope"/);
     expect(bad('fields:\n  - { name: A, bits: 2, type: t }\nstyle: { colors: { zzz: sky } }\n').message).toMatch(/no field has that type/);
-    expect(bad('fields:\n  - { name: A, bits: 2, attr: [a, b, c, d, e, f, g] }\n').message).toMatch(/at most 6 lines/);
+    expect(bad('fields:\n  - { name: A, bits: 2, attr: [a, b, c, d, e, f, g, h, i, j, k, l, m] }\n').message).toMatch(/at most 12 lines/);
     expect(bad('fields:\n  - { name: A, bits: 600 }\n').message).toMatch(/1 to 512/);
   });
   it('finds the line of a mistake', () => {

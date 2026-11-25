@@ -1,6 +1,7 @@
 // The only place git is run. Read-only by construction: see ALLOWED.
 import { execFile } from 'node:child_process';
 import { devNull } from 'node:os';
+import path from 'node:path';
 import type { GitState } from '../shared/api.ts';
 
 /** Every git subcommand the tool may run. Adding one needs a PLAN.md change. */
@@ -31,7 +32,7 @@ const attempt = async (cwd: string, sub: Sub, args: string[]) => {
 
 export async function findGitRoot(dir: string): Promise<string | null> {
   const out = await attempt(dir, 'rev-parse', ['--show-toplevel']);
-  return out || null;
+  return out ? path.normalize(out) : null;   // git prints forward slashes on Windows
 }
 
 const MAX_CHANGES = 500;

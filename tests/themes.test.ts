@@ -200,7 +200,7 @@ describe('layers', () => {
 
 describe('where settings are stored', () => {
   it('uses the platform config folder, or the override', () => {
-    expect(userConfigDir({ LORE_CONFIG_DIR: '/x/y' } as never)).toBe('/x/y');
+    expect(userConfigDir({ LORE_CONFIG_DIR: '/x/y' } as never)).toBe(path.resolve('/x/y'));
     expect(userConfigDir({ XDG_CONFIG_HOME: '/xdg' } as never)).toBe(process.platform === 'win32' ? expect.any(String) : '/xdg/lore');
   });
   it('writes only inside the config folder, and leaves no temporary files', async () => {
