@@ -300,7 +300,7 @@ export function createApp(opts: AppOptions) {
         let doc: ChangeEvent['doc'] = null;
         try {
           const { abs, rel: safe } = await resolveSafe(repo.root, rel);
-          if (docKind(safe)) doc = { hash: hashSource(await readFile(abs)) };
+          if (docKind(safe)) doc = { hash: hashSource(await readFile(abs, 'utf8')) };   // the same text the editor hashes
         } catch { /* deleted or moved: reported as no document */ }
         if (repo.isGit && gitTick++ % 3 === 0) {
           const g = await gitFor(repo, true);

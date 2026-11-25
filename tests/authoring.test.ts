@@ -448,3 +448,14 @@ describe('where the tool may write', () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe('a file that is not valid UTF-8', () => {
+  it('is not opened for editing and is never overwritten with replacement characters', async () => {
+    const bytes = Buffer.from([0x23, 0x20, 0x63, 0x61, 0x66, 0xe9, 0x0a]);       // "# caf\xe9\n" in Latin-1
+    writeFileSync(path.join(fx.repo, 'docs/latin1.md'), bytes);
+    expect((await t.get(src('docs/latin1.md'))).status).toBe(400);
+    const r = await put('docs/latin1.md', { source: '# new\n', overwrite: true });
+    expect(r.status).toBe(400);
+    expect(readFileSync(path.join(fx.repo, 'docs/latin1.md')).equals(bytes)).toBe(true);
+  });
+});

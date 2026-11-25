@@ -28,13 +28,21 @@ export function editableKind(rel: string) {
   return kind;
 }
 
+/** Reads a document as text, refusing one that is not valid UTF-8: saving it would replace the odd bytes with U+FFFD. */
+export async function readText(abs: string): Promise<string> {
+  const bytes = await readFile(abs);
+  const text = bytes.toString('utf8');
+  if (!Buffer.from(text, 'utf8').equals(bytes)) throw new PathError('This file is not valid UTF-8, so it cannot be edited here without damaging it', 400);
+  return text;
+}
+
 export async function readSource(rootReal: string, rel: string) {
   const { abs, rel: safe } = await resolveSafe(rootReal, rel);
   const kind = editableKind(safe);
   const info = await stat(abs);
   if (!info.isFile()) throw new PathError('Not a document', 404);
   if (info.size > MAX_DOC_BYTES) throw new PathError('Document is too large to edit', 400);
-  const source = await readFile(abs, 'utf8');
+  const source = await readText(abs);
   return { path: safe, kind, source, hash: hashSource(source) };
 }
 
@@ -67,7 +75,7 @@ export async function saveDocument(rootReal: string, rel: string, text: unknown,
   return serial(abs, async () => {
     const before = await stat(abs);
     if (!before.isFile()) throw new PathError('Not a document', 404);
-    const current = await readFile(abs, 'utf8');
+    const current = await readText(abs);
     const currentHash = hashSource(current);
     if (!overwrite && currentHash !== baseHash) throw new ConflictError({ source: current, hash: currentHash });
 
