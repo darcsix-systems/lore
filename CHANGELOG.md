@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - **Register diagrams.** A `register` code block (Markdown) or `[source,register]` block (AsciiDoc) draws the fields of a register: boxes sized by their bit width, with names, bit numbers, access and reset notes below, a value drawn as one digit per bit, and reserved bits hatched. A wide register splits into lanes, a field that crosses a lane is drawn in each, and a name that does not fit across a narrow field turns sideways. Fields are listed from the lowest bit up, as WaveDrom lists them, and drawn highest bit first, with a setting to flip either. They use the same pastel palette and `style` settings as timing diagrams. See [docs/register.md](docs/register.md) and [docs/register-examples.md](docs/register-examples.md).
 - **Save a register diagram as a file.** Standalone HTML or SVG, from the strip over each diagram or `lore export <file> --register <id|n>` (and `--list-registers`).
