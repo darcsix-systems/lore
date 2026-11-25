@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1
+
+- **Vim keys in the editor.** A **Vim keys** button in the edit bar turns on vim's movement, search, replace, undo and delete keys (and `:w`, `:q`). Off by default; the choice is kept in the browser.
+
 ## 0.6.0
 
 - **Block diagrams and state machines.** A `block` or `state` code block (Markdown) or `[source,block]` / `[source,state]` block (AsciiDoc) draws boxes joined by arrows, laid out for you in the direction you choose. Arrows are lines of text (`CPU <-> Bus: AXI`, `Idle -> Run: start`; `->`, `<->`, `-`, `..>`), boxes take a type for colour, notes and a `contains` list that draws a frame round others (a subsystem, or a composite state). A state machine has `(*)` start and end marks and loops for a transition to the same state. Same pastel palette, style settings, export (HTML, SVG, PNG, `--block`, `--state`), PDF handling and editor help (**Block** and **State** buttons) as the other diagrams. Mermaid still works. See [docs/graphs.md](docs/graphs.md). Layout is by [dagre](https://github.com/dagrejs/dagre) (MIT), the one new dependency.

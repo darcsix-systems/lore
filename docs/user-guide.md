@@ -23,6 +23,7 @@ Search covers the same files the sidebar lists. It does not look inside folders 
 Open a Markdown or AsciiDoc document and click **Edit**. The editor sits beside a live preview made by the same code that renders the finished page. Scrolling one side moves the other.
 
 - `Ctrl+S` or **Save** writes the file. Nothing is written before that.
+- **Vim keys** in the edit bar turns on vim's keys in the editor: `h j k l`, `w b`, `gg G` and `%` to move, `/` and `?` to search, `u` and `Ctrl+R` to undo and redo, `dd`, `x` and `d` with a motion to delete, `r`, `cw` and `:s/old/new/` to replace, `i` to type, and `Esc` to leave typing. `:w` saves and `:q` closes the editor. It is off until you turn it on, and the choice is kept in this browser.
 - **Done** closes the editor. It asks first if you have unsaved changes.
 - Paste or drop an image and it is saved in an `images` folder next to the document, with a link inserted. PNG, JPEG, GIF and WebP are accepted. An image never replaces a file that is already there. The **Images** box in the editor's toolbar changes the folder: a plain name such as `media` is relative to the document, and a name starting with `/`, as in `/assets/images`, counts from the root of the repo. It is a personal setting, kept with your theme, not something a repo can set.
 - Saving does not commit. The change shows up as a modified file, and the toolbar says so. Commit it yourself.
