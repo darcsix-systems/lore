@@ -26,24 +26,41 @@ export interface UserConfig {
   /** Where pasted images go: relative to the document, or from the repo root with a leading `/`. */ imageFolder?: string;
 }
 
+/** config.yaml exists but cannot be understood. Nothing is written over it: the person may have typed it by hand. */
+export class ConfigFileError extends Error {
+  readonly status = 409 as const;
+}
+
 export class UserConfigStore {
   readonly dir: string;
   constructor(dir: string) { this.dir = dir; }
   private get file() { return path.join(this.dir, 'config.yaml'); }
   private get themeDir() { return path.join(this.dir, 'themes'); }
 
+  /** The settings, or none when the file is missing or unreadable: showing the app does not need them. */
   async read(): Promise<UserConfig> {
-    try {
-      const raw = parse(await readFile(this.file, 'utf8'), { maxAliasCount: 0 }) as Record<string, unknown> | null;
-      const theme = raw?.theme;
-      const folder = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length < 1000 && !v.includes('\0');
-      return {
-        theme: typeof theme === 'string' && ID_RE.test(theme) ? theme : undefined,
-        repos: Array.isArray(raw?.repos) ? raw.repos.filter(folder) : undefined,
-        workspace: folder(raw?.workspace) ? raw.workspace : undefined,
-        imageFolder: parseImageFolder(raw?.imageFolder) ?? undefined,
-      };
-    } catch { return {}; }
+    try { return await this.readStrict(); } catch { return {}; }
+  }
+  /** Like `read`, but a file that exists and cannot be parsed or read is an error. A missing file is just empty. */
+  private async readStrict(): Promise<UserConfig> {
+    let text: string;
+    try { text = await readFile(this.file, 'utf8'); }
+    catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return {};
+      throw new ConfigFileError(`The settings file ${this.file} could not be read (${(e as Error).message}), so nothing was changed`);
+    }
+    let raw: Record<string, unknown> | null;
+    try { raw = parse(text, { maxAliasCount: 0 }) as Record<string, unknown> | null; }
+    catch (e) { throw new ConfigFileError(`The settings file ${this.file} has a mistake (${(e as Error).message.split('\n')[0]}). Fix or delete it; nothing was changed`); }
+    if (raw !== null && (typeof raw !== 'object' || Array.isArray(raw))) throw new ConfigFileError(`The settings file ${this.file} is not a list of settings. Fix or delete it; nothing was changed`);
+    const theme = raw?.theme;
+    const folder = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length < 1000 && !v.includes('\0');
+    return {
+      theme: typeof theme === 'string' && ID_RE.test(theme) ? theme : undefined,
+      repos: Array.isArray(raw?.repos) ? raw.repos.filter(folder) : undefined,
+      workspace: folder(raw?.workspace) ? raw.workspace : undefined,
+      imageFolder: parseImageFolder(raw?.imageFolder) ?? undefined,
+    };
   }
   async write(cfg: UserConfig) {
     const clean: Record<string, unknown> = {};
@@ -56,7 +73,7 @@ export class UserConfigStore {
   private queue: Promise<unknown> = Promise.resolve();
   /** Changes some settings and keeps the rest. Updates run one at a time so none are lost. */
   update(change: (cfg: UserConfig) => UserConfig): Promise<UserConfig> {
-    const run = this.queue.then(async () => { const next = change(await this.read()); await this.write(next); return next; });
+    const run = this.queue.then(async () => { const next = change(await this.readStrict()); await this.write(next); return next; });
     this.queue = run.catch(() => undefined);
     return run;
   }

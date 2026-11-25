@@ -18,7 +18,7 @@ import { MAX_QUERY, SearchService } from './search.ts';
 import { clientFile } from './static.ts';
 import { mountThemeRoutes } from './themeRoutes.ts';
 import { ThemeError, type ThemeService } from './themes.ts';
-import type { UserConfigStore } from './userconfig.ts';
+import { ConfigFileError, type UserConfigStore } from './userconfig.ts';
 import { DEFAULT_IMAGE_FOLDER, parseImageFolder } from '../shared/imageFolder.ts';
 import { ConflictError, MAX_IMAGE_BYTES, createDocument, documentSegments, editableKind, hashSource, readSource, renameDocument, saveDocument, saveImage } from './write.ts';
 
@@ -73,7 +73,7 @@ export function createApp(opts: AppOptions) {
 
   app.onError((err, c) => {
     if (err instanceof ConflictError) return c.json({ error: err.message, conflict: err.current } satisfies ConflictResponse, 409);
-    if (err instanceof PathError || err instanceof ThemeError || err instanceof RepoError || err instanceof PdfError || err instanceof ExportError) return c.json({ error: err.message }, err.status);
+    if (err instanceof PathError || err instanceof ThemeError || err instanceof RepoError || err instanceof PdfError || err instanceof ExportError || err instanceof ConfigFileError) return c.json({ error: err.message }, err.status);
     console.error(err);
     return c.json({ error: 'Internal error' }, 500);
   });

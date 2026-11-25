@@ -295,3 +295,24 @@ describe('theme API', () => {
     expect(s.current.id).toBe('modern-dark');
   });
 });
+
+describe('a settings file that cannot be read', () => {
+  it('is left alone by a change, and the change is refused', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'lore-cfg-'));
+    try {
+      const store = new UserConfigStore(dir);
+      const broken = 'repos: [one\n  workspace: ~/x\ntheme: : :\n';
+      writeFileSync(path.join(dir, 'config.yaml'), broken);
+      await expect(store.update(c => ({ ...c, theme: 'modern-light' }))).rejects.toThrow(/nothing was changed/);
+      expect(readFileSync(path.join(dir, 'config.yaml'), 'utf8')).toBe(broken);
+      expect(await store.read()).toEqual({});
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+  it('is no problem when the file does not exist yet', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'lore-cfg-'));
+    try {
+      const next = await new UserConfigStore(dir).update(c => ({ ...c, theme: 'modern-light' }));
+      expect(next.theme).toBe('modern-light');
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+});
