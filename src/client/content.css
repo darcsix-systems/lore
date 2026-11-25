@@ -64,7 +64,7 @@ pre.mermaid.failed { opacity: 0.6; }
 @media (hover: none) { .timeline-tools { opacity: 1; } }
 .timeline-tools select, .timeline-tools button { font: 500 11.5px var(--t-font-body); color: var(--t-text-muted); background: var(--t-surface); border: 1px solid var(--t-border); border-radius: 6px; padding: 3px 9px; cursor: pointer; }
 .timeline-tools button:hover, .timeline-tools select:hover { color: var(--t-text); border-color: var(--t-text-muted); }
-.timeline-failed pre, .timing-failed pre, .register-failed pre { margin-top: 4px; }
+.timeline-failed pre, .timing-failed pre, .register-failed pre, .regmap-failed pre { margin-top: 4px; }
 .diagram-error { margin: 0 0 4px; color: var(--t-danger); font-size: 0.85em; }
 
 table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; font-size: 0.94em; }

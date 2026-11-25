@@ -93,6 +93,7 @@ export async function exportTimeline(root: string, relPath: string, selector: st
   const t = pickTimeline(timelines, selector, diagram);
   if (key !== undefined && key !== t.key) throw stale();
   const def = diagramOf(diagram);
+  if (!def.standalone || !def.fileName) throw new ExportError(`A ${def.noun} cannot be saved as a file.`, 400);
   const file = def.standalone(t.source, format, { scheme });
   const base = path.posix.basename(rel).replace(/\.[^.]+$/, '');
   // Named by its id when that picks it out of the document, otherwise by its number.

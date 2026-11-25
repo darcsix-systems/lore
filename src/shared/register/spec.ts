@@ -24,6 +24,10 @@ export interface Field {
   paint: Paint | null;
   reserved: boolean;
   rotate: 'auto' | 'never';
+  /** `access` (RW, RO, ...), shown as the first line under the field and as a column in a register map. */
+  access: string;
+  /** What the field is for, shown in a register map. Not drawn in the diagram. */
+  desc: string;
 }
 
 export interface Style {
@@ -105,7 +109,7 @@ function fontWeight(v: unknown): number {
 }
 
 /** A field value such as 0x1F, 0b0101 or 5, as one digit per bit, most significant first. */
-function valueDigits(v: unknown, width: number, where: string): string {
+export function valueDigits(v: unknown, width: number, where: string): string {
   let n: bigint;
   try {
     if (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0) n = BigInt(v);
@@ -123,7 +127,20 @@ function attrLines(v: unknown, where: string): string[] {
   return list.map((x, i) => text(x, Array.isArray(v) ? `${where}[${i}]` : where, LIMITS.label));
 }
 
-function build(raw: unknown): Register {
+/** The colour of each type of field: the ones named in `style.colors` keep theirs, the rest take the next free place in the palette. */
+export function resolveTypes(typeNames: string[], colors: Map<string, Paint>): Array<{ name: string; paint: Paint }> {
+  for (const name of colors.keys()) if (!typeNames.includes(name)) throw fail(`style.colors names "${name}", but no field has that type.`, 'style');
+  const taken = new Set([...colors.values()].flatMap(p => ('palette' in p ? [p.palette] : [])));
+  let nextFree = 0;
+  return typeNames.map(name => {
+    let paint = colors.get(name);
+    if (!paint) { while (taken.has(nextFree % PALETTE_SIZE) && taken.size < PALETTE_SIZE) nextFree++; paint = { palette: nextFree++ % PALETTE_SIZE }; }
+    return { name, paint };
+  });
+}
+
+/** Builds a register from settings already read from YAML (a `register` block, or one entry of a register map). */
+export function buildRegister(raw: unknown, shared?: Array<{ name: string; paint: Paint }>): Register {
   if (!isObj(raw)) throw fail('A register diagram is a set of settings: title, bits, fields, and so on.', 'the diagram');
   only(raw, keyNames('top'), 'the diagram');
   const style = parseStyle(raw.style);
@@ -133,17 +150,10 @@ function build(raw: unknown): Register {
   if (raw.fields.length > LIMITS.fields) throw fail(`A register can have at most ${LIMITS.fields} fields.`, 'fields');
   const order = raw.order === undefined ? 'lsb-first' : oneOf(raw.order, ORDERS, 'order');
 
-  // Types and their colours: the ones named in style.colors keep their colour, the rest take the next free place in the palette.
+  // Types and their colours. A register map works them out once for all of its registers, so a type has one colour throughout.
   const typeNames: string[] = [];
   raw.fields.forEach((f, i) => { if (isObj(f) && f.type !== undefined) { const t = text(f.type, `fields[${i}].type`, 60); if (!typeNames.includes(t)) typeNames.push(t); } });
-  for (const name of colors.keys()) if (!typeNames.includes(name)) throw fail(`style.colors names "${name}", but no field has that type.`, 'style');
-  const taken = new Set([...colors.values()].flatMap(p => ('palette' in p ? [p.palette] : [])));
-  let nextFree = 0;
-  const types = typeNames.map(name => {
-    let paint = colors.get(name);
-    if (!paint) { while (taken.has(nextFree % PALETTE_SIZE) && taken.size < PALETTE_SIZE) nextFree++; paint = { palette: nextFree++ % PALETTE_SIZE }; }
-    return { name, paint };
-  });
+  const types = shared ?? resolveTypes(typeNames, colors);
 
   const parsed = raw.fields.map((f, i) => {
     const at = `fields[${i}]`;
@@ -151,6 +161,8 @@ function build(raw: unknown): Register {
     only(f, keyNames('field'), at);
     if (f.bits === undefined) throw fail(`${at} needs "bits": how many bits wide it is.`, at);
     const width = wholeIn(f.bits, 1, LIMITS.bits, `${at}.bits`);
+    if (f.value !== undefined && f.reset !== undefined) throw fail(`${at} has both value and reset: they are the same thing here, so give one.`, `${at}.reset`);
+    const given = f.value ?? f.reset;
     const name = f.name === undefined ? '' : text(f.name, `${at}.name`, LIMITS.label);
     const type = f.type === undefined ? null : String(f.type).trim();
     let paint: Paint | null = null;
@@ -158,8 +170,10 @@ function build(raw: unknown): Register {
     else if (type !== null) paint = types.find(t => t.name === type)!.paint;
     return {
       at, width, name, type, paint,
-      attr: attrLines(f.attr, `${at}.attr`),
-      value: f.value === undefined ? null : valueDigits(f.value, width, `${at}.value`),
+      attr: [...(f.access === undefined ? [] : [text(f.access, `${at}.access`, LIMITS.label)]), ...attrLines(f.attr, `${at}.attr`)],
+      access: f.access === undefined ? '' : text(f.access, `${at}.access`, LIMITS.label),
+      desc: f.desc === undefined ? '' : text(f.desc, `${at}.desc`, 400),
+      value: given === undefined ? null : valueDigits(given, width, f.value === undefined ? `${at}.reset` : `${at}.value`),
       reserved: f.reserved === undefined ? name === '' : flag(f.reserved, `${at}.reserved`),
       rotate: f.rotate === undefined ? 'auto' as const : oneOf(f.rotate, ROTATES, `${at}.rotate`),
     };
@@ -182,10 +196,10 @@ function build(raw: unknown): Register {
   const fields: Field[] = [];
   let lo = 0;
   for (const f of listed) {
-    fields.push({ name: f.name, lo, width: f.width, attr: f.attr, value: f.value, type: f.type, paint: f.paint, reserved: f.reserved, rotate: f.rotate });
+    fields.push({ name: f.name, lo, width: f.width, attr: f.attr, value: f.value, type: f.type, paint: f.paint, reserved: f.reserved, rotate: f.rotate, access: f.access, desc: f.desc });
     lo += f.width;
   }
-  if (lo < bits) fields.push({ name: '', lo, width: bits - lo, attr: [], value: null, type: null, paint: null, reserved: true, rotate: 'auto' });
+  if (lo < bits) fields.push({ name: '', lo, width: bits - lo, attr: [], value: null, type: null, paint: null, reserved: true, rotate: 'auto', access: '', desc: '' });
 
   return {
     title: raw.title === undefined ? '' : text(raw.title, 'title', 160),
@@ -215,7 +229,8 @@ function token(v: unknown, where: string): string {
   return s;
 }
 
-function parseColors(v: unknown): Map<string, Paint> {
+/** `style.colors`: the colour chosen for each type of field. */
+export function parseColors(v: unknown): Map<string, Paint> {
   const out = new Map<string, Paint>();
   if (v === undefined) return out;
   if (!isObj(v)) throw fail('style.colors must be a set of type: colour pairs, like { control: mint }.', 'style');
@@ -254,7 +269,7 @@ export function parseRegister(source: string): Register {
   let raw: unknown;
   try { raw = doc.toJS({ maxAliasCount: 0 }); } catch { throw new TimelineError('YAML aliases (&, *) are not allowed in a register diagram.'); }
   try {
-    return build(raw);
+    return buildRegister(raw);
   } catch (e) {
     if (e instanceof TimelineError && e.path && e.line === undefined) locate(doc, source, e);
     throw e;

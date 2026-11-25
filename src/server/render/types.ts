@@ -9,7 +9,7 @@ export interface RepoLookup {
 /** A problem found while rendering, collected only when the caller (`lore check`) asks for them. */
 export interface CheckProblem {
   severity: 'error' | 'warning';
-  kind: 'link' | 'image' | 'include' | 'repo-link' | 'anchor' | 'asciidoc' | 'remote' | 'timeline' | 'timing' | 'register';
+  kind: 'link' | 'image' | 'include' | 'repo-link' | 'anchor' | 'asciidoc' | 'remote' | 'timeline' | 'timing' | 'register' | 'regmap';
   message: string;
   /** Line in the source file, when known (Markdown only). */
   line?: number;
@@ -47,6 +47,8 @@ export interface RenderContext {
   timings?: Array<TimelineEntry>;
   /** The same for register diagrams (`data-register`), in document order. */
   registers?: Array<TimelineEntry>;
+  /** The same for register maps. They cannot be saved as files, so this only tells a caller how many there are. */
+  regmaps?: Array<TimelineEntry>;
   /** Positions in the HTML tree are lines of the source (true for Markdown), so problems can say where. */
   lineNumbers?: boolean;
 }

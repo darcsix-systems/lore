@@ -4,6 +4,7 @@
 import { drawBlock as drawTimeline } from './timeline/index.ts';
 import { drawTimingBlock } from './timing/index.ts';
 import { drawRegisterBlock } from './register/index.ts';
+import { drawRegmapBlock } from './regmap/index.ts';
 import { standaloneTimeline, timelineFileName } from './timeline/standalone.ts';
 import { standaloneTiming, timingFileName } from './timing/standalone.ts';
 import { standaloneRegister, registerFileName } from './register/standalone.ts';
@@ -11,7 +12,7 @@ import type { Element } from 'hast';
 import type { TimelineError } from '../../shared/timeline/spec.ts';
 import type { RenderContext, TimelineEntry } from './types.ts';
 
-export type DiagramKind = 'timeline' | 'timing' | 'register';
+export type DiagramKind = 'timeline' | 'timing' | 'register' | 'regmap';
 export type Scheme = 'auto' | 'light' | 'dark';
 export type FileFormat = 'html' | 'svg';
 
@@ -31,8 +32,9 @@ export interface DiagramDef {
   /** CSS class on the element that replaces a block with a mistake in it. */
   failedClass: string;
   draw(source: string, nth: number, entries: TimelineEntry[] | undefined, print: boolean): Block;
-  standalone(source: string, format: FileFormat, opts: { scheme?: Scheme }): { text: string; contentType: string };
-  fileName(base: string, label: string, format: FileFormat): string;
+  /** Absent for a kind that is not a picture (a register map is a table), which cannot be saved as a file. */
+  standalone?(source: string, format: FileFormat, opts: { scheme?: Scheme }): { text: string; contentType: string };
+  fileName?(base: string, label: string, format: FileFormat): string;
 }
 
 export const DIAGRAMS: readonly DiagramDef[] = [
@@ -52,8 +54,13 @@ export const DIAGRAMS: readonly DiagramDef[] = [
     entries: ctx => ctx.registers, setEntries: (ctx, list) => { ctx.registers = list; },
     draw: drawRegisterBlock, standalone: standaloneRegister, fileName: registerFileName,
   },
+  {
+    kind: 'regmap', lang: 'regmap', noun: 'register map', nouns: 'Register maps', errorTitle: 'Register map', failedClass: 'regmap-failed',
+    entries: ctx => ctx.regmaps, setEntries: (ctx, list) => { ctx.regmaps = list; },
+    draw: drawRegmapBlock,
+  },
 ];
 
-export const KIND_NAMES = DIAGRAMS.map(d => d.kind);
+export const KIND_NAMES = DIAGRAMS.filter(d => d.standalone).map(d => d.kind);
 export const diagramOf = (kind: DiagramKind): DiagramDef => DIAGRAMS.find(d => d.kind === kind)!;
 export const diagramForLang = (lang: string): DiagramDef | undefined => DIAGRAMS.find(d => d.lang === lang);
