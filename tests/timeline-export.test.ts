@@ -246,7 +246,7 @@ describe('a saved timeline\'s name and format', () => {
     for (const bad of ['chart.pdf', 'chart', 'chart.gif', 'chart.html.txt']) expect(() => chooseTimelineFormat(bad, undefined), bad).toThrow(/\.html, \.htm, \.svg or \.png/);
     expect(() => chooseTimelineFormat('a.svg', 'html')).toThrow(/does not match/);
     expect(() => chooseTimelineFormat('a.html', 'svg')).toThrow(/does not match/);
-    expect(() => chooseTimelineFormat(undefined, 'pdf')).toThrow(/html or svg/);
+    expect(() => chooseTimelineFormat(undefined, 'pdf')).toThrow(/html, svg or png/);
     try { chooseTimelineFormat('x.pdf', undefined); } catch (e) { expect((e as ExportError).status).toBe(400); }
   });
 });
