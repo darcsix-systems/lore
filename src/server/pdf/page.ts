@@ -72,7 +72,7 @@ export function buildPage({ title, html, headings, prov, team, pages }: PageInpu
    before that moment, not after the fonts load, or the library renders with its default theme and font and our run() finds nothing to do. */
 mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'strict', fontFamily: 'Inter, sans-serif' });</script></head><body>
 ${prov.status === 'draft' ? '<div class="draft-mark">DRAFT</div>' : ''}
-<section class="cover">${team.logo ? `<img class="logo" alt="" src="${team.logo.dataUri}">` : ''}${team.organisation ? `<div class="org">${esc(team.organisation)}</div>` : ''}<h1>${esc(title)}</h1>
+<section class="cover">${team.logo ? `<img class="logo${team.logo.position === 'right' ? ' right' : ''}" alt="" src="${team.logo.dataUri}">` : ''}${team.organisation ? `<div class="org">${esc(team.organisation)}</div>` : ''}<h1>${esc(title)}</h1>
 <dl>${meta.filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl></section>
 ${tocHtml}
 <main>${withoutTitleHeading(html, title, headings)}</main>

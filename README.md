@@ -13,9 +13,7 @@ You need Git and Node.js 22 or newer. Then, in a clone of this repository:
 .\install.ps1         # Windows (PowerShell)
 ```
 
-The installer installs the dependencies, builds the app, downloads the pinned PDF engine, and links a `lore` command into `~/.local/bin` (set `LORE_BIN_DIR` to link it elsewhere). It is safe to run again. To update, `git pull` and run it again.
-
-`lore doctor` checks that everything is in place.
+The installer installs the dependencies, builds the app, downloads the pinned PDF engine, and links a `lore` command into `~/.local/bin`. It is safe to run again. Lore runs from the folder you cloned into, so clone where it should live (your home folder, or `/opt/lore` for everyone, with `--bin-dir /usr/local/bin`). `lore update` brings it up to date, `lore --version` says which version it is, `./uninstall.sh` removes it, and `lore doctor` checks that everything is in place. [Installing Lore](docs/installing.md) covers per-user, shared and offline installs.
 
 > Linux is the reference platform. The build, unit tests and browser checks also run on macOS and Windows in CI (`.github/workflows/ci.yml`); PDF page layout has not been compared across them yet.
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Logo on the PDF cover at the left or the right.** `logo-position: left | right` in the `pdf:` block of `config/team.yaml`. `lore doctor` now says whether the logo loaded.
+- **Installing.** `install.sh` and `install.ps1` take `--bin-dir` / `-BinDir` (and `-AllUsers` on Windows for an administrator install, `--no-link` / `-NoLink` to build only), and say plainly when they cannot write where asked. New `uninstall.sh` and `uninstall.ps1`, `lore update` (and `lore update --check`) and `lore --version`. A new [installing guide](docs/installing.md) covers per-user, shared (`/opt`) and offline installs. CI installs into a read-only `/opt` and uses it as another user, and tests both installers and uninstallers on macOS and Windows.
+
 ## 0.6.1
 
 - **Vim keys in the editor.** A **Vim keys** button in the edit bar turns on vim's movement, search, replace, undo and delete keys (and `:w`, `:q`). Off by default; the choice is kept in the browser.

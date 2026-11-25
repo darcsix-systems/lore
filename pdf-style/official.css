@@ -96,3 +96,4 @@ sup { line-height: 0; font-size: 70%; }
 
 /* Cover */
 .cover .logo { max-height: 18mm; max-width: 60mm; align-self: flex-start; margin-bottom: 12pt; }
+.cover .logo.right { align-self: flex-end; }

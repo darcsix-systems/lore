@@ -43,3 +43,67 @@ jobs:
           name: e2e-${{ matrix.os }}-${{ matrix.node }}
           path: out/e2e
           if-no-files-found: ignore
+
+  # The ways a person can install it: a shared, read-only install used by another user, and each installer and uninstaller.
+  install:
+    name: install, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Shared install in /opt, used by another user
+        if: runner.os == 'Linux'
+        run: |
+          sudo cp -r "$GITHUB_WORKSPACE" /opt/lore
+          sudo env "PATH=$PATH" sh -c 'cd /opt/lore && ./install.sh --bin-dir /usr/local/bin'
+          sudo chmod -R a-w /opt/lore
+          touch /tmp/after-install
+          sudo useradd -m alice
+          sudo -u alice -H env "PATH=$PATH" LORE_NO_SANDBOX=1 sh -c '
+            set -e
+            lore --version
+            lore doctor
+            mkdir ~/docs && cd ~/docs && git init -q -b main
+            printf "# Hello\n\nA [link](other.md).\n" > a.md && printf "# Other\n" > other.md
+            git -c user.name=a -c user.email=a@example.invalid add -A
+            git -c user.name=a -c user.email=a@example.invalid commit -q -m one
+            lore check .
+            lore export a.md -o ~/a.pdf
+            test -s ~/a.pdf
+            test -d ~/.config/lore || true
+          '
+          # Nothing was written into the shared folder after it was made read-only.
+          test -z "$(sudo find /opt/lore -newer /tmp/after-install | head -1)" || { sudo find /opt/lore -newer /tmp/after-install | head; exit 1; }
+
+      - name: Install with --bin-dir, then uninstall
+        if: runner.os == 'macOS'
+        run: |
+          ./install.sh --bin-dir "$RUNNER_TEMP/bin"
+          "$RUNNER_TEMP/bin/lore" --version
+          ./uninstall.sh --bin-dir "$RUNNER_TEMP/bin"
+          test ! -e "$RUNNER_TEMP/bin/lore"
+          ./uninstall.sh --purge
+          test ! -d node_modules && test ! -d .engine
+
+      - name: Install for all users, then for one folder, then uninstall
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./install.ps1 -AllUsers
+          $cmd = Join-Path $env:ProgramFiles 'lore\bin\lore.cmd'
+          if (-not (Test-Path $cmd)) { throw "$cmd was not made" }
+          & $cmd --version
+          ./uninstall.ps1 -AllUsers
+          if (Test-Path $cmd) { throw 'uninstall left the command' }
+          $bin = Join-Path $env:RUNNER_TEMP 'lorebin'
+          ./install.ps1 -BinDir $bin
+          & (Join-Path $bin 'lore.cmd') --version
+          ./uninstall.ps1 -BinDir $bin
+          if (Test-Path (Join-Path $bin 'lore.cmd')) { throw 'uninstall left the command' }

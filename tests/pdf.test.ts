@@ -377,6 +377,22 @@ suite('PDF export', () => {
       const x = await extract((await run(root, 'a.md', { team: t })).bytes);
       expect(x.pages[0]!.text).toContain('Acme Ltd');
     });
+    it('puts the logo at the left by default, or the right when asked, and refuses another word', async () => {
+      const dir = scratch();
+      const tool = path.join(dir, 'tool'); mkdirSync(path.join(tool, 'assets'), { recursive: true });
+      writeFileSync(path.join(tool, 'assets/logo.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>');
+      const team = path.join(dir, 'team.yaml');
+      const load = async (extra: string) => { writeFileSync(team, `pdf:\n  logo: assets/logo.svg\n${extra}`); return loadPdfTeam(team, tool); };
+      expect((await load('')).logo?.position).toBe('left');
+      expect((await load('  logo-position: right\n')).logo?.position).toBe('right');
+      const odd = await load('  logo-position: centre\n');
+      expect(odd.logo?.position).toBe('left');
+      expect(odd.problems.join()).toContain('logo-position must be left or right');
+      const prov = { status: 'clean', repo: 'r', document: 'a.md', branch: 'main', commit: 'abc', tag: null } as never;
+      const page = (t: Awaited<ReturnType<typeof load>>) => buildPage({ title: 'A', html: '<h1>A</h1>', headings: [], prov, team: t });
+      expect(page(await load('  logo-position: right\n'))).toContain('class="logo right"');
+      expect(page(await load(''))).toContain('class="logo"');
+    });
   });
 
   describe('independence from screen settings', () => {
