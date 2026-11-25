@@ -166,7 +166,11 @@ export function App() {
     if (!repoId) return;
     try {
       await loadTree(repoId);
-      if (loc.path) setDoc(await api.doc(repoId, loc.path));
+      if (loc.path) {
+        // Keep the object we have when nothing changed: a new one redraws the page and sends the reader back to the top.
+        const next = await api.doc(repoId, loc.path);
+        setDoc(prev => prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next);
+      }
       setError(null);
     } catch (e) { fail(e); }
   }, [repoId, loc.path, loadTree, fail]);
