@@ -23,6 +23,8 @@ writeFileSync(path.join(repo, 'charts.md'), '# Charts\n\n```mermaid\npie showDat
 writeFileSync(path.join(repo, 'roadmap-broken.md'), '# Broken roadmap\n\n```timeline\nrows:\n  - phasez: []\n```\n');
 writeFileSync(path.join(repo, 'apb.md'), '# APB\n\nA write transfer.\n\n```timing\ntitle: APB write\nticks: 6\nsignals:\n  - { name: PCLK, clock: rising }\n  - { name: PSEL, type: control, wave: "0 1 . . 0 0" }\n  - { name: PADDR, type: data, wave: "x [0x40] . . x x" }\narrows:\n  - "PSEL@1 -> PADDR@2: setup"\n```\n');
 writeFileSync(path.join(repo, 'apb-broken.md'), '# Broken\n\n```timing\nsignals:\n  - { name: A, wave: "0 q" }\n```\n');
+writeFileSync(path.join(repo, 'reg.md'), '# Reg\n\nA register.\n\n```register\ntitle: CTRL\nbits: 16\nfields:\n  - { name: EN, bits: 1, type: control, attr: RW }\n  - { name: MODE, bits: 3, type: control, value: 5 }\n  - { bits: 4 }\n  - { name: DIV, bits: 8, type: data }\n```\n');
+writeFileSync(path.join(repo, 'reg-broken.md'), '# Broken\n\n```register\nfields:\n  - { name: A, bits: 0 }\n```\n');
 git(repo, 'init', '-q', '-b', 'main'); git(repo, 'add', '-A'); git(repo, 'commit', '-q', '-m', 'sample'); git(repo, 'tag', 'v2.1');
 
 let failures = 0;
@@ -357,6 +359,18 @@ try {
   check('a timing diagram is saved as a page that needs nothing else', tmHtml !== null && tmHtml.startsWith('<!doctype html>') && tmHtml.includes('--tm-c0:#2f78b5') && !/<script|<link|https?:\/\/(?!www\.w3\.org)/.test(tmHtml));
   check('exporting left the docs repo as it was (timing diagrams)', !execFileSync('git', ['-C', repo, 'status', '--porcelain']).toString().split(String.fromCharCode(10)).some(l => /^( M|M |D | D)/.test(l)));
   await cdp.detach();
+  // Register diagrams: drawn in the page like the others.
+  await page.goto(`${origin}/view/sample-docs/reg.md`, { waitUntil: 'networkidle2' });
+  await page.waitForSelector('.doc-host');
+  check('a register block is drawn as an SVG, with no script and no painted background',
+    await shadow(r => { const t = r.querySelector('.register[data-register="0"] svg.rg'); return !!t && !t.querySelector('script, foreignObject') && !r.querySelector('code.language-register') && getComputedStyle(t).backgroundColor === 'rgba(0, 0, 0, 0)'; }));
+  check('it shows its fields, bit numbers, a reserved field and a value', await shadow(r => r.querySelectorAll('.rg-box').length === 4 && !!r.querySelector('.rg-hatch') && r.querySelectorAll('.rg-value').length === 3 && [...r.querySelectorAll('.rg-bitno')].some(x => x.textContent === '15')));
+  check('its text takes the colour of the document text, and a typed field the pastel colour', await shadow(r => getComputedStyle(r.querySelector('.rg-name')).fill === getComputedStyle(r.querySelector('p')).color
+    && getComputedStyle(r.querySelector('.rg-field.tm-c0')).color === 'rgb(143, 199, 242)'));
+  await shot('register');
+  await page.goto(`${origin}/view/sample-docs/reg-broken.md`, { waitUntil: 'networkidle2' });
+  await page.waitForSelector('.doc-host');
+  check('a mistake in a register diagram is shown above its source', await shadow(r => /Register diagram error: .*whole number/.test(r.querySelector('.diagram-error')?.textContent ?? '') && !!r.querySelector('.register-failed pre')));
   await page.goto(`${origin}/view/sample-docs/apb-broken.md`, { waitUntil: 'networkidle2' });
   await page.waitForSelector('.doc-host');
   check('a mistake in a timing diagram is shown above its source', await shadow(r => /Timing diagram error: .*"q"/.test(r.querySelector('.diagram-error')?.textContent ?? '') && !!r.querySelector('.timing-failed pre')));
