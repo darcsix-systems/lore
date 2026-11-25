@@ -591,7 +591,8 @@ try {
     const porcelain = execFileSync('git', ['-C', repo, 'status', '--porcelain']).toString().trim().split('\n').sort().join('|');
     check('the app wrote nothing in the repo beyond the save and the image', porcelain === '?? images/|M edit-me.md', porcelain);
     rmSync(path.join(repo, 'images'), { recursive: true, force: true });
-    git(repo, 'checkout', '--', 'edit-me.md');
+    // Restore the file in place. `git checkout` removes it and writes it again, and a page still open on it can ask in between.
+    writeFileSync(path.join(repo, 'edit-me.md'), execFileSync('git', ['-C', repo, 'show', 'HEAD:edit-me.md']));
   }
 
   // 8c. Search: Ctrl+K, type, pick a result with the keyboard.
