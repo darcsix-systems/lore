@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **`lore check` warns about diagram text that does not fit.** A bus label, a group name, a register field name or a note that is cut short or left out is reported with the line of the block, and two register fields with one name are noted. Warnings only: the diagram still draws.
+- **Fixed on Windows:** the `lore` command failed to start (it loaded its code by a bare path). The git root is now reported with Windows separators. The build, unit tests and browser checks now run on Linux, macOS and Windows in CI (`.github/workflows/ci.yml`).
+- `lore import-wavedrom` handles more of WaveDrom's own examples: signals that share a name get ids so an edge can say which, a line of only `node` letters anchors to the signal above it, and the `+` edge reads as a measure. A register `attr` can have up to 12 lines.
+
 ## 0.5.0
 
 - **Register diagrams.** A `register` code block (Markdown) or `[source,register]` block (AsciiDoc) draws the fields of a register: boxes sized by their bit width, with names, bit numbers, access and reset notes below, a value drawn as one digit per bit, and reserved bits hatched. A wide register splits into lanes, a field that crosses a lane is drawn in each, and a name that does not fit across a narrow field turns sideways. Fields are listed from the lowest bit up, as WaveDrom lists them, and drawn highest bit first, with a setting to flip either. They use the same pastel palette and `style` settings as timing diagrams. See [docs/register.md](docs/register.md) and [docs/register-examples.md](docs/register-examples.md).

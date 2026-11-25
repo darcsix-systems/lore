@@ -428,7 +428,7 @@ regions: ["1..2: SETUP", "2..3: ACCESS (wait)", "3..4: ACCESS (done)"]
 marks: [pclk@4]
 legend:
   - { mark: true, text: "transfer completes: psel, penable and pready all high" }
-style: { tick-width: 96 }
+style: { tick-width: 112 }
 ```
 
 *Figure 4.4: APB read. `prdata` is only valid in the cycle where `pready` is high.*
@@ -480,7 +480,7 @@ arrows:
   - { from: "rxd[3:0]@2", to: "rxd[3:0]@2.5", kind: "<->", text: t_h, place: bottom }
 legend:
   - { mark: true, text: "sampling edge (rising: low nibble, falling: high nibble)" }
-style: { tick-width: 66, colors: { clock: stone } }
+style: { tick-width: 84, colors: { clock: stone } }
 ```
 
 *Figure 4.6: RGMII receive. The clock edge is in the middle of each nibble.*

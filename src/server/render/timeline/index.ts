@@ -33,7 +33,7 @@ function renderTimeline(source: string, now: number, nth: number) {
   return { element, title: d.title, id: d.id, key: d.key };
 }
 
-export type Block = { ok: true; element: Element } | { ok: false; error: TimelineError };
+export type Block = { ok: true; element: Element; warnings: string[] } | { ok: false; error: TimelineError };
 
 /**
  * Draws one block of a document and notes it in `entries` (when the caller wants them), whether or not it could be drawn.
@@ -44,7 +44,7 @@ export function drawBlock(source: string, nth: number, entries?: TimelineEntry[]
   try {
     const d = renderTimeline(source, todayDay(), nth);
     if (entries) entries[nth] = { source, id: d.id, title: d.title, key: d.key };
-    return { ok: true, element: d.element };
+    return { ok: true, element: d.element, warnings: [] };
   } catch (e) {
     if (!(e instanceof TimelineError)) throw e;
     if (entries) entries[nth] = { source, id: '', title: '', key: timelineKey(source), error: e.message };

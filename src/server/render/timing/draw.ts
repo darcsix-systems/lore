@@ -31,7 +31,8 @@ const isHex = (l: Level) => l === 'x' || l === 'bus';
 const isPulse = (l: Level) => l === 'p' || l === 'n';
 
 /** Draws a timing diagram. `uid` keeps the ids inside it apart from any other drawing on the page. */
-export function drawTiming(t: Timing, uid: string, label: string): Element {
+/** Draws a timing diagram. `notes` collects what could not be drawn in full (text cut short or left out), for `lore check`. */
+export function drawTiming(t: Timing, uid: string, label: string, notes: string[] = []): Element {
   const st = t.style;
   const TW = st.tickWidth, H = st.rowHeight, N = t.ticks;
   const f = st.fontSize / 12;                         // every text size is a multiple of the base size
@@ -134,6 +135,7 @@ export function drawTiming(t: Timing, uid: string, label: string): Element {
     body.push(el('path', { className: ['tm-group-line'], strokeWidth: st.gridWidth * 1.2, d: `M${n(bx + 4)} ${n(a)}H${n(bx)}V${n(b)}H${n(bx + 4)}` }));
     const room = Math.floor((b - a) / (11.5 * f * CHAR));
     const cut = g.name.length > room;
+    if (cut) notes.push(`The group name "${g.name}" is cut short: the group is too small for it. Shorten it, or put more signals in the group.`);
     body.push(el('text', { className: ['tm-group-name'], x: n(bx - 5), y: n((a + b) / 2), transform: `rotate(-90 ${n(bx - 5)} ${n((a + b) / 2)})`, dy: '.35em' }, [
       ...(cut ? [el('title', {}, [txt(g.name)])] : []),
       txt(cut ? `${g.name.slice(0, Math.max(1, room - 1))}…` : g.name),
@@ -149,6 +151,7 @@ export function drawTiming(t: Timing, uid: string, label: string): Element {
     return l === '1' ? b.top : l === '0' ? b.bot : b.mid;
   };
 
+  const cutLabels = new Map<string, string[]>();
   t.signals.forEach((s, i) => {
     const b = band(i);
     const yOf = (l: Level) => (l === '1' ? b.top : l === '0' ? b.bot : b.mid);
@@ -232,6 +235,7 @@ export function drawTiming(t: Timing, uid: string, label: string): Element {
           const room = (pz - pa) - (pa === a ? lead : 4) - (pz === z ? lead : 4) - 6;
           const fit = Math.floor(room / (11.5 * f * CHAR));
           const cut = g.label.length > fit;
+          if (g.label && (cut || fit < 2)) { const hit = cutLabels.get(s.name) ?? []; hit.push(g.label); cutLabels.set(s.name, hit); }
           if (fit >= 2) {
             // The text sits in the larger of the two stretches either side of a break.
             const cx = (pa + pz) / 2;
@@ -279,6 +283,7 @@ export function drawTiming(t: Timing, uid: string, label: string): Element {
     body.push(el('text', { className: ['tm-name'], fontWeight: st.fontWeight, x: n(x0 - 10), y: n(b.mid), dy: '.35em' }, [txt(s.name)]));
     body.push(g);
   });
+  for (const [name, labels] of cutLabels) notes.push(`${labels.length === 1 ? `The bus label "${labels[0]}"` : `${labels.length} bus labels (${labels.slice(0, 3).map(x => `"${x}"`).join(', ')}${labels.length > 3 ? ', ...' : ''})`} on ${name} ${labels.length === 1 ? 'does' : 'do'} not fit and ${labels.length === 1 ? 'is' : 'are'} cut short or left out. Shorten ${labels.length === 1 ? 'it' : 'them'}, or widen the tick (style: { tick-width }).`);
 
   const k = Math.max(0.8, st.arrowWidth / 1.2);        // heads and dots grow with the line
   const head = (x: number, yy: number, dx: number, dy: number): Element => {

@@ -45,6 +45,8 @@ export function highlightCode(ctx?: RenderContext) {
         const print = ctx?.target === 'pdf';
         const block = register ? drawRegisterBlock(source, number, ctx?.registers, print) : timing ? drawTimingBlock(source, number, ctx?.timings, print) : drawBlock(source, number, ctx?.timelines);
         if (block.ok) {
+          const first = pre.position?.start.line;
+          for (const message of block.warnings) ctx?.problems?.push({ severity: 'warning', kind: register ? 'register' : 'timing', message, line: ctx.lineNumbers && first ? first : undefined });
           block.element.properties = { ...block.element.properties, ...keep };
           parent.children[index] = block.element;
         } else {

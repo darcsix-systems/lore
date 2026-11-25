@@ -17,7 +17,7 @@ const NAME_CHAR = 0.66;                             // width of a character of a
 interface Seg { lane: number; a: number; z: number; left: number; right: number }
 
 /** Draws a register. `uid` keeps the ids inside it apart from any other drawing on the page. */
-export function drawRegister(r: Register, uid: string, label: string): Element {
+export function drawRegister(r: Register, uid: string, label: string, notes: string[] = []): Element {
   const st = r.style;
   const BW = st.bitWidth, f = st.fontSize / 12;
   const bpl = r.bits / r.lanes;
@@ -133,6 +133,7 @@ export function drawRegister(r: Register, uid: string, label: string): Element {
         if (room >= 2) { shown = `${fld.name.slice(0, room - 1)}…`; rotate = turned; }
       }
       const cut = shown !== null && shown !== fld.name;
+      if (shown === null || cut) notes.push(`The field name ${fld.name} is ${shown === null ? 'left out' : 'cut short'}: the field is too narrow for it. Widen it (style: { bit-width }) or shorten the name.`);
       if (shown !== null) {
         kids.push(el('text', {
           className: ['rg-name'], fontWeight: st.fontWeight, x: n(cx), y: n(cy), dy: '.35em',
@@ -143,6 +144,7 @@ export function drawRegister(r: Register, uid: string, label: string): Element {
     fld.attr.forEach((line, k) => {
       const room = fit(hw + BW);
       const cut = line.length > room && room >= 2;
+      if (cut) notes.push(`A note under ${fld.name || 'a reserved field'} ("${line}") is cut short: it is wider than the field. Shorten it.`);
       kids.push(el('text', { className: ['rg-attr'], x: n(cx), y: n(L.boxY + H + (k + 1) * ATTR_ROW - 2) }, [
         ...(cut ? [el('title', {}, [txt(line)])] : []),
         txt(cut ? `${line.slice(0, room - 1)}…` : line),

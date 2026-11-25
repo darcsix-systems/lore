@@ -32,6 +32,7 @@ beforeAll(async () => {
       '[unknown](repo://not-open/page.md)',            // 12
     ].join('\n'),
     'adoc/page.adoc': '= Page\n\n=== Skipped level\n\ninclude::missing-part.adoc[]\n\nSee <<no-target>> and <<_skipped_level>>.\n',
+    'diagrams.md': '# Diagrams\n\n```timing\nsignals:\n  - { name: A, wave: "0 1 0 1 0" }\n  - { name: B, wave: "0 [a very long label that cannot fit] 0" }\n```\n\n```register\nfields:\n  - { name: X, bits: 4 }\n  - { name: X, bits: 4 }\n  - { name: VERYLONGNAMEXYZ, bits: 1, rotate: never }\n```\n',
     'page.html': '<html><head><link rel="stylesheet" href="style.css"></head><body><img src="img/gone.png"><a href="https://example.com">x</a><a href="#top" id="top">t</a></body></html>',
   });
   other = makeFixture({ '.lore.yaml': 'id: other-docs\n', 'page.md': '# Page\n\n## Real heading\n' });
@@ -58,6 +59,15 @@ describe('lore check', () => {
     expect(at(7)).toMatch(/Image not found: files\/missing\.png/);
     expect(at(9)).toMatch(/leaves the repository/);
     expect(at(10)).toMatch(/file type is not served/);
+  });
+
+  it('warns about diagrams that draw but are probably wrong, with the line of the block', () => {
+    const w = issues('diagrams.md');
+    expect(w.map(i => [i.kind, i.severity, i.line])).toEqual([['timing', 'warning', 3], ['register', 'warning', 9], ['register', 'warning', 9]]);
+    expect(w[0]!.message).toMatch(/bus label "a very long label that cannot fit" on B/);
+    const text = w.map(i => i.message).join('\n');
+    expect(text).toMatch(/Two fields are called X/);
+    expect(text).toMatch(/field name VERYLONGNAMEXYZ is cut short/);
   });
 
   it('treats a remote image as a warning, not an error', () => {

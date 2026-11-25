@@ -10,7 +10,7 @@ export { TimelineError as RegisterError } from '../../../shared/timeline/spec.ts
 
 export const registerKey = timelineKey;
 
-export interface Drawing { svg: Element; title: string; id: string; key: string; palette: Style['palette'] }
+export interface Drawing { warnings: string[]; svg: Element; title: string; id: string; key: string; palette: Style['palette'] }
 
 /**
  * A PDF has one official style. Colours are the content's own, but the sizes of text and lines are the page's, so a
@@ -25,10 +25,12 @@ export function registerDrawing(source: string, nth = 0, print = false): Drawing
   const parsed = parseRegister(source);
   const r = print ? forPrint(parsed) : parsed;
   const key = registerKey(source);
-  return { svg: drawRegister(r, `rg${key.slice(0, 8)}-${nth}`, r.title || 'Register'), title: r.title, id: r.id, key, palette: r.style.palette };
+  const notes: string[] = [];
+  const svg = drawRegister(r, `rg${key.slice(0, 8)}-${nth}`, r.title || 'Register', notes);
+  return { warnings: [...new Set([...r.warnings, ...notes])], svg, title: r.title, id: r.id, key, palette: r.style.palette };
 }
 
-export type Block = { ok: true; element: Element } | { ok: false; error: TimelineError };
+export type Block = { ok: true; element: Element; warnings: string[] } | { ok: false; error: TimelineError };
 
 /**
  * Draws one block of a document and notes it in `entries` (when the caller wants them), whether or not it could be drawn.
@@ -43,7 +45,7 @@ export function drawRegisterBlock(source: string, nth: number, entries?: Timelin
       properties: { className: ['register', `tm-${d.palette}`], dataRegister: String(nth), dataRegisterKey: d.key },
       children: [d.svg],
     };
-    return { ok: true, element };
+    return { ok: true, element, warnings: d.warnings };
   } catch (e) {
     if (!(e instanceof TimelineError)) throw e;
     if (entries) entries[nth] = { source, id: '', title: '', key: registerKey(source), error: e.message };

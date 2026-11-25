@@ -55,6 +55,8 @@ export interface Register {
   fields: Field[];
   style: Style;
   types: Array<{ name: string; paint: Paint }>;
+  /** Things that draw but are probably not what the author meant. `lore check` reports them as warnings. */
+  warnings: string[];
 }
 
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
@@ -194,8 +196,17 @@ function build(raw: unknown): Register {
     direction: raw.direction === undefined ? 'msb-left' : oneOf(raw.direction, DIRECTIONS, 'direction'),
     laneOrder: raw['lane-order'] === undefined ? 'msb-top' : oneOf(raw['lane-order'], LANE_ORDERS, 'lane-order'),
     numbers: raw.numbers === undefined ? 'edges' : oneOf(raw.numbers, NUMBERS, 'numbers'),
-    fields, style, types,
+    fields, style, types, warnings: fieldWarnings(fields),
   };
+}
+
+function fieldWarnings(fields: Field[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const f of fields) {
+    if (f.name) { if (seen.has(f.name)) out.push(`Two fields are called ${f.name}.`); seen.add(f.name); }
+  }
+  return [...new Set(out)];
 }
 
 function token(v: unknown, where: string): string {

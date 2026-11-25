@@ -10,7 +10,7 @@ export { TimelineError as TimingError } from '../../../shared/timeline/spec.ts';
 
 export const timingKey = timelineKey;
 
-export interface Drawing { svg: Element; title: string; id: string; key: string; palette: Style['palette'] }
+export interface Drawing { warnings: string[]; svg: Element; title: string; id: string; key: string; palette: Style['palette'] }
 
 /**
  * A PDF has one official style. Colours are the content's own, but the sizes of text and lines are the page's, so a
@@ -25,10 +25,12 @@ export function timingDrawing(source: string, nth = 0, print = false): Drawing {
   const parsed = parseTiming(source);
   const t = print ? forPrint(parsed) : parsed;
   const key = timingKey(source);
-  return { svg: drawTiming(t, `tm${key.slice(0, 8)}-${nth}`, t.title || 'Timing diagram'), title: t.title, id: t.id, key, palette: t.style.palette };
+  const warnings: string[] = [];
+  const svg = drawTiming(t, `tm${key.slice(0, 8)}-${nth}`, t.title || 'Timing diagram', warnings);
+  return { warnings: [...new Set(warnings)], svg, title: t.title, id: t.id, key, palette: t.style.palette };
 }
 
-export type Block = { ok: true; element: Element } | { ok: false; error: TimelineError };
+export type Block = { ok: true; element: Element; warnings: string[] } | { ok: false; error: TimelineError };
 
 /**
  * Draws one block of a document and notes it in `entries` (when the caller wants them), whether or not it could be drawn.
@@ -43,7 +45,7 @@ export function drawTimingBlock(source: string, nth: number, entries?: TimelineE
       properties: { className: ['timing', `tm-${d.palette}`], dataTiming: String(nth), dataTimingKey: d.key },
       children: [d.svg],
     };
-    return { ok: true, element };
+    return { ok: true, element, warnings: d.warnings };
   } catch (e) {
     if (!(e instanceof TimelineError)) throw e;
     if (entries) entries[nth] = { source, id: '', title: '', key: timingKey(source), error: e.message };
