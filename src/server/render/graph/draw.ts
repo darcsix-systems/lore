@@ -96,9 +96,10 @@ export function drawGraph(g: Graph, label: string): Element {
   const graph = new dagre.graphlib.Graph({ compound: true, multigraph: true });
   graph.setGraph({ rankdir: RANKDIR[g.direction], nodesep: st.nodeGap, ranksep: st.rankGap, edgesep: 24, marginx: 0, marginy: 0 });
   graph.setDefaultEdgeLabel(() => ({}));
-  for (const x of g.nodes) { const s = sizeOf(x), more = extra(x); graph.setNode(x.id, x.container ? {} : { width: s.w + more.w, height: s.h + more.h }); }
+  // dagre puts boxes that tie in the order it saw them back to front, so they are given to it back to front: the first written comes out first.
+  for (const x of [...g.nodes].reverse()) { const s = sizeOf(x), more = extra(x); graph.setNode(x.id, x.container ? {} : { width: s.w + more.w, height: s.h + more.h }); }
   for (const x of g.nodes) if (x.parent) graph.setParent(x.id, x.parent);
-  g.edges.forEach((e, i) => {
+  [...g.edges.entries()].reverse().forEach(([i, e]) => {
     if (e.from === e.to) return;
     const lw = e.label ? e.label.length * CHAR * LABEL_SIZE + 10 : 0;
     graph.setEdge(e.from, e.to, e.label ? { width: lw, height: LABEL_SIZE + 6, labelpos: 'c' } : {}, `e${i}`);
@@ -190,33 +191,41 @@ export function drawGraph(g: Graph, label: string): Element {
       grow(lx - w / 2, ly - LABEL_SIZE); grow(lx + w / 2, ly + LABEL_SIZE);
     }
   });
-  // Arrows between the same two columns would all turn at the same place and lie on top of one another there: give each its own track.
+  // Arrows between the same two columns would all turn at the same place and lie on top of one another there. Arrows that leave one box (or
+  // arrive at one) are one bus: a single trunk, one common crossbar, and a drop to each box, as in an organisation chart. Different buses
+  // between the same columns get tracks of their own, so they do not cross.
   {
     const a = g.direction === 'right' || g.direction === 'left' ? 0 : 1, c = 1 - a;
-    interface Run { path: number; at: number; lo: number; hi: number; along: number }
+    interface Run { path: number; at: number; lo: number; hi: number; along: number; from: string; to: string }
     const runs: Run[] = [];
-    paths.forEach(({ pts, loop }, pi) => {
+    paths.forEach(({ pts, loop, e }, pi) => {
       if (loop) return;
       for (let k = 1; k < pts.length - 2; k++) {        // across-runs that are not the first or last piece of the arrow
         const p = pts[k]!, q = pts[k + 1]!;
-        if (Math.abs(p[a] - q[a]) < 0.01 && Math.abs(p[c] - q[c]) > 0.5) runs.push({ path: pi, at: k, lo: Math.min(p[c], q[c]), hi: Math.max(p[c], q[c]), along: p[a] });
+        if (Math.abs(p[a] - q[a]) < 0.01 && Math.abs(p[c] - q[c]) > 0.5) runs.push({ path: pi, at: k, lo: Math.min(p[c], q[c]), hi: Math.max(p[c], q[c]), along: p[a], from: e.from, to: e.to });
       }
     });
-    const groups = new Map<number, Run[]>();
-    for (const r of runs) { const key = Math.round(r.along / 2); groups.set(key, [...(groups.get(key) ?? []), r]); }
-    for (const list of groups.values()) {
+    // Runs in the same gap (the same place along the arrows) that share a source or a target belong to one bus.
+    const gaps = new Map<number, Run[]>();
+    for (const r of runs) { const key = Math.round(r.along / 6); gaps.set(key, [...(gaps.get(key) ?? []), r]); }
+    for (const list of gaps.values()) {
+      const parent = list.map((_, i) => i);
+      const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
+      list.forEach((r, i) => list.forEach((q, k) => { if (k > i && (r.from === q.from || r.to === q.to)) parent[find(k)] = find(i); }));
+      const buses = new Map<number, Run[]>();
+      list.forEach((r, i) => buses.set(find(i), [...(buses.get(find(i)) ?? []), r]));
+      const all = [...buses.values()].map(rs => ({ rs, lo: Math.min(...rs.map(r => r.lo)), hi: Math.max(...rs.map(r => r.hi)), along: rs.reduce((t, r) => t + r.along, 0) / rs.length }));
       const lanes: Array<Array<[number, number]>> = [];
-      const laneOf = new Map<Run, number>();
-      for (const r of [...list].sort((x, y) => x.lo - y.lo)) {
-        let i = lanes.findIndex(l => l.every(([lo, hi]) => r.hi < lo - 2 || r.lo > hi + 2));
+      const laneOf = new Map<(typeof all)[number], number>();
+      for (const b of [...all].sort((x, y) => x.lo - y.lo)) {
+        let i = lanes.findIndex(l => l.every(([lo, hi]) => b.hi < lo - 2 || b.lo > hi + 2));
         if (i < 0) { i = lanes.length; lanes.push([]); }
-        lanes[i]!.push([r.lo, r.hi]); laneOf.set(r, i);
+        lanes[i]!.push([b.lo, b.hi]); laneOf.set(b, i);
       }
       const pitch = Math.min(12 * f, (st.rankGap * 0.7) / Math.max(1, lanes.length));
-      for (const r of list) {
-        const shift = (laneOf.get(r)! - (lanes.length - 1) / 2) * pitch;
-        const pts = paths[r.path]!.pts;
-        pts[r.at]![a] += shift; pts[r.at + 1]![a] += shift;
+      for (const b of all) {
+        const along = b.along + (laneOf.get(b)! - (lanes.length - 1) / 2) * pitch;
+        for (const r of b.rs) { const pts = paths[r.path]!.pts; pts[r.at]![a] = along; pts[r.at + 1]![a] = along; }
       }
     }
     for (const { pts, loop } of paths) if (!loop) for (const [x, y] of pts) grow(x, y);

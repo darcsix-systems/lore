@@ -4,7 +4,7 @@
 
 - **`lore import-wavedrom` reads WaveDrom logic diagrams** (`assign`) and prints a `logic` block: names that are read become inputs, names that are assigned become outputs, operators (`& | ^ ~& ~| ~^ ~ =` and the gate names `AND`, `NAND`, `INV`, ...) become gates, a gate with more than eight terms is built from several, and what cannot be carried across is reported.
 - **Tidier logic diagrams.** Inputs now stand level with what they feed, which shortens wires and removes most of the jogs next to the gates. A wire takes the direct route unless a part is in its way, which fixes wires that looped round the long way in small diagrams such as the example in the guide.
-- **Block diagrams and state machines are drawn with right-angled arrows with rounded corners**, not curves. Arrows between the same two columns each get their own track, and a label sits on the longest straight run.
+- **Block diagrams and state machines are drawn with right-angled arrows with rounded corners**, not curves. Arrows that leave one box (or arrive at one) share a trunk and one crossbar with a drop to each box, as in an organisation chart; other arrows between the same two columns get tracks of their own, and a label sits on the longest straight run. Boxes that tie are placed in the order they were written.
 
 ## 0.7.0
 

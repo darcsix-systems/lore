@@ -101,13 +101,18 @@ describe('drawing', () => {
     expect(svg).toContain('class="gr-node tm-c');
     expect(svg).not.toMatch(/NaN|marker/);
   });
-  it('draws arrows in right angles with rounded corners, never as curves, and gives arrows with one turn their own tracks', () => {
+  it('draws arrows in right angles with rounded corners, never as curves, and shares one crossbar between the arrows that leave a box', () => {
     const svg = draw(BLOCK);
     for (const m of svg.matchAll(/class="gr-line[^"]*"[^>]* d="([^"]+)"/g)) expect(m[1], m[1]).not.toMatch(/C/);
-    // Three arrows leave one box for three others: their turns are not all at one place.
-    const fan = draw('direction: right\nblocks: [S, A, B, C]\nlinks:\n  - S -> A\n  - S -> B\n  - S -> C\n');
-    const turns = [...fan.matchAll(/class="gr-line"[^>]* d="M[\d. ]+L([\d.]+) /g)].map(m => m[1]);
-    expect(new Set(turns).size).toBeGreaterThan(1);
+    // Arrows that leave one box share a trunk and one crossbar, as in an organisation chart: their turns are all at one place.
+    const turnsOf = (src: string) => [...draw(src).matchAll(/class="gr-line"[^>]* d="M[\d. ]+L([\d.]+) /g)].map(m => m[1]);
+    expect(new Set(turnsOf('direction: right\nblocks: [S, A, B, C, D]\nlinks:\n  - S -> A\n  - S -> B\n  - S -> C\n  - S -> D\n')).size).toBe(1);
+  });
+  it('puts boxes that tie in the order they were written', () => {
+    const at = (svg: string, name: string) => Number(svg.match(new RegExp(`class="gr-name"[^>]* x="([\\d.]+)"[^>]*>${name}<`))![1]);
+    const svg = draw('direction: down\nblocks: [S, Left, Middle, Right]\nlinks:\n  - S -> Left\n  - S -> Middle\n  - S -> Right\n');
+    expect(at(svg, 'Left')).toBeLessThan(at(svg, 'Middle'));
+    expect(at(svg, 'Middle')).toBeLessThan(at(svg, 'Right'));
   });
   it('draws the start and end marks and a loop for an arrow from a state to itself', () => {
     const svg = draw(STATE, 'state');
