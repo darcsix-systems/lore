@@ -138,6 +138,14 @@ describe('drawing a logic diagram', () => {
     const ends = (svg: string) => [...svg.matchAll(/class="lg-wire"[^>]* d="([^"]+)"/g)].map(m => m[1]!.split('L').at(-1)).sort();
     expect(ends(a)).toEqual(ends(b));
   });
+  it('does not send a wire round the long way when the short way is clear', () => {
+    const svg = draw('parts:\n  - { kind: input, name: a, width: 8 }\n  - { kind: input, name: b, width: 8 }\n  - { kind: mux, name: m, width: 8 }\nwires:\n  - a -> m.d0\n  - b -> m.d1\n');
+    for (const m of svg.matchAll(/class="lg-wire[^"]*"[^>]* d="([^"]+)"/g)) {
+      const ys = [...m[1]!.matchAll(/[ML]([\d.]+) ([\d.]+)/g)].map(p => Number(p[2]));
+      const up = ys.filter((y, i) => i > 0 && y < ys[i - 1]!).length, down = ys.filter((y, i) => i > 0 && y > ys[i - 1]!).length;
+      expect(up === 0 || down === 0, m[1]).toBe(true);           // goes one way, up or down: no detour and back
+    }
+  });
   it('stands each input level with the pins it feeds, so short wires do not jog', () => {
     const svg = draw('parts:\n  - { kind: input, name: a }\n  - { kind: input, name: b }\n  - { kind: not, name: n1 }\n  - { kind: not, name: n2 }\n  - { kind: output, name: x }\n  - { kind: output, name: y }\nwires:\n  - a -> n1\n  - b -> n2\n  - n1 -> x\n  - n2 -> y\n');
     const ys = [...svg.matchAll(/class="lg-wire"[^>]* d="([^"]+)"/g)].map(m => [...m[1]!.matchAll(/[ML]([\d.]+) ([\d.]+)/g)].map(p => p[2]));

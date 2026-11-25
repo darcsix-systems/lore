@@ -141,7 +141,13 @@ export function drawLogic(g: Logic, label: string): Element {
       const tx = trackOf.get(net)!;
       // Level with the pin and nothing in the way: a straight line.
       const clear = Math.abs(start[1] - end[1]) < 1 && ![...placed.values()].some(q => q.part.id !== w.from.part && q.part.id !== w.to.part && q.y < start[1] + 4 && q.y + q.sym.h > start[1] - 4 && q.x < approach[0] && q.x + q.sym.w > near[0]);
-      const skipped = clear ? [] : interior.filter(q => q.x > near[0] + 20 && q.x < approach[0] - 20);
+      // The plain route (out, along to the track, across, in) is used unless a part is in its way; then dagre's waypoints, which were
+      // made to carry a wire past the parts in the columns it skips, are followed.
+      const plain: Pt[] = [start, near, [tx, start[1]], [tx, end[1]], approach, end];
+      const hits = (a: Pt, b: Pt) => [...placed.values()].some(q => q.part.id !== w.from.part && q.part.id !== w.to.part
+        && Math.max(a[0], b[0]) > q.x - 2 && Math.min(a[0], b[0]) < q.x + q.sym.w + 2 && Math.max(a[1], b[1]) > q.y - 2 && Math.min(a[1], b[1]) < q.y + q.sym.h + 2);
+      const blocked = plain.some((p, k) => k > 0 && hits(plain[k - 1]!, p));
+      const skipped = clear || !blocked ? [] : interior.filter(q => q.x > near[0] + 20 && q.x < approach[0] - 20);
       if (clear) { /* straight: nothing to add */ }
       else if (skipped.length === 0) { pts.push([tx, start[1]], [tx, end[1]]); }
       else {

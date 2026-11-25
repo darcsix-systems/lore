@@ -101,6 +101,14 @@ describe('drawing', () => {
     expect(svg).toContain('class="gr-node tm-c');
     expect(svg).not.toMatch(/NaN|marker/);
   });
+  it('draws arrows in right angles with rounded corners, never as curves, and gives arrows with one turn their own tracks', () => {
+    const svg = draw(BLOCK);
+    for (const m of svg.matchAll(/class="gr-line[^"]*"[^>]* d="([^"]+)"/g)) expect(m[1], m[1]).not.toMatch(/C/);
+    // Three arrows leave one box for three others: their turns are not all at one place.
+    const fan = draw('direction: right\nblocks: [S, A, B, C]\nlinks:\n  - S -> A\n  - S -> B\n  - S -> C\n');
+    const turns = [...fan.matchAll(/class="gr-line"[^>]* d="M[\d. ]+L([\d.]+) /g)].map(m => m[1]);
+    expect(new Set(turns).size).toBeGreaterThan(1);
+  });
   it('draws the start and end marks and a loop for an arrow from a state to itself', () => {
     const svg = draw(STATE, 'state');
     expect(svg).toContain('gr-dot'); expect(svg).toContain('gr-ring');

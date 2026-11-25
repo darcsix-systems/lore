@@ -19,18 +19,42 @@ interface Placed { node: Node; box: Box }
 
 const RANKDIR = { right: 'LR', left: 'RL', down: 'TB', up: 'BT' } as const;
 
-/** A smooth path through points: Catmull-Rom turned into cubic curves, so a straight run stays straight. */
-function smooth(pts: Array<[number, number]>): string {
+/** A path in right angles through `pts`, each corner rounded by `r` (less where the runs on either side are short). */
+function rounded(pts: Array<[number, number]>, r: number): string {
   if (pts.length < 2) return '';
   let d = `M${n(pts[0]![0])} ${n(pts[0]![1])}`;
-  if (pts.length === 2) return `${d}L${n(pts[1]![0])} ${n(pts[1]![1])}`;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[i - 1] ?? pts[i]!, p1 = pts[i]!, p2 = pts[i + 1]!, p3 = pts[i + 2] ?? p2;
-    const c1: [number, number] = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-    const c2: [number, number] = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-    d += `C${n(c1[0])} ${n(c1[1])} ${n(c2[0])} ${n(c2[1])} ${n(p2[0])} ${n(p2[1])}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = pts[i - 1]!, c = pts[i]!, b = pts[i + 1]!;
+    const la = Math.hypot(c[0] - a[0], c[1] - a[1]), lb = Math.hypot(b[0] - c[0], b[1] - c[1]);
+    const k = Math.min(r, la / 2, lb / 2);
+    d += `L${n(c[0] - ((c[0] - a[0]) / la) * k)} ${n(c[1] - ((c[1] - a[1]) / la) * k)}Q${n(c[0])} ${n(c[1])} ${n(c[0] + ((b[0] - c[0]) / lb) * k)} ${n(c[1] + ((b[1] - c[1]) / lb) * k)}`;
   }
-  return d;
+  return `${d}L${n(pts.at(-1)![0])} ${n(pts.at(-1)![1])}`;
+}
+
+/** Joins points with right angles: straight where they are level, otherwise along, across and along again, halfway between. */
+function orthogonal(chain: Array<[number, number]>, horizontal: boolean): Array<[number, number]> {
+  const a = horizontal ? 0 : 1, c = 1 - a;                       // the axis the arrows run along, and the one across it
+  const at = (along: number, cross: number): [number, number] => (horizontal ? [along, cross] : [cross, along]);
+  const out: Array<[number, number]> = [chain[0]!];
+  for (const q of chain.slice(1)) {
+    const last = out.at(-1)!;
+    if (Math.abs(last[c] - q[c]) > 0.5 && Math.abs(last[a] - q[a]) > 0.5) {
+      const mid = (last[a] + q[a]) / 2;
+      out.push(at(mid, last[c]), at(mid, q[c]));
+    }
+    out.push(q);
+  }
+  // Drop repeated points and points on a straight run.
+  const clean: Array<[number, number]> = [];
+  for (const p of out) {
+    const l = clean.at(-1);
+    if (l && Math.abs(l[0] - p[0]) < 0.01 && Math.abs(l[1] - p[1]) < 0.01) continue;
+    const pr = clean.at(-2);
+    if (l && pr && ((Math.abs(pr[0] - l[0]) < 0.01 && Math.abs(l[0] - p[0]) < 0.01) || (Math.abs(pr[1] - l[1]) < 0.01 && Math.abs(l[1] - p[1]) < 0.01))) clean.pop();
+    clean.push(p);
+  }
+  return clean;
 }
 
 /** The triangle at the end of an arrow, with its tip at `tip`, pointing along `dir`. */
@@ -77,7 +101,7 @@ export function drawGraph(g: Graph, label: string): Element {
   g.edges.forEach((e, i) => {
     if (e.from === e.to) return;
     const lw = e.label ? e.label.length * CHAR * LABEL_SIZE + 10 : 0;
-    graph.setEdge(e.from, e.to, e.label ? { width: lw, height: LABEL_SIZE + 6, labelpos: 'r', labeloffset: 6 } : {}, `e${i}`);
+    graph.setEdge(e.from, e.to, e.label ? { width: lw, height: LABEL_SIZE + 6, labelpos: 'c' } : {}, `e${i}`);
   });
   dagre.layout(graph);
 
@@ -133,16 +157,70 @@ export function drawGraph(g: Graph, label: string): Element {
       }
       return;
     }
+    // dagre gives a curve from box to box; the arrow is drawn in right angles instead, from the middle of the side that faces where it
+    // is going, through dagre's waypoints (which carry a long arrow past the boxes in between) to the middle of the side it arrives at.
     const d = graph.edge(e.from, e.to, `e${i}`);
-    const pts = (d.points as Array<{ x: number; y: number }>).map(p => [p.x, p.y] as [number, number]);
+    const horizontal = g.direction === 'right' || g.direction === 'left';
+    const ax = horizontal ? 0 : 1;
+    const src = placed.get(e.from)!.box, dst = placed.get(e.to)!.box;
+    const way = (d.points as Array<{ x: number; y: number }>).slice(1, -1).map(p => [p.x, p.y] as [number, number]);
+    const side = (b: Box, toward: [number, number]): [number, number] => {
+      const sign = Math.sign(toward[ax] - (horizontal ? b.x : b.y)) || 1;
+      return horizontal ? [b.x + (sign * b.w) / 2, b.y] : [b.x, b.y + (sign * b.h) / 2];
+    };
+    // The plain route, one elbow from side to side, is used unless a box is in its way; then dagre's waypoints are followed.
+    const plain = orthogonal([side(src, [dst.x, dst.y]), side(dst, [src.x, src.y])], horizontal);
+    const hits = (a: [number, number], b: [number, number]) => [...placed.values()].some(q => q.node.id !== e.from && q.node.id !== e.to
+      && Math.max(a[0], b[0]) > q.box.x - q.box.w / 2 - 3 && Math.min(a[0], b[0]) < q.box.x + q.box.w / 2 + 3 && Math.max(a[1], b[1]) > q.box.y - q.box.h / 2 - 3 && Math.min(a[1], b[1]) < q.box.y + q.box.h / 2 + 3);
+    const clear = !plain.some((p, k) => k > 0 && hits(plain[k - 1]!, p));
+    const pts = clear || way.length === 0 ? plain : orthogonal([side(src, way[0]!), ...way, side(dst, way.at(-1)!)], horizontal);
     paths.push({ e, pts });
     for (const [x, y] of pts) grow(x, y);
-    if (e.label && d.x !== undefined && d.y !== undefined) {
+    if (e.label) {
+      // On the longest straight run: above it when it runs along the arrows, beside it when it runs across them.
       const w = e.label.length * CHAR * LABEL_SIZE;
-      labels.push({ e, x: d.x, y: d.y, w });
-      grow(d.x - w / 2, d.y - LABEL_SIZE); grow(d.x + w / 2, d.y + LABEL_SIZE);
+      let best = { x: pts[0]![0], y: pts[0]![1], len: -1, flat: true };
+      for (let k = 1; k < pts.length; k++) {
+        const [x1, y1] = pts[k - 1]!, [x2, y2] = pts[k]!;
+        const len = Math.hypot(x2 - x1, y2 - y1);
+        if (len > best.len) best = { x: (x1 + x2) / 2, y: (y1 + y2) / 2, len, flat: Math.abs(y1 - y2) < 0.01 };
+      }
+      const lx = best.flat ? best.x : best.x + 6 * f + w / 2, ly = best.flat ? best.y - 8 * f : best.y;
+      labels.push({ e, x: lx, y: ly, w });
+      grow(lx - w / 2, ly - LABEL_SIZE); grow(lx + w / 2, ly + LABEL_SIZE);
     }
   });
+  // Arrows between the same two columns would all turn at the same place and lie on top of one another there: give each its own track.
+  {
+    const a = g.direction === 'right' || g.direction === 'left' ? 0 : 1, c = 1 - a;
+    interface Run { path: number; at: number; lo: number; hi: number; along: number }
+    const runs: Run[] = [];
+    paths.forEach(({ pts, loop }, pi) => {
+      if (loop) return;
+      for (let k = 1; k < pts.length - 2; k++) {        // across-runs that are not the first or last piece of the arrow
+        const p = pts[k]!, q = pts[k + 1]!;
+        if (Math.abs(p[a] - q[a]) < 0.01 && Math.abs(p[c] - q[c]) > 0.5) runs.push({ path: pi, at: k, lo: Math.min(p[c], q[c]), hi: Math.max(p[c], q[c]), along: p[a] });
+      }
+    });
+    const groups = new Map<number, Run[]>();
+    for (const r of runs) { const key = Math.round(r.along / 2); groups.set(key, [...(groups.get(key) ?? []), r]); }
+    for (const list of groups.values()) {
+      const lanes: Array<Array<[number, number]>> = [];
+      const laneOf = new Map<Run, number>();
+      for (const r of [...list].sort((x, y) => x.lo - y.lo)) {
+        let i = lanes.findIndex(l => l.every(([lo, hi]) => r.hi < lo - 2 || r.lo > hi + 2));
+        if (i < 0) { i = lanes.length; lanes.push([]); }
+        lanes[i]!.push([r.lo, r.hi]); laneOf.set(r, i);
+      }
+      const pitch = Math.min(12 * f, (st.rankGap * 0.7) / Math.max(1, lanes.length));
+      for (const r of list) {
+        const shift = (laneOf.get(r)! - (lanes.length - 1) / 2) * pitch;
+        const pts = paths[r.path]!.pts;
+        pts[r.at]![a] += shift; pts[r.at + 1]![a] += shift;
+      }
+    }
+    for (const { pts, loop } of paths) if (!loop) for (const [x, y] of pts) grow(x, y);
+  }
   const M = 12;
   const titleH = g.title ? 28 * f : 0;
   const ox = M - minX, oy = M + titleH - minY;
@@ -194,7 +272,7 @@ export function drawGraph(g: Graph, label: string): Element {
       line[0] = [line[0]![0] - (dir[0] / l) * (HEAD - 1), line[0]![1] - (dir[1] / l) * (HEAD - 1)];
     }
     body.push(el('g', paintProps(e.paint, ['gr-edge']), [
-      el('path', { className: ['gr-line', ...(e.kind === '..>' ? ['gr-dashed'] : [])], strokeWidth: st.arrowWidth, d: loop ? `M${n(line[0]![0])} ${n(line[0]![1])}C${line.slice(1).map(([x, y]) => `${n(x)} ${n(y)}`).join(' ')}` : smooth(line) }),
+      el('path', { className: ['gr-line', ...(e.kind === '..>' ? ['gr-dashed'] : [])], strokeWidth: st.arrowWidth, d: loop ? `M${n(line[0]![0])} ${n(line[0]![1])}C${line.slice(1).map(([x, y]) => `${n(x)} ${n(y)}`).join(' ')}` : rounded(line, 9 * f) }),
       ...heads.map(d => el('path', { className: ['gr-head'], d })),
     ]));
   }
