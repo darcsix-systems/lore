@@ -188,6 +188,7 @@ try {
   await shot('05-light');
   check('the choice is saved in the person\'s settings, not the repo', readFileSync(path.join(cfgDir, 'config.yaml'), 'utf8').includes('theme: modern-light'));
   await page.reload({ waitUntil: 'networkidle2' });
+  await page.waitForFunction(() => getComputedStyle(document.body).backgroundColor === 'rgb(255, 255, 255)', { timeout: 8000 }).catch(() => undefined);   // a slow machine paints late
   check('the choice survives a reload', (await bodyBg()) === 'rgb(255, 255, 255)');
 
   await page.click('button[aria-label="Theme settings"]');
@@ -729,6 +730,8 @@ try {
     await page.evaluate(() => [...document.querySelectorAll('.path-prompt button')].find(b => b.textContent === 'Rename and update links').click());
     await page.waitForFunction(() => /Updated links in 1 document/.test(document.querySelector('[data-testid=rename-note]')?.textContent ?? ''), { timeout: 8000 });
     check('on yes the file moves and the other document links to the new place', !existsSync(path.join(repo, 'moved/e2e-renamed.md')) && readFileSync(path.join(repo, 'e2e-linker.md'), 'utf8') === '# Linker\n\nSee [it](moved/e2e-again.md#x).\n');
+    // Leave the page before its file is removed: a page still open on it would ask for it and get a 404.
+    await page.goto(`${origin}/view/sample-docs/README.md`, { waitUntil: 'networkidle2' });
     rmSync(path.join(repo, 'e2e-linker.md'), { force: true });
     rmSync(path.join(repo, 'moved'), { recursive: true, force: true });
     check('the repo is left as it was', status() === '', status());
