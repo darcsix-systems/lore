@@ -55,7 +55,14 @@ if [ "$link" = yes ]; then
   ln -sf "$(pwd)/bin/lore.mjs" "$bin_dir/lore"
 fi
 
-node bin/lore.mjs doctor
+if [ "$(id -u)" = 0 ] && [ -z "${LORE_NO_SANDBOX:-}" ]; then
+  # The PDF engine will not start as root with its sandbox on. An administrator installing for everyone should still get a real check;
+  # people who run lore later are not root, and use the sandbox.
+  echo 'Running as root: the PDF engine is checked without its sandbox here; it runs with it for everyone else.'
+  LORE_NO_SANDBOX=1 node bin/lore.mjs doctor
+else
+  node bin/lore.mjs doctor
+fi
 
 if [ "$link" = no ]; then
   echo "Installed, without a lore command. Run it as: node $(pwd)/bin/lore.mjs"
