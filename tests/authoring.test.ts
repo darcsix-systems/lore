@@ -478,3 +478,14 @@ describe('image paths written into Markdown', () => {
     expect(markdownTarget('images/pasted-1.png')).toBe('images/pasted-1.png');
   });
 });
+
+describe('renaming onto a link to itself', () => {
+  it('does not replace the link', async () => {
+    writeFileSync(path.join(fx.repo, 'docs/orig.md'), '# o\n');
+    symlinkSync(path.join(fx.repo, 'docs/orig.md'), path.join(fx.repo, 'docs/twin.md'));
+    const r = await t.send('POST', `/api/rename/${id()}`, { from: 'docs/orig.md', to: 'docs/twin.md' });
+    expect(r.status).toBe(409);
+    expect(lstatSync(path.join(fx.repo, 'docs/twin.md')).isSymbolicLink()).toBe(true);
+    expect(existsSync(path.join(fx.repo, 'docs/orig.md'))).toBe(true);
+  });
+});

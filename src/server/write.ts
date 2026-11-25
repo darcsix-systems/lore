@@ -249,7 +249,7 @@ export async function renameDocument(rootReal: string, fromInput: unknown, toInp
     const there = await lstat(target).catch(() => null);
     if (there) {
       // Only a change of letter case on a case-insensitive disk is allowed to land on "itself".
-      const same = await realpath(target).then(r => r === abs, () => false);
+      const same = !there.isSymbolicLink() && await realpath(target).then(r => r === abs, () => false);
       if (!same) throw new PathError('A file with that name already exists', 409);
       await rename(abs, target);
     } else {
