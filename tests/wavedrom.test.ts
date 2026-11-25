@@ -49,6 +49,23 @@ describe('importing WaveDrom', () => {
     ]);
     expect(warnings).toEqual([expect.stringContaining('bar')]);
   });
+  // Found by running the importer over WaveDrom's own test files.
+  it('gives signals that share a name an id, so an arrow can say which', () => {
+    const { yaml, warnings } = convertWaveDrom(`{ signal: [ { name: 'a', wave: '01', node: '.x' }, { name: 'a', wave: '10', node: 'y.' } ], edge: ['y->x'] }`);
+    const t = parseTiming(yaml);
+    expect(t.arrows).toHaveLength(1);
+    expect(warnings).toEqual([]);
+  });
+  it('anchors the markers of a line that has only node letters to the signal above it', () => {
+    const { yaml, warnings } = convertWaveDrom(`{ signal: [ { name: 'A', wave: '0..1', node: '...a' }, { node: '.b..' } ], edge: ['a-b'] }`);
+    expect(parseTiming(yaml).arrows).toHaveLength(1);
+    expect(warnings.join(' ')).toMatch(/only node markers/);
+  });
+  it('reads the + edge as a measure, and says so', () => {
+    const { yaml, warnings } = convertWaveDrom(`{ signal: [ { name: 'A', wave: '01.0', node: '.a.b' } ], edge: ['a+b 5 ms'] }`);
+    expect(parseTiming(yaml).arrows[0]).toMatchObject({ kind: '<->' });
+    expect(warnings.join(' ')).toMatch(/\+/);
+  });
   it('carries a phase as a delay, saying what is lost', () => {
     const { yaml, warnings } = convertWaveDrom('{ signal: [{ name: "a", wave: "0101", phase: 0.5 }, { name: "b", wave: "0101", phase: 1 }] }');
     const t = parseTiming(yaml);

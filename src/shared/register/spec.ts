@@ -8,7 +8,7 @@ import type { Paint } from '../timing/spec.ts';
 export { TimelineError as RegisterError } from '../timeline/spec.ts';
 export type { Paint } from '../timing/spec.ts';
 
-export const LIMITS = { bytes: 64 * 1024, bits: 512, fields: 128, lanes: 32, attr: 6, label: 60 };
+export const LIMITS = { bytes: 64 * 1024, bits: 512, fields: 128, lanes: 32, attr: 12, label: 60 };
 
 export interface Field {
   /** Empty for a reserved field with no name. */

@@ -46,6 +46,10 @@ describe('importing a WaveDrom register diagram', () => {
     expect(r.style).toMatchObject({ rowHeight: 92, rowFixed: true, laneGap: 8 });
     expect(warnings).toEqual([]);
   });
+  it('keeps a long list of attr lines, as a real RISC-V diagram has', () => {
+    const { yaml } = convertBitfield(JSON.stringify([{ bits: 3, name: 'funct3', attr: ['ADD', 'SLT', 'SLTU', 'AND', 'OR', 'XOR', 'SLL', 'SRL', 'SUB', 'SRA'] }]));
+    expect(parseRegister(yaml).fields[0]!.attr).toHaveLength(10);
+  });
   it('says what it will not do, in words', () => {
     expect(() => convertBitfield('{ signal: [] }')).toThrow(/lore import-wavedrom/);
     expect(() => convertBitfield('{ nope: 1 }')).toThrow(/list of fields/);

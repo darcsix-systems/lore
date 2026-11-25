@@ -24,7 +24,7 @@ function busLabel(label: string): string {
   return `[${ok ? clean : clean.replace(/\[/g, '(').replace(/\]/g, ')')}]`;
 }
 
-interface SignalOut { name: string; wave: string; phase: number; nodes: Array<[string, number]>; line: string }
+interface SignalOut { name: string; id?: string; wave: string; phase: number; nodes: Array<[string, number]>; line: string }
 
 const SAME = new Set(['0', '1', 'x', 'z', '.', '|', 'p', 'n']);
 
@@ -44,6 +44,17 @@ export function convertWaveDrom(source: string): Converted {
   if (!Array.isArray(raw.signal)) throw new Error('"signal" must be a list.');
 
   const outs: SignalOut[] = [];
+  const early: Array<[string, number]> = [];   // node markers that came before any signal
+
+  // Two signals with one name cannot be told apart by an arrow, so each of them gets an id to be named by.
+  const seen = new Map<string, number>();
+  const count = (items: unknown[]): void => {
+    for (const it of items) {
+      if (Array.isArray(it)) count(it.slice(1));
+      else if (isObj(it) && typeof it.name === 'string' && it.name.trim() && typeof it.wave === 'string' && it.wave) seen.set(it.name, (seen.get(it.name) ?? 0) + 1);
+    }
+  };
+  count(raw.signal);
 
   /** One signal, or null when it cannot be carried across. */
   const one = (s: unknown): SignalOut | null => {
@@ -52,7 +63,16 @@ export function convertWaveDrom(source: string): Converted {
     const name = typeof s.name === 'string' && s.name.trim() ? s.name : '';
     if (!name) warn('A signal with no name is named "·".');
     const wave = typeof s.wave === 'string' ? s.wave : '';
-    if (!wave) { warn(`Signal "${name || '·'}" has no wave and was left out.`); return null; }
+    if (!wave) {
+      // A line of only `node` letters is invisible in WaveDrom and exists to anchor arrows; here those points sit on the signal above it.
+      const marks = typeof s.node === 'string' ? [...s.node].flatMap((c, i): Array<[string, number]> => (c !== '.' && c !== ' ' ? [[c, i - (typeof s.phase === 'number' ? s.phase : 0)]] : [])) : [];
+      if (marks.length) {
+        warn('A line with only node markers is drawn without a signal: its markers sit on the signal above it (or below, if none is above).');
+        const target = outs[outs.length - 1];
+        if (target) target.nodes.push(...marks); else early.push(...marks);
+      } else warn(`Signal "${name || '·'}" has no wave and was left out.`);
+      return null;
+    }
     const data: string[] = Array.isArray(s.data) ? s.data.map(String) : typeof s.data === 'string' ? s.data.split(/\s+/).filter(Boolean) : [];
     const chars = [...wave];
     // WaveDrom shifts a wave left by `phase`; a timing diagram can only delay one, so the part before 0 is cut off.
@@ -88,10 +108,12 @@ export function convertWaveDrom(source: string): Converted {
 
     const nodes: Array<[string, number]> = [];
     if (typeof s.node === 'string') [...s.node].forEach((c, i) => { if (c !== '.' && c !== ' ') nodes.push([c, i - phase]); });
-    const parts = [`name: ${q(name || '·')}`, `wave: ${q(kept.join(' '))}`];
+    const id = (seen.get(name) ?? 0) > 1 ? `s${outs.length + 1}` : undefined;
+    const parts = [...(id ? [`id: ${id}`] : []), `name: ${q(name || '·')}`, `wave: ${q(kept.join(' '))}`];
     if (delay > 0) parts.push(`phase: ${delay}`);
-    const made: SignalOut = { name: name || '·', wave: kept.join(' '), phase: delay, nodes, line: `{ ${parts.join(', ')} }` };
+    const made: SignalOut = { name: name || '·', id, wave: kept.join(' '), phase: delay, nodes, line: `{ ${parts.join(', ')} }` };
     outs.push(made);
+    if (early.length) { made.nodes.push(...early); early.length = 0; }
     return made;
   };
 
@@ -121,23 +143,21 @@ export function convertWaveDrom(source: string): Converted {
   const nodeAt = new Map<string, { signal: SignalOut; tick: number }>();
   for (const s of outs) for (const [c, tick] of s.nodes) nodeAt.set(c, { signal: s, tick: Math.max(0, tick) });
   const arrows: string[] = [];
-  const names = new Map<string, number>();
-  for (const s of outs) names.set(s.name, (names.get(s.name) ?? 0) + 1);
   const edges = Array.isArray(raw.edge) ? raw.edge : raw.edge === undefined ? [] : (warn('"edge" must be a list; it was left out.'), []);
   for (const e of edges) {
-    const m = typeof e === 'string' ? /^\s*(\S)([-~<>|]+)(\S)\s*(.*)$/.exec(e) : null;
+    const m = typeof e === 'string' ? /^\s*(\S)([-~<>|+]+)(\S)\s*(.*)$/.exec(e) : null;
     if (!m) { warn(`The edge ${JSON.stringify(e)} was not understood and was left out.`); continue; }
     const [, a, shape, b, text] = m as unknown as [string, string, string, string, string];
     const from = nodeAt.get(a), to = nodeAt.get(b);
     if (!from || !to) { warn(`The edge ${JSON.stringify(e)} names a node that no signal marks and was left out.`); continue; }
     let kind = '->';
     if (/\|/.test(shape)) warn('Edges with a bar (-|, |->, -|-) are drawn as straight lines or arrows.');
-    if (shape === '<->' || shape === '<~>') kind = '<->';
+    if (shape === '+') { kind = '<->'; warn('An edge with + (a line with a bar at each end) is drawn as a measure with an arrowhead at each end.'); }
+    else if (shape === '<->' || shape === '<~>') kind = '<->';
     else if (shape.includes('~') && shape.includes('>')) kind = '~>';
     else if (!shape.includes('>')) kind = '-';
     // The edge is written by signal name; a name used twice cannot say which, so those edges say where in the list.
-    const ref = (p: { signal: SignalOut; tick: number }) => `${p.signal.name}@${p.tick}`;
-    for (const p of [from, to]) if ((names.get(p.signal.name) ?? 0) > 1) warn(`Signal "${p.signal.name}" is used more than once, so an edge that names it may need an id (see signals[].id).`);
+    const ref = (p: { signal: SignalOut; tick: number }) => `${p.signal.id ?? p.signal.name}@${p.tick}`;
     const item = `  - { from: ${q(ref(from))}, to: ${q(ref(to))}${kind === '->' ? '' : `, kind: ${q(kind)}`}${text ? `, text: ${q(text.trim())}` : ''} }`;
     arrows.push(item);
   }
