@@ -10,6 +10,7 @@ import { PathError, resolveSafe } from './paths.ts';
 import { PdfError } from './pdf/errors.ts';
 import { exportDocument } from './pdf/export.ts';
 import { ExportError, exportTimeline } from './timelines.ts';
+import { KIND_NAMES } from './render/diagrams.ts';
 import type { PdfTeam } from './pdf/team.ts';
 import { renderDocument, newContext } from './render/index.ts';
 import { RepoError, buildTree, expandHome, scopeMatcher, type Repo, type RepoRegistry } from './repos.ts';
@@ -343,7 +344,7 @@ export function createApp(opts: AppOptions) {
   });
 
   // ---- Timeline export: one timeline of a document as a standalone HTML page or SVG. Reads only; the file goes to the browser. ----
-  for (const diagram of ['timeline', 'timing', 'register'] as const) {
+  for (const diagram of KIND_NAMES) {
     app.post(`/api/${diagram}/*`, async c => {
       const { repo, rel } = splitPath(c, `/api/${diagram}/`);
       const format = c.req.query('format') ?? 'html';

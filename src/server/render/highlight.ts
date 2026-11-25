@@ -1,9 +1,7 @@
 import type { Element, Root, RootContent } from 'hast';
 import { visit } from 'unist-util-visit';
 import { toString } from 'hast-util-to-string';
-import { drawBlock } from './timeline/index.ts';
-import { drawTimingBlock } from './timing/index.ts';
-import { drawRegisterBlock } from './register/index.ts';
+import { diagramForLang } from './diagrams.ts';
 import type { RenderContext } from './types.ts';
 import { bundledLanguages, createCssVariablesTheme, createHighlighter } from 'shiki';
 
@@ -22,8 +20,7 @@ const langOf = (code: Element): string | null => {
 export function highlightCode(ctx?: RenderContext) {
   return async (tree: Root) => {
     const jobs: Array<() => Promise<void>> = [];
-    let nthTiming = 0, nthRegister = 0;
-    let nth = 0;                       // which timeline this is, counting from 0, so the app can ask for it by number
+    const counted = new Map<string, number>();   // how many of each kind so far: the number in `data-timeline` and its kin, so the app can ask for one by number
     visit(tree, 'element', (pre: Element, index, parent) => {
       if (pre.tagName !== 'pre' || !parent || index === undefined) return;
       // A block that replaces the <pre> must carry the marker scroll sync reads, or the preview cannot find its place.
@@ -38,25 +35,22 @@ export function highlightCode(ctx?: RenderContext) {
           children: [{ type: 'text', value: toString(code) }] };
         return;
       }
-      if (lang === 'timeline' || lang === 'timing' || lang === 'register') {
-        const timing = lang === 'timing', register = lang === 'register';
+      const diagram = diagramForLang(lang);
+      if (diagram) {
         const source = toString(code);
-        const number = register ? nthRegister++ : timing ? nthTiming++ : nth++;
-        const print = ctx?.target === 'pdf';
-        const block = register ? drawRegisterBlock(source, number, ctx?.registers, print) : timing ? drawTimingBlock(source, number, ctx?.timings, print) : drawBlock(source, number, ctx?.timelines);
+        const number = counted.get(lang) ?? 0;
+        counted.set(lang, number + 1);
+        const block = diagram.draw(source, number, ctx ? diagram.entries(ctx) : undefined, ctx?.target === 'pdf');
+        const first = pre.position?.start.line;
         if (block.ok) {
-          const first = pre.position?.start.line;
-          for (const message of block.warnings) ctx?.problems?.push({ severity: 'warning', kind: register ? 'register' : 'timing', message, line: ctx.lineNumbers && first ? first : undefined });
+          for (const message of block.warnings) ctx?.problems?.push({ severity: 'warning', kind: diagram.kind, message, line: ctx.lineNumbers && first ? first : undefined });
           block.element.properties = { ...block.element.properties, ...keep };
           parent.children[index] = block.element;
         } else {
           // The author's mistake: show it above the source, and report it to `lore check`.
-          const first = pre.position?.start.line;
-          const kind = register ? 'Register diagram' : timing ? 'Timing diagram' : 'Timeline';
-          ctx?.problems?.push({ severity: 'error', kind: register ? 'register' : timing ? 'timing' : 'timeline', message: block.error.message,
-            line: ctx.lineNumbers && first ? first + (block.error.line ?? 0) : undefined });
-          parent.children[index] = { type: 'element', tagName: 'div', properties: { className: [register ? 'register-failed' : timing ? 'timing-failed' : 'timeline-failed'], ...keep }, children: [
-            { type: 'element', tagName: 'div', properties: { className: ['diagram-error'] }, children: [{ type: 'text', value: `${kind} error: ${block.error.message}` }] },
+          ctx?.problems?.push({ severity: 'error', kind: diagram.kind, message: block.error.message, line: ctx.lineNumbers && first ? first + (block.error.line ?? 0) : undefined });
+          parent.children[index] = { type: 'element', tagName: 'div', properties: { className: [diagram.failedClass], ...keep }, children: [
+            { type: 'element', tagName: 'div', properties: { className: ['diagram-error'] }, children: [{ type: 'text', value: `${diagram.errorTitle} error: ${block.error.message}` }] },
             pre,
           ] };
         }

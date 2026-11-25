@@ -1,0 +1,59 @@
+// The kinds of diagram a document can hold: each is a code block whose text is YAML, drawn on the server. Everything that is the
+// same for every kind (finding them in a document, numbering them, saving one as a file, telling `lore check`) goes through this
+// list, so a new kind is a new entry here and not a new branch in six places.
+import { drawBlock as drawTimeline } from './timeline/index.ts';
+import { drawTimingBlock } from './timing/index.ts';
+import { drawRegisterBlock } from './register/index.ts';
+import { standaloneTimeline, timelineFileName } from './timeline/standalone.ts';
+import { standaloneTiming, timingFileName } from './timing/standalone.ts';
+import { standaloneRegister, registerFileName } from './register/standalone.ts';
+import type { Element } from 'hast';
+import type { TimelineError } from '../../shared/timeline/spec.ts';
+import type { RenderContext, TimelineEntry } from './types.ts';
+
+export type DiagramKind = 'timeline' | 'timing' | 'register';
+export type Scheme = 'auto' | 'light' | 'dark';
+export type FileFormat = 'html' | 'svg';
+
+export type Block = { ok: true; element: Element; warnings: string[] } | { ok: false; error: TimelineError };
+
+export interface DiagramDef {
+  kind: DiagramKind;
+  /** The first word of the code block's info string. */
+  lang: string;
+  noun: string;
+  nouns: string;
+  /** The heading of the error shown in place of a drawing that has a mistake. */
+  errorTitle: string;
+  /** Where the render notes each diagram of this kind, in document order. */
+  entries(ctx: RenderContext): TimelineEntry[] | undefined;
+  setEntries(ctx: RenderContext, list: TimelineEntry[]): void;
+  /** CSS class on the element that replaces a block with a mistake in it. */
+  failedClass: string;
+  draw(source: string, nth: number, entries: TimelineEntry[] | undefined, print: boolean): Block;
+  standalone(source: string, format: FileFormat, opts: { scheme?: Scheme }): { text: string; contentType: string };
+  fileName(base: string, label: string, format: FileFormat): string;
+}
+
+export const DIAGRAMS: readonly DiagramDef[] = [
+  {
+    kind: 'timeline', lang: 'timeline', noun: 'timeline', nouns: 'Timelines', errorTitle: 'Timeline', failedClass: 'timeline-failed',
+    entries: ctx => ctx.timelines, setEntries: (ctx, list) => { ctx.timelines = list; },
+    draw: (source, nth, entries) => drawTimeline(source, nth, entries),
+    standalone: standaloneTimeline, fileName: timelineFileName,
+  },
+  {
+    kind: 'timing', lang: 'timing', noun: 'timing diagram', nouns: 'Timing diagrams', errorTitle: 'Timing diagram', failedClass: 'timing-failed',
+    entries: ctx => ctx.timings, setEntries: (ctx, list) => { ctx.timings = list; },
+    draw: drawTimingBlock, standalone: standaloneTiming, fileName: timingFileName,
+  },
+  {
+    kind: 'register', lang: 'register', noun: 'register diagram', nouns: 'Register diagrams', errorTitle: 'Register diagram', failedClass: 'register-failed',
+    entries: ctx => ctx.registers, setEntries: (ctx, list) => { ctx.registers = list; },
+    draw: drawRegisterBlock, standalone: standaloneRegister, fileName: registerFileName,
+  },
+];
+
+export const KIND_NAMES = DIAGRAMS.map(d => d.kind);
+export const diagramOf = (kind: DiagramKind): DiagramDef => DIAGRAMS.find(d => d.kind === kind)!;
+export const diagramForLang = (lang: string): DiagramDef | undefined => DIAGRAMS.find(d => d.lang === lang);

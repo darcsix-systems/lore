@@ -10,6 +10,10 @@ import { loadPdfTeam } from './pdf/team.ts';
 import { RepoRegistry } from './repos.ts';
 import { ExportError, chooseTimelineFormat, exportTimeline, listTimelines } from './timelines.ts';
 import type { DiagramKind } from './timelines.ts';
+import { KIND_NAMES } from './render/diagrams.ts';
+
+/** `--list-timelines`, `--list-registers`, `--list-memories`: the plural is the kind with an s, or ies after a y. */
+const listFlag = (k: DiagramKind) => `--list-${k.replace(/y$/, 'ie')}s`;
 import type { Scheme } from './render/timeline/standalone.ts';
 
 const USAGE = `usage: lore export <file> [-o out.pdf] [--strict]
@@ -30,10 +34,8 @@ async function main(argv: string[]) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
     if (a === '--strict') strict = true;
-    else if (a === '--timeline' || a === '--timing' || a === '--register') pick[a.slice(2) as DiagramKind] = value(a, ++i);
-    else if (a === '--list-timelines') lists.add('timeline');
-    else if (a === '--list-timings') lists.add('timing');
-    else if (a === '--list-registers') lists.add('register');
+    else if (KIND_NAMES.some(k => a === `--${k}`)) pick[a.slice(2) as DiagramKind] = value(a, ++i);
+    else if (KIND_NAMES.some(k => a === listFlag(k))) lists.add(KIND_NAMES.find(k => a === listFlag(k))!);
     else if (a === '--format') format = value(a, ++i);
     else if (a === '--scheme') scheme = value(a, ++i);
     else if (a === '-o' || a === '--output') { output = argv[++i]; if (!output) throw new PdfError('-o needs a file name', 400); }

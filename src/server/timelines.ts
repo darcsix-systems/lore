@@ -3,10 +3,11 @@ import path from 'node:path';
 import { MAX_DOC_BYTES, docKind } from './kinds.ts';
 import { PathError, resolveSafe } from './paths.ts';
 import { newContext, renderDocument } from './render/index.ts';
-import { standaloneTimeline, timelineFileName } from './render/timeline/standalone.ts';
-import { standaloneTiming, timingFileName } from './render/timing/standalone.ts';
-import { standaloneRegister, registerFileName } from './render/register/standalone.ts';
-import type { Scheme, TimelineFormat } from './render/timeline/standalone.ts';
+import type { TimelineEntry } from './render/types.ts';
+import { diagramOf, type DiagramKind, type Scheme } from './render/diagrams.ts';
+
+export type { DiagramKind } from './render/diagrams.ts';
+type TimelineFormat = 'html' | 'svg';
 
 /** A request the person can fix. `status` is the HTTP status the API uses. */
 export class ExportError extends Error {
@@ -14,10 +15,8 @@ export class ExportError extends Error {
   constructor(message: string, status: 400 | 404 | 409 | 413 | 422 = 422) { super(message); this.name = 'ExportError'; this.status = status; }
 }
 
-/** The two kinds of diagram a document can hold and a person can save as a file. */
-export type DiagramKind = 'timeline' | 'timing' | 'register';
-const NOUN: Record<DiagramKind, string> = { timeline: 'timeline', timing: 'timing diagram', register: 'register diagram' };
-const NOUNS: Record<DiagramKind, string> = { timeline: 'Timelines', timing: 'Timing diagrams', register: 'Register diagrams' };
+const NOUN = new Proxy({} as Record<DiagramKind, string>, { get: (_, k) => diagramOf(k as DiagramKind).noun });
+const NOUNS = new Proxy({} as Record<DiagramKind, string>, { get: (_, k) => diagramOf(k as DiagramKind).nouns });
 
 /** One timeline (or timing diagram) of a document. `number` counts from 1; `key` identifies its text. */
 export interface TimelineInfo { number: number; id: string; title: string; key: string; source: string; error?: string }
@@ -37,8 +36,8 @@ export async function listTimelines(root: string, relPath: string, repoId = 'exp
   if (info.size > MAX_DOC_BYTES) throw new ExportError('The document is too large.', 413);
 
   const ctx = newContext(repoId, root, rel);
-  const noted: NonNullable<typeof ctx.timelines> = [];
-  if (diagram === 'timing') ctx.timings = noted; else if (diagram === 'register') ctx.registers = noted; else ctx.timelines = noted;
+  const noted: TimelineEntry[] = [];
+  diagramOf(diagram).setEntries(ctx, noted);
   await renderDocument(kind, await readFile(abs, 'utf8'), ctx);
   // The render has already read and drawn each one, so what it noted is used as it is.
   const timelines = noted.map((t, i): TimelineInfo => ({ number: i + 1, ...t }));
@@ -93,9 +92,10 @@ export async function exportTimeline(root: string, relPath: string, selector: st
   if (key !== undefined && /^\d+$/.test(selector ?? '') && timelines[Number(selector) - 1]?.key !== key) throw stale();
   const t = pickTimeline(timelines, selector, diagram);
   if (key !== undefined && key !== t.key) throw stale();
-  const file = diagram === 'register' ? standaloneRegister(t.source, format, { scheme }) : diagram === 'timing' ? standaloneTiming(t.source, format, { scheme }) : standaloneTimeline(t.source, format, { scheme });
+  const def = diagramOf(diagram);
+  const file = def.standalone(t.source, format, { scheme });
   const base = path.posix.basename(rel).replace(/\.[^.]+$/, '');
   // Named by its id when that picks it out of the document, otherwise by its number.
   const unique = t.id !== '' && timelines.filter(x => x.id === t.id).length === 1;
-  return { text: file.text, contentType: file.contentType, filename: (diagram === 'register' ? registerFileName : diagram === 'timing' ? timingFileName : timelineFileName)(base, unique ? t.id : timelines.length > 1 ? String(t.number) : '', format) };
+  return { text: file.text, contentType: file.contentType, filename: def.fileName(base, unique ? t.id : timelines.length > 1 ? String(t.number) : '', format) };
 }
