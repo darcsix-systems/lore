@@ -489,3 +489,16 @@ describe('renaming onto a link to itself', () => {
     expect(existsSync(path.join(fx.repo, 'docs/orig.md'))).toBe(true);
   });
 });
+
+describe('image upload requests', () => {
+  it('answer a malformed file name with a plain 400, not a 500', async () => {
+    expect((await upload('docs/a.md', PNG, '%E0%A4%A')).status).toBe(400);
+  });
+  it('stop reading a body that has no length and is too big', async () => {
+    const big = new ReadableStream<Uint8Array>({ pull(ctl) { ctl.enqueue(new Uint8Array(1_000_000)); } });
+    const res = await t.app.request(`http://${HOST}/api/image/${id()}/docs/a.md`, {
+      method: 'POST', headers: t.headers({ Origin: `http://${HOST}`, 'Content-Type': 'image/png' }), body: big, duplex: 'half',
+    } as RequestInit);
+    expect(res.status).toBe(400);
+  });
+});

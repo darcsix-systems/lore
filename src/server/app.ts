@@ -246,8 +246,20 @@ export function createApp(opts: AppOptions) {
     const { repo, rel } = splitPath(c, '/api/image/');
     const length = Number(c.req.header('content-length') ?? '0');
     if (length > MAX_IMAGE_BYTES) throw new PathError('The image is too large', 400);
-    const bytes = Buffer.from(await c.req.arrayBuffer());
-    const name = decodeURIComponent(c.req.header('x-lore-filename') ?? '').slice(0, 200) || 'pasted-image';
+    // Read the body only up to the limit: a chunked upload has no Content-Length to check first.
+    const chunks: Buffer[] = [];
+    let total = 0;
+    if (c.req.raw.body) {
+      for await (const chunk of c.req.raw.body as unknown as AsyncIterable<Uint8Array>) {
+        total += chunk.length;
+        if (total > MAX_IMAGE_BYTES) throw new PathError('The image is too large', 400);
+        chunks.push(Buffer.from(chunk));
+      }
+    }
+    const bytes = Buffer.concat(chunks);
+    let name: string;
+    try { name = decodeURIComponent(c.req.header('x-lore-filename') ?? '').slice(0, 200) || 'pasted-image'; }
+    catch { throw new PathError('The image file name is not valid'); }
     const saved = await saveImage(repo.root, rel, bytes, name, (await opts.store.read()).imageFolder ?? DEFAULT_IMAGE_FOLDER);
     gitCache.delete(repo.root);
     return c.json(saved);
