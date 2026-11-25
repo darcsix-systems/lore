@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { fileURLToPath } from 'node:url';
 import { RepoRegistry } from '../src/server/repos.ts';
 import { checkRepos, type CheckResult } from '../src/server/check.ts';
 import { format } from '../src/server/checkCli.ts';
@@ -107,7 +108,7 @@ describe('lore check', () => {
 
 describe('the tool\'s own documents', () => {
   it('have no broken links, anchors or includes', async () => {
-    const root = new URL('..', import.meta.url).pathname;
+    const root = fileURLToPath(new URL('..', import.meta.url));
     const reg = new RepoRegistry({ current: root });
     await reg.refresh();
     const mine = reg.repos[0]!;
