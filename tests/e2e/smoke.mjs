@@ -719,6 +719,29 @@ try {
     check('and nothing is underlined in it', !(await page.$('.cm-lintRange-error')));
     await shot('11-timeline-editor');
 
+    // Timing diagrams get the same help: a button, colours for the waves, a live check.
+    await view(`v => { v.dispatch({ selection: { anchor: v.state.doc.length } }); v.focus(); }`);
+    await page.evaluate(() => [...document.querySelectorAll('.edit-bar button')].find(b => b.textContent === 'Timing').click());
+    await page.waitForFunction(() => (document.querySelector('.cm-content').cmTile.root.view.state.doc.toString().match(/```timing/g) ?? []).length === 1, { timeout: 4000 });
+    check('the Timing button inserts a block with the first field selected', (await selected()) === 'APB write', await selected());
+    await page.keyboard.type('Bus write');
+    await page.waitForFunction(() => document.querySelector('.preview-pane .doc-host')?.shadowRoot?.querySelectorAll('svg.tm').length === 1, { timeout: 8000 });
+    check('the inserted timing diagram is drawn in the preview, and is valid as it stands', await page.evaluate(() => {
+      const r = document.querySelector('.preview-pane .doc-host').shadowRoot;
+      return !r.querySelector('.timing-failed') && r.querySelectorAll('svg.tm').length === 1 && /Bus write/.test(r.textContent) && r.querySelectorAll('.tm-wave').length === 4;
+    }));
+    check('and nothing is underlined in it', !(await page.$('.cm-lintRange-error')));
+    const waveTone = await page.evaluate(() => {
+      const l = [...document.querySelectorAll('.cm-line')].find(x => /wave: "0 1 \. \. 0"/.test(x.textContent));
+      const col = re => { const sp = [...(l?.querySelectorAll('span') ?? [])].find(x => re.test(x.textContent)); return sp ? getComputedStyle(sp).color : null; };
+      return { plain: getComputedStyle(document.querySelector('.cm-content')).color, key: col(/^wave$/), level: col(/^[01]$/) };
+    });
+    check('the entries of a wave are coloured in the editor', waveTone.level && waveTone.key && waveTone.level !== waveTone.plain && waveTone.level !== waveTone.key, JSON.stringify(waveTone));
+    await view(`v => { const t = v.state.doc.toString(); const at = t.indexOf('wave: "0 1') + 11; v.dispatch({ changes: { from: at, to: at + 1, insert: 'q' } }); }`);
+    await page.waitForSelector('.cm-lintRange-error', { timeout: 8000 });
+    { const hit = await page.$$eval('.cm-lintRange-error', es => es.map(e => e.textContent)); check('a mistake in a wave is underlined', hit.some(x => x.includes('q')), JSON.stringify(hit)); }
+    await shot('11c-timing-editor');
+
     acceptDialog = 'Discard';
     await page.evaluate(() => [...document.querySelectorAll('.edit-bar button')].find(b => b.textContent === 'Done').click());
     await page.waitForFunction(() => !document.querySelector('.cm-content'), { timeout: 5000 });

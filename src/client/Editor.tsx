@@ -6,7 +6,9 @@ import { HighlightStyle, syntaxHighlighting, indentOnInput } from '@codemirror/l
 import { markdown } from '@codemirror/lang-markdown';
 import { autocompletion } from '@codemirror/autocomplete';
 import { asciidoc } from './asciidoc.ts';
-import { insertTimeline, isTimelineInfo, timelineCompletion, timelineLanguage, timelineLinter, timelineSnippetCompletion } from './timelineEditor.ts';
+import { diagramLinter } from './diagramEditor.ts';
+import { TIMELINE_SPEC, insertTimeline, isTimelineInfo, timelineCompletion, timelineLanguage, timelineSnippetCompletion } from './timelineEditor.ts';
+import { TIMING_SPEC, insertTiming, isTimingInfo, timingCompletion, timingLanguage, timingSnippetCompletion } from './timingEditor.ts';
 import { tags as t } from '@lezer/highlight';
 
 export interface EditorHandle {
@@ -16,6 +18,8 @@ export interface EditorHandle {
   insert(text: string): void;
   /** Puts a timeline template below the cursor, with its fields ready to fill in. */
   insertTimeline(): void;
+  /** The same for a timing diagram. */
+  insertTiming(): void;
   view(): EditorView;
 }
 
@@ -71,7 +75,7 @@ const highlight = HighlightStyle.define([
   { tag: t.list, color: 'var(--t-accent)' },
   { tag: t.meta, color: 'var(--t-text-muted)' },
   { tag: t.variableName, color: 'var(--t-info)' },
-  // Timeline blocks: keys, dates and lengths, symbols and units, text, brackets.
+  // Timeline and timing blocks: keys, dates and lengths, symbols and units, wave entries, text, brackets.
   { tag: t.propertyName, color: 'var(--t-info)' },
   { tag: t.number, color: 'var(--t-warning)' },
   { tag: t.atom, color: 'var(--t-success)' },
@@ -109,13 +113,13 @@ export function Editor({ ref, initial, kind, onChange, onSave, onImage, onScroll
       }),
       EditorView.contentAttributes.of({ 'aria-label': 'Document source', spellcheck: 'true' }),
     ];
-    // Typing in a timeline block gets completion and a live check; "timeline" at the start of a line offers a whole block.
+    // Typing in a timeline or timing block gets completion and a live check; "timeline" or "timing" at the start of a line offers a whole block.
     extensions.push(
-      autocompletion({ override: [timelineCompletion(kind), timelineSnippetCompletion(kind)], icons: false }),
-      timelineLinter(kind),
+      autocompletion({ override: [timelineCompletion(kind), timingCompletion(kind), timelineSnippetCompletion(kind), timingSnippetCompletion(kind)], icons: false }),
+      diagramLinter(kind, [TIMELINE_SPEC, TIMING_SPEC]),
     );
     extensions.push(kind === 'markdown'
-      ? markdown({ codeLanguages: info => (isTimelineInfo(info) ? timelineLanguage : null) })
+      ? markdown({ codeLanguages: info => (isTimelineInfo(info) ? timelineLanguage : isTimingInfo(info) ? timingLanguage : null) })
       : asciidoc);
     const v = new EditorView({ parent: host.current!, state: EditorState.create({ doc: initial, extensions }) });
     view.current = v;
@@ -135,6 +139,7 @@ export function Editor({ ref, initial, kind, onChange, onSave, onImage, onScroll
     },
     insert(text) { const v = view.current!; v.dispatch(v.state.replaceSelection(text), { scrollIntoView: true }); },
     insertTimeline() { insertTimeline(view.current!, kind); },
+    insertTiming() { insertTiming(view.current!, kind); },
     view: () => view.current!,
   }), [kind]);
 

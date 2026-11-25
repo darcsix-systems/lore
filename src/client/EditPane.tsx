@@ -184,6 +184,7 @@ export function EditPane({ ref, repo, path, kind, diskHash, customCss, themeKey,
         <span className={`chip ${dirty ? 'dirty' : 'clean'}`} data-testid="edit-state">{saving ? 'Saving…' : dirty ? 'Unsaved changes' : note ?? 'No changes'}</span>
         <span className="grow" />
         <button className="chip button" onClick={() => editor.current?.insertTimeline()} title="Insert a timeline diagram: bars with stages, milestones and margins of error. Tab moves between the fields.">Timeline</button>
+        <button className="chip button" onClick={() => editor.current?.insertTiming()} title="Insert a timing diagram: clocks, signals and buses over time, with arrows between them. Tab moves between the fields.">Timing</button>
         {images && (
           <label className="images-field" title="Where pasted images are saved. A plain name is relative to this document's folder; start with / to count from the repo root, as in /assets/images. Leave empty for the default.">
             Images

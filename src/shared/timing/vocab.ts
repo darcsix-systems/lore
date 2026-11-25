@@ -111,7 +111,7 @@ export const KEYS = {
     { word: 'color', doc: 'A palette name or hex. Default peach.' },
   ],
   legend: [
-    { word: 'text', doc: 'The note.' },
+    { word: 'text', doc: 'The note, shown beside its dot or swatch.' },
     { word: 'mark', doc: 'true, or a colour: shows a dot like the marks.' },
     { word: 'region', doc: 'A colour: shows a swatch like the regions.' },
   ],

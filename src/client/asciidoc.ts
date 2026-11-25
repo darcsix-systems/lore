@@ -2,12 +2,15 @@
 // line-based parser: it only colours, it never decides what a document means (the server renders it).
 import { StreamLanguage, type StreamParser } from '@codemirror/language';
 import { timelineParser } from './timelineEditor.ts';
+import { timingParser } from './timingEditor.ts';
 
 interface State {
   /** Inside a block whose lines are taken literally until the same delimiter comes back. */
-  block: { delimiter: string; kind: 'comment' | 'literal' | 'timeline' } | null;
-  /** The line above was [source,timeline], so the block that starts next holds a timeline. */
-  timeline: boolean;
+  block: { delimiter: string; kind: 'comment' | 'literal' | 'timeline' | 'timing' } | null;
+  /** The line above was [source,timeline] or [source,timing], so the block that starts next holds that diagram. */
+  diagram: 'timeline' | 'timing' | null;
+  /** The timing colourer's own state: it follows the entries of a wave from one token to the next. */
+  timing: { quoted: boolean; bare: boolean; waveNext: boolean };
 }
 
 const ADMONITION = /^(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION):(?=\s)/;
@@ -20,18 +23,18 @@ const atWordStart = (s: { string: string; pos: number }) => s.pos === 0 || !word
 
 export const asciidocParser: StreamParser<State> = {
   name: 'asciidoc',
-  startState: () => ({ block: null, timeline: false }),
-  copyState: s => ({ block: s.block && { ...s.block }, timeline: s.timeline }),
+  startState: () => ({ block: null, diagram: null, timing: { quoted: false, bare: false, waveNext: false } }),
+  copyState: s => ({ block: s.block && { ...s.block }, diagram: s.diagram, timing: { ...s.timing } }),
   token(stream, state) {
-    // Inside a timeline block the lines are YAML, coloured by the timeline's own parser.
-    if (state.block?.kind === 'timeline') {
+    // Inside a timeline or timing block the lines are YAML, coloured by that diagram's own parser.
+    if (state.block?.kind === 'timeline' || state.block?.kind === 'timing') {
       if (stream.sol() && stream.string.trim() === state.block.delimiter) { stream.skipToEnd(); state.block = null; return 'contentSeparator'; }
-      return timelineParser.token(stream, null);
+      return state.block.kind === 'timing' ? timingParser.token(stream, state.timing) : timelineParser.token(stream, null);
     }
     if (stream.sol()) {
-      const wasTimeline = state.timeline;
+      const wasDiagram = state.diagram;
       // Attribute lines and block titles keep a pending [source,timeline] for the block that follows.
-      if (!state.block && !/^\[.*\]\s*$/.test(stream.string) && !/^\.\S/.test(stream.string)) state.timeline = false;
+      if (!state.block && !/^\[.*\]\s*$/.test(stream.string) && !/^\.\S/.test(stream.string)) state.diagram = null;
       if (state.block) {
         // Only a line that is exactly the opening delimiter closes the block ('-----' does not close '----').
         if (stream.string.trim() === state.block.delimiter) { stream.skipToEnd(); const kind = state.block.kind; state.block = null; return kind === 'comment' ? 'comment' : 'contentSeparator'; }
@@ -43,7 +46,8 @@ export const asciidocParser: StreamParser<State> = {
       if (stream.match(/^\/\/.*$/)) return 'comment';
       if ((m = stream.match(/^(?:-{4,}|\.{4,}|\+{4,})\s*$/) as RegExpMatchArray | null)) {
         const delimiter = m[0].trim();
-        state.block = { delimiter, kind: wasTimeline && delimiter.startsWith('-') ? 'timeline' : 'literal' };
+        state.block = { delimiter, kind: wasDiagram && delimiter.startsWith('-') ? wasDiagram : 'literal' };
+        if (wasDiagram === 'timing') state.timing = { quoted: false, bare: false, waveNext: false };
         return 'contentSeparator';
       }
       if ((m = stream.match(/^(={1,6})[ \t]+\S.*$/) as RegExpMatchArray | null)) return `heading${m[1]!.length}`;
@@ -51,7 +55,8 @@ export const asciidocParser: StreamParser<State> = {
       if (stream.match(/^:[\w-]+!?:.*$/)) return 'meta';
       if (stream.match(/^\[\[[^\]\n]+\]\]\s*$/)) return 'processingInstruction';
       if ((m = stream.match(/^\[[^\]\n]*\]\s*$/) as RegExpMatchArray | null)) {
-        if (/^\[source\s*,\s*timeline\b/i.test(m[0])) state.timeline = true;
+        if (/^\[source\s*,\s*timeline\b/i.test(m[0])) state.diagram = 'timeline';
+        else if (/^\[source\s*,\s*timing\b/i.test(m[0])) state.diagram = 'timing';
         return 'processingInstruction';
       }
       if (stream.match(/^\.[^\s.].*$/)) return 'strong';                         // block title
