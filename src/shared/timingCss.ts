@@ -53,7 +53,7 @@ export const paletteVars = (palette: PaletteName, scheme: 'light' | 'dark') =>
   TIMING_PALETTES[palette].map(([dark, light], i) => `--tm-c${i}:${scheme === 'dark' ? dark : light}`).join(';');
 
 /** The classes of the diagrams that draw with this palette and these variables. */
-const CLASSES = ['timing', 'register', 'memory'] as const;
+const CLASSES = ['timing', 'register', 'memory', 'graph'] as const;
 const onAll = (prefix = '') => CLASSES.map(c => `${prefix}.${c}`).join(',');
 
 const paletteRules = (prefix: string, scheme: 'light' | 'dark') =>

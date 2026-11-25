@@ -8,9 +8,10 @@ import { autocompletion } from '@codemirror/autocomplete';
 import { asciidoc } from './asciidoc.ts';
 import { diagramAt, diagramLinter } from './diagramEditor.ts';
 
-const DIAGRAM_LANGS = ['timeline', 'timing', 'register', 'regmap', 'memory'] as const;
+const DIAGRAM_LANGS = ['timeline', 'timing', 'register', 'regmap', 'memory', 'block', 'state'] as const;
 import { TIMELINE_SPEC, insertTimeline, isTimelineInfo, timelineCompletion, timelineLanguage, timelineSnippetCompletion } from './timelineEditor.ts';
 import { TIMING_SPEC, insertTiming, isTimingInfo, timingCompletion, timingLanguage, timingSnippetCompletion } from './timingEditor.ts';
+import { BLOCK_SPEC, STATE_SPEC, blockCompletion, blockSnippetCompletion, graphLanguage, insertBlock, insertState, isBlockInfo, isStateInfo, stateCompletion, stateSnippetCompletion } from './graphEditor.ts';
 import { MEMORY_SPEC, insertMemory, isMemoryInfo, memoryCompletion, memoryLanguage, memorySnippetCompletion } from './memoryEditor.ts';
 import { REGMAP_SPEC, insertRegmap, isRegmapInfo, regmapCompletion, regmapLanguage, regmapSnippetCompletion } from './regmapEditor.ts';
 import { REGISTER_SPEC, insertRegister, isRegisterInfo, registerCompletion, registerLanguage, registerSnippetCompletion } from './registerEditor.ts';
@@ -31,6 +32,9 @@ export interface EditorHandle {
   insertRegmap(): void;
   /** The same for a memory map: the regions of an address space. */
   insertMemory(): void;
+  /** The same for a block diagram, and for a state machine: boxes joined by arrows. */
+  insertBlock(): void;
+  insertState(): void;
   view(): EditorView;
 }
 
@@ -131,11 +135,11 @@ export function Editor({ ref, initial, kind, onChange, onCursorBlock, onSave, on
     ];
     // Typing in a timeline, timing or register block gets completion and a live check; "timeline", "timing" or "regis" at the start of a line offers a whole block.
     extensions.push(
-      autocompletion({ override: [timelineCompletion(kind), timingCompletion(kind), registerCompletion(kind), regmapCompletion(kind), memoryCompletion(kind), timelineSnippetCompletion(kind), timingSnippetCompletion(kind), registerSnippetCompletion(kind), regmapSnippetCompletion(kind), memorySnippetCompletion(kind)], icons: false }),
-      diagramLinter(kind, [TIMELINE_SPEC, TIMING_SPEC, REGISTER_SPEC, REGMAP_SPEC, MEMORY_SPEC]),
+      autocompletion({ override: [timelineCompletion(kind), timingCompletion(kind), registerCompletion(kind), regmapCompletion(kind), memoryCompletion(kind), blockCompletion(kind), stateCompletion(kind), timelineSnippetCompletion(kind), timingSnippetCompletion(kind), registerSnippetCompletion(kind), regmapSnippetCompletion(kind), memorySnippetCompletion(kind), blockSnippetCompletion(kind), stateSnippetCompletion(kind)], icons: false }),
+      diagramLinter(kind, [TIMELINE_SPEC, TIMING_SPEC, REGISTER_SPEC, REGMAP_SPEC, MEMORY_SPEC, BLOCK_SPEC, STATE_SPEC]),
     );
     extensions.push(kind === 'markdown'
-      ? markdown({ codeLanguages: info => (isTimelineInfo(info) ? timelineLanguage : isTimingInfo(info) ? timingLanguage : isRegisterInfo(info) ? registerLanguage : isRegmapInfo(info) ? regmapLanguage : isMemoryInfo(info) ? memoryLanguage : null) })
+      ? markdown({ codeLanguages: info => (isTimelineInfo(info) ? timelineLanguage : isTimingInfo(info) ? timingLanguage : isRegisterInfo(info) ? registerLanguage : isRegmapInfo(info) ? regmapLanguage : isMemoryInfo(info) ? memoryLanguage : isBlockInfo(info) || isStateInfo(info) ? graphLanguage : null) })
       : asciidoc);
     const v = new EditorView({ parent: host.current!, state: EditorState.create({ doc: initial, extensions }) });
     view.current = v;
@@ -159,6 +163,8 @@ export function Editor({ ref, initial, kind, onChange, onCursorBlock, onSave, on
     insertRegister() { insertRegister(view.current!, kind); },
     insertRegmap() { insertRegmap(view.current!, kind); },
     insertMemory() { insertMemory(view.current!, kind); },
+    insertBlock() { insertBlock(view.current!, kind); },
+    insertState() { insertState(view.current!, kind); },
     view: () => view.current!,
   }), [kind]);
 

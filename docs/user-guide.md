@@ -57,6 +57,10 @@ A `timing` code block draws signals over time: clocks, bits, buses, and the arro
 
 A `register` code block draws the fields of a register: their widths, names, access, reset values and bit numbers, in lanes if the register is wide. It uses the same pastel palette and style settings as timing diagrams. Hover one to save it as a standalone HTML, SVG or PNG file. [Register diagrams](register.md) has the format, and [`lore import-bitfield`](register.md#importing-a-wavedrom-register-diagram) turns a WaveDrom register diagram into one.
 
+## Block diagrams and state machines
+
+A `block` code block draws boxes joined by arrows, and a `state` code block draws states and the transitions between them. You list the boxes and write the arrows as lines like `CPU <-> Bus: AXI`; Lore lays them out, with frames for subsystems and composite states. They share the pastel palette, can be saved as HTML, SVG or PNG, and are drawn alongside Mermaid, which still works. The **Block** and **State** buttons insert an example. See [Block diagrams and state machines](graphs.md).
+
 ## Memory maps
 
 A `memory` code block draws an address space as a column of regions with their addresses, sizes and types, and marks the unmapped space between them. Hover one to save it as standalone HTML or SVG. The **Memory** button inserts an example. See [Memory maps](memory.md).

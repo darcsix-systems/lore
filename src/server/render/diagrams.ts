@@ -6,6 +6,8 @@ import { drawTimingBlock } from './timing/index.ts';
 import { drawRegisterBlock } from './register/index.ts';
 import { drawRegmapBlock } from './regmap/index.ts';
 import { drawMemoryBlock } from './memory/index.ts';
+import { drawGraphBlock } from './graph/index.ts';
+import { graphFileName, standaloneGraph } from './graph/standalone.ts';
 import { standaloneMemory, memoryFileName } from './memory/standalone.ts';
 import { standaloneTimeline, timelineFileName } from './timeline/standalone.ts';
 import { standaloneTiming, timingFileName } from './timing/standalone.ts';
@@ -14,7 +16,7 @@ import type { Element } from 'hast';
 import type { TimelineError } from '../../shared/timeline/spec.ts';
 import type { RenderContext, TimelineEntry } from './types.ts';
 
-export type DiagramKind = 'timeline' | 'timing' | 'register' | 'regmap' | 'memory';
+export type DiagramKind = 'timeline' | 'timing' | 'register' | 'regmap' | 'memory' | 'block' | 'state';
 export type Scheme = 'auto' | 'light' | 'dark';
 export type FileFormat = 'html' | 'svg';
 /** What a person can save: the two files the diagram makes, or a picture of it. */
@@ -64,6 +66,16 @@ export const DIAGRAMS: readonly DiagramDef[] = [
     kind: 'memory', lang: 'memory', noun: 'memory map', nouns: 'Memory maps', errorTitle: 'Memory map', failedClass: 'memory-failed',
     entries: ctx => ctx.memories, setEntries: (ctx, list) => { ctx.memories = list; },
     draw: drawMemoryBlock, standalone: standaloneMemory, fileName: memoryFileName, selector: '.memory',
+  },
+  {
+    kind: 'block', lang: 'block', noun: 'block diagram', nouns: 'Block diagrams', errorTitle: 'Block diagram', failedClass: 'block-failed',
+    entries: ctx => ctx.blocks, setEntries: (ctx, list) => { ctx.blocks = list; },
+    draw: drawGraphBlock('block'), standalone: (s, f, o) => standaloneGraph('block', s, f, o), fileName: graphFileName('block'), selector: '.graph',
+  },
+  {
+    kind: 'state', lang: 'state', noun: 'state machine', nouns: 'State machines', errorTitle: 'State machine', failedClass: 'state-failed',
+    entries: ctx => ctx.states, setEntries: (ctx, list) => { ctx.states = list; },
+    draw: drawGraphBlock('state'), standalone: (s, f, o) => standaloneGraph('state', s, f, o), fileName: graphFileName('state'), selector: '.graph',
   },
   {
     kind: 'regmap', lang: 'regmap', noun: 'register map', nouns: 'Register maps', errorTitle: 'Register map', failedClass: 'regmap-failed',

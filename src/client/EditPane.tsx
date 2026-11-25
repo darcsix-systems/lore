@@ -194,6 +194,8 @@ export function EditPane({ ref, repo, path, kind, diskHash, customCss, themeKey,
         <button className="chip button" onClick={() => editor.current?.insertRegister()} title="Insert a register diagram: the fields of a register with bit numbers and notes. Tab moves between the fields.">Register</button>
         <button className="chip button" onClick={() => editor.current?.insertRegmap()} title="Insert a register map: a table of registers with an address, reset value and fields, and a diagram of each register that has fields.">Reg map</button>
         <button className="chip button" onClick={() => editor.current?.insertMemory()} title="Insert a memory map: the regions of an address space, with their addresses and sizes.">Memory</button>
+        <button className="chip button" onClick={() => editor.current?.insertBlock()} title="Insert a block diagram: boxes joined by arrows, laid out for you. Tab moves between the fields.">Block</button>
+        <button className="chip button" onClick={() => editor.current?.insertState()} title="Insert a state machine: states and the transitions between them, laid out for you. Tab moves between the fields.">State</button>
         {images && (
           <label className="images-field" title="Where pasted images are saved. A plain name is relative to this document's folder; start with / to count from the repo root, as in /assets/images. Leave empty for the default.">
             Images

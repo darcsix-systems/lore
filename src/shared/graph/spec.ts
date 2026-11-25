@@ -61,6 +61,7 @@ export interface Graph {
 }
 
 const START = '[*]';
+const isStart = (ref: unknown) => typeof ref === 'string' && (ref.trim() === START || ref.trim() === '(*)');
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 function parseStyle(v: unknown): Style {
@@ -194,9 +195,15 @@ function build(raw: unknown, flavour: Flavour): Graph {
   const nodes: Node[] = pending.map(p => p.node);
   const edges: Edge[] = [];
   let extra = 0;
-  rawEdges.forEach((e, i) => {
+  rawEdges.forEach((item, i) => {
+    let e: unknown = item;
     const at = `${edgesKey}[${i}]`;
     let from: unknown, to: unknown, label = '', kind: Edge['kind'] = '->', paint: Paint | null = null, within: string | null = null;
+    // `- A -> B: label` written without quotes is read by YAML as a map with one key ("A -> B") and the label as its value: the same thing.
+    if (isObj(e) && Object.keys(e).length === 1 && ARROW.test(Object.keys(e)[0]!.trim())) {
+      const [[key, value]] = Object.entries(e) as [[string, unknown]];
+      e = `${key}: ${value === null || value === undefined ? '' : String(value)}`;
+    }
     if (typeof e === 'string') {
       const m = ARROW.exec(e.trim());
       if (!m) throw fail(`${at} is not an arrow. Write it like: ${flavour === 'block' ? 'cpu -> bus: AXI' : 'Idle -> Run: start'} (a space each side of the arrow; ->, <->, - or ..>).`, at);
@@ -214,7 +221,7 @@ function build(raw: unknown, flavour: Flavour): Graph {
 
     // [*] is the start of a state machine as a source, and its end as a target; each use is a mark of its own.
     const endpoint = (ref: unknown, role: 'from' | 'to'): string => {
-      if (flavour === 'state' && typeof ref === 'string' && ref.trim() === START) {
+      if (flavour === 'state' && isStart(ref)) {
         const id = `${role === 'from' ? 'start' : 'end'}-${++extra}`;
         nodes.push({ id, name: '', shape: role === 'from' ? 'initial' : 'final', type: null, paint: null, notes: [], parent: within, container: false });
         return id;

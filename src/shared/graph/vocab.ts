@@ -65,7 +65,7 @@ export const KEYS = {
   state: {
     top: [...common.top,
       { word: 'states', doc: 'The states. A list with at least one: a name, or a set of settings (name, id, type, note, contains).' },
-      { word: 'transitions', doc: 'The arrows between states: "Idle -> Run: start", or a set of settings (from, to, label). [*] is the start (as the source) or the end (as the target).' },
+      { word: 'transitions', doc: 'The arrows between states: "Idle -> Run: start", or a set of settings (from, to, label). [*] (or (*), which needs no quotes) is the start as the source, or the end as the target.' },
     ],
     node: [
       { word: 'name', doc: 'Shown in the state. Required.' },
