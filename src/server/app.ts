@@ -77,6 +77,9 @@ export function createApp(opts: AppOptions) {
   app.onError((err, c) => {
     if (err instanceof ConflictError) return c.json({ error: err.message, conflict: err.current } satisfies ConflictResponse, 409);
     if (err instanceof PathError || err instanceof ThemeError || err instanceof RepoError || err instanceof PdfError || err instanceof ExportError || err instanceof ConfigFileError) return c.json({ error: err.message }, err.status);
+    // A file that is there when the path is checked and gone when it is read (a document deleted or renamed at that moment) is not found, not a fault.
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT' || code === 'ENOTDIR') return c.json({ error: 'Not found' }, 404);
     console.error(err);
     return c.json({ error: 'Internal error' }, 500);
   });
