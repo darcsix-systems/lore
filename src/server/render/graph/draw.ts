@@ -140,6 +140,44 @@ export function drawGraph(g: Graph, label: string): Element {
   const grow = (x: number, y: number) => { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); };
   for (const { box } of placed.values()) { grow(box.x - box.w / 2, box.y - box.h / 2); grow(box.x + box.w / 2, box.y + box.h / 2); }
   for (const b of frames.values()) { grow(b.x - b.w / 2, b.y - b.h / 2); grow(b.x + b.w / 2, b.y + b.h / 2); }
+  // An arrow that runs back against the others (the way out of a cycle) is taken round the outside, past the boxes in between, instead of
+  // through the middle of the diagram: out of the side of its source, along the edge of the diagram, and into the side of its target.
+  const lateral = g.direction === 'right' || g.direction === 'left';
+  const alongOf = (b: Box) => (lateral ? b.x : b.y), crossOf = (b: Box) => (lateral ? b.y : b.x);
+  const forward = g.direction === 'right' || g.direction === 'down' ? 1 : -1;
+  const roundTrip = new Map<number, { path: Array<[number, number]> }>();
+  {
+    interface Back { i: number; lo: number; hi: number; side: -1 | 1 }
+    const backs: Back[] = [];
+    const centre = (() => { const all = [...placed.values()].map(p => crossOf(p.box)); return (Math.min(...all) + Math.max(...all)) / 2; })();
+    g.edges.forEach((e, i) => {
+      if (e.from === e.to) return;
+      const s = placed.get(e.from)!.box, d = placed.get(e.to)!.box;
+      if (forward * (alongOf(d) - alongOf(s)) >= -1) return;
+      backs.push({ i, lo: Math.min(alongOf(s), alongOf(d)), hi: Math.max(alongOf(s), alongOf(d)), side: (crossOf(s) + crossOf(d)) / 2 < centre ? -1 : 1 });
+    });
+    for (const side of [-1, 1] as const) {
+      const mine = backs.filter(b => b.side === side).sort((x, y) => (x.hi - x.lo) - (y.hi - y.lo));
+      const lanes: Array<Array<[number, number]>> = [];
+      for (const b of mine) {
+        let k = lanes.findIndex(l => l.every(([lo, hi]) => b.hi < lo - 2 || b.lo > hi + 2));
+        if (k < 0) { k = lanes.length; lanes.push([]); }
+        lanes[k]!.push([b.lo, b.hi]);
+        const e = g.edges[b.i]!, s = placed.get(e.from)!.box, d = placed.get(e.to)!.box;
+        // How far out the boxes in between reach on this side, and then a lane for each arrow that goes that way.
+        const between = [...placed.values()].filter(p => alongOf(p.box) >= b.lo - 1 && alongOf(p.box) <= b.hi + 1);
+        // A box with a loop of its own reaches further on the side the loop is drawn.
+        const loopRoom = (p: { node: Node }) => (sideways ? extra(p.node).w : extra(p.node).h);
+        const reach = side === 1
+          ? Math.max(...between.map(p => crossOf(p.box) + (lateral ? p.box.h : p.box.w) / 2 + (sideways ? loopRoom(p) : 0)))
+          : Math.min(...between.map(p => crossOf(p.box) - (lateral ? p.box.h : p.box.w) / 2 - (sideways ? 0 : loopRoom(p))));
+        const out = reach + side * (16 * f + k * 14 * f);
+        const sSide = (lateral ? s.h : s.w) / 2, dSide = (lateral ? d.h : d.w) / 2;
+        const at = (a: number, c: number): [number, number] => (lateral ? [a, c] : [c, a]);
+        roundTrip.set(b.i, { path: [at(alongOf(s), crossOf(s) + side * sSide), at(alongOf(s), out), at(alongOf(d), out), at(alongOf(d), crossOf(d) + side * dSide)] });
+      }
+    }
+  }
   const labels: Array<{ e: Edge; x: number; y: number; w: number }> = [];
   const paths: Array<{ e: Edge; pts: Array<[number, number]>; loop?: boolean }> = [];
   g.edges.forEach((e, i) => {
@@ -174,7 +212,8 @@ export function drawGraph(g: Graph, label: string): Element {
     const hits = (a: [number, number], b: [number, number]) => [...placed.values()].some(q => q.node.id !== e.from && q.node.id !== e.to
       && Math.max(a[0], b[0]) > q.box.x - q.box.w / 2 - 3 && Math.min(a[0], b[0]) < q.box.x + q.box.w / 2 + 3 && Math.max(a[1], b[1]) > q.box.y - q.box.h / 2 - 3 && Math.min(a[1], b[1]) < q.box.y + q.box.h / 2 + 3);
     const clear = !plain.some((p, k) => k > 0 && hits(plain[k - 1]!, p));
-    const pts = clear || way.length === 0 ? plain : orthogonal([side(src, way[0]!), ...way, side(dst, way.at(-1)!)], horizontal);
+    const back = roundTrip.get(i);
+    const pts = back ? back.path : clear || way.length === 0 ? plain : orthogonal([side(src, way[0]!), ...way, side(dst, way.at(-1)!)], horizontal);
     paths.push({ e, pts });
     for (const [x, y] of pts) grow(x, y);
     if (e.label) {
@@ -199,7 +238,7 @@ export function drawGraph(g: Graph, label: string): Element {
     interface Run { path: number; at: number; lo: number; hi: number; along: number; from: string; to: string }
     const runs: Run[] = [];
     paths.forEach(({ pts, loop, e }, pi) => {
-      if (loop) return;
+      if (loop || roundTrip.has(g.edges.indexOf(e))) return;
       for (let k = 1; k < pts.length - 2; k++) {        // across-runs that are not the first or last piece of the arrow
         const p = pts[k]!, q = pts[k + 1]!;
         if (Math.abs(p[a] - q[a]) < 0.01 && Math.abs(p[c] - q[c]) > 0.5) runs.push({ path: pi, at: k, lo: Math.min(p[c], q[c]), hi: Math.max(p[c], q[c]), along: p[a], from: e.from, to: e.to });

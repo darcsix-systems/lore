@@ -114,6 +114,14 @@ describe('drawing', () => {
     expect(at(svg, 'Left')).toBeLessThan(at(svg, 'Middle'));
     expect(at(svg, 'Middle')).toBeLessThan(at(svg, 'Right'));
   });
+  it('takes an arrow that runs back round the outside of the boxes, not through the middle', () => {
+    const svg = draw('states: [A, B, C]\ntransitions:\n  - A -> B\n  - B -> C\n  - C -> A: again\n', 'state');
+    const right = Math.max(...[...svg.matchAll(/class="gr-box"[^>]* x="([\d.]+)" y="[\d.]+" width="([\d.]+)"/g)].map(m => Number(m[1]) + Number(m[2])));
+    const left = Math.min(...[...svg.matchAll(/class="gr-box"[^>]* x="([\d.]+)"/g)].map(m => Number(m[1])));
+    const back = [...svg.matchAll(/class="gr-line"[^>]* d="([^"]+)"/g)].map(m => [...m[1]!.matchAll(/(?:[ML]|Q[\d. ]+ )([\d.]+) /g)].map(p => Number(p[1]))).find(xs => xs.some(x => x > right + 4 || x < left - 4));
+    expect(back, 'one arrow runs outside the boxes').toBeTruthy();
+    expect(svg).toMatch(/class="gr-edge-label"[^>]*>again</);
+  });
   it('draws the start and end marks and a loop for an arrow from a state to itself', () => {
     const svg = draw(STATE, 'state');
     expect(svg).toContain('gr-dot'); expect(svg).toContain('gr-ring');
