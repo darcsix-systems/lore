@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// lore [dir] opens the viewer. lore check | lore doctor | lore export are described in PLAN.md.
+// lore [dir] opens the viewer. lore check | lore doctor | lore export are described in PLAN.md; lore import-wavedrom converts a WaveDrom diagram.
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { readFileSync } from 'node:fs';
@@ -10,6 +10,7 @@ const app = fileURLToPath(new URL('dist/server/cli.mjs', root));
 const checker = fileURLToPath(new URL('dist/server/checkCli.mjs', root));
 const doctorRepos = fileURLToPath(new URL('dist/server/doctorCli.mjs', root));
 const exporter = fileURLToPath(new URL('dist/server/exportCli.mjs', root));
+const importer = fileURLToPath(new URL('dist/server/importCli.mjs', root));
 
 /** The pinned PDF engine, as installed by install.sh. */
 async function enginePath() {
@@ -61,6 +62,10 @@ else if (cmd === 'export') {
   needBuild(exporter);
   process.argv.splice(2, 1);          // the exporter reads its own arguments
   await import(exporter);
+} else if (cmd === 'import-wavedrom') {
+  needBuild(importer);
+  process.argv.splice(2, 1);
+  await import(importer);
 } else if (cmd === 'check') {
   needBuild(checker);
   process.argv.splice(2, 1);
@@ -69,6 +74,6 @@ else if (cmd === 'export') {
   needBuild(app);
   await import(app);
 } else {
-  console.error(`unknown command or directory: ${cmd}\nusage: lore [dir] [--repo <dir>] [--port <n>] [--no-open] | lore check [dir] | lore doctor | lore export <file>`);
+  console.error(`unknown command or directory: ${cmd}\nusage: lore [dir] [--repo <dir>] [--port <n>] [--no-open] | lore check [dir] | lore doctor | lore export <file> | lore import-wavedrom <file>`);
   process.exitCode = 2;
 }
