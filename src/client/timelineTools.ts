@@ -1,6 +1,6 @@
 export type TimelineFormat = 'html' | 'svg' | 'png';
 export type TimelineScheme = 'auto' | 'light' | 'dark';
-export type DiagramKind = 'timeline' | 'timing' | 'register' | 'memory' | 'block' | 'state';
+export type DiagramKind = 'timeline' | 'timing' | 'register' | 'memory' | 'block' | 'state' | 'logic';
 /** `key` identifies the diagram's text as drawn, so the server can refuse if the file has changed since. */
 export type ExportTimeline = (number: number, format: TimelineFormat, scheme: TimelineScheme, key: string, kind: DiagramKind) => void;
 
@@ -10,6 +10,7 @@ const KINDS = [
   { kind: 'register', selector: '.register[data-register]', number: 'register', key: 'registerKey', noun: 'register diagram' },
   { kind: 'memory', selector: '.memory[data-memory]', number: 'memory', key: 'memoryKey', noun: 'memory map' },
   { kind: 'block', selector: '.graph[data-block]', number: 'block', key: 'blockKey', noun: 'block diagram' },
+  { kind: 'logic', selector: '.logic[data-logic]', number: 'logic', key: 'logicKey', noun: 'logic diagram' },
   { kind: 'state', selector: '.graph[data-state]', number: 'state', key: 'stateKey', noun: 'state machine' },
 ] as const;
 

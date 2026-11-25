@@ -6,6 +6,7 @@ import { TIMING_APP_VARS, TIMING_CSS } from '../shared/timingCss.ts';
 import { REGISTER_CSS } from '../shared/registerCss.ts';
 import { MEMORY_CSS } from '../shared/memoryCss.ts';
 import { GRAPH_CSS } from '../shared/graphCss.ts';
+import { LOGIC_CSS } from '../shared/logicCss.ts';
 import { REGMAP_CSS } from '../shared/regmapCss.ts';
 import type { RenderedDoc } from '../shared/api.ts';
 import { drawDiagrams } from './mermaid.ts';
@@ -45,7 +46,7 @@ export function DocView({ doc, hash, onNavigate, onAnchor, onActiveHeading, cust
     const el = host.current!;
     const root = el.shadowRoot ?? el.attachShadow({ mode: 'open' });
     const mine = ++version.current;
-    root.innerHTML = `<style>${katexCss}\n${TIMELINE_CSS}\n${TIMING_CSS}\n${REGISTER_CSS}\n${MEMORY_CSS}\n${GRAPH_CSS}\n${REGMAP_CSS}\n${TIMING_APP_VARS}\n${contentCss}</style><style id="user-css"></style><article class="doc" data-mode="${document.documentElement.dataset.mode === 'light' ? 'light' : 'dark'}">${doc.html}</article>`;
+    root.innerHTML = `<style>${katexCss}\n${TIMELINE_CSS}\n${TIMING_CSS}\n${REGISTER_CSS}\n${MEMORY_CSS}\n${GRAPH_CSS}\n${LOGIC_CSS}\n${REGMAP_CSS}\n${TIMING_APP_VARS}\n${contentCss}</style><style id="user-css"></style><article class="doc" data-mode="${document.documentElement.dataset.mode === 'light' ? 'light' : 'dark'}">${doc.html}</article>`;
     if (!live && exportRef.current) addTimelineTools(root, () => exportRef.current);
     if (!live) { if (hash.length > 1) find(root, hash.slice(1))?.scrollIntoView(); else el.closest('.scroll')?.scrollTo(0, 0); }
     void drawDiagrams(root, () => version.current === mine).then(() => {

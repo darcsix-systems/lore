@@ -28,6 +28,7 @@ writeFileSync(path.join(repo, 'reg.md'), '# Reg\n\nA register.\n\n```register\nt
 writeFileSync(path.join(repo, 'regmap.md'), '# Map\n\n```regmap\ntitle: Block registers\nbase: 0x4000_0000\nregisters:\n  - name: CTRL\n    offset: 0x0\n    fields:\n      - { name: EN, bits: 1, type: RW, access: RW, reset: 1, desc: Enable. }\n      - { name: MODE, bits: 3, type: RW, access: RW, reset: 0 }\n  - { name: STATUS, offset: 0x4, access: RO, reset: 0 }\n```\n\n[Jump to CTRL](#regmap0-ctrl)\n');
 writeFileSync(path.join(repo, 'mem.md'), '# Mem\n\n```memory\nid: soc\ntitle: SoC map\nregions:\n  - { name: ROM, base: 0x0, size: 64K, type: rom }\n  - { name: RAM, base: 0x2000_0000, size: 256K, type: ram }\n```\n');
 writeFileSync(path.join(repo, 'graphs.md'), '# Graphs\n\n```block\nid: soc\nblocks:\n  - CPU\n  - Bus\n  - { name: Mem, type: memory }\nlinks:\n  - CPU <-> Bus: AXI\n  - Bus -> Mem\n```\n\n```state\nid: fsm\nstates: [Idle, Run]\ntransitions:\n  - (*) -> Idle\n  - Idle -> Run: go\n  - Run -> Run: tick\n```\n');
+writeFileSync(path.join(repo, 'logic.md'), '# Logic\n\n```logic\nparts:\n  - { kind: input, name: a }\n  - { kind: input, name: b }\n  - { kind: nand, name: g }\n  - { kind: output, name: y }\nwires:\n  - a -> g\n  - b -> g\n  - g -> y\n```\n');
 writeFileSync(path.join(repo, 'reg-broken.md'), '# Broken\n\n```register\nfields:\n  - { name: A, bits: 0 }\n```\n');
 git(repo, 'init', '-q', '-b', 'main'); git(repo, 'add', '-A'); git(repo, 'commit', '-q', '-m', 'sample'); git(repo, 'tag', 'v2.1');
 
@@ -409,6 +410,12 @@ try {
       return !!b && !!t && b.querySelectorAll('.gr-node').length === 3 && b.querySelectorAll('.gr-edge').length === 2 && t.querySelectorAll('.gr-mark').length === 1 && !b.querySelector('script, foreignObject') && !r.querySelector('.graph').style.background && !/NaN/.test(b.outerHTML + t.outerHTML); }));
   check('the export strip is offered over each of them', await shadow(r => [...r.querySelectorAll('.graph .timeline-tools')].length === 2 && [...r.querySelectorAll('.graph .timeline-tools button')].map(x => x.textContent).join() === 'HTML,SVG,PNG,HTML,SVG,PNG'));
   await shot('graphs');
+  await page.goto(`${origin}/view/sample-docs/logic.md`, { waitUntil: 'networkidle2' });
+  await page.waitForSelector('.doc-host');
+  check('a logic diagram is drawn as SVG with symbols, wires and no painted background',
+    await shadow(r => { const t = r.querySelector('.logic[data-logic="0"] svg.lg'); return !!t && t.querySelectorAll('.lg-part').length === 4 && t.querySelectorAll('.lg-net').length === 3 && !t.querySelector('script, foreignObject') && !r.querySelector('.logic').style.background && !/NaN/.test(t.outerHTML); }));
+  check('the export strip is offered over it', await shadow(r => [...r.querySelectorAll('.logic .timeline-tools button')].map(x => x.textContent).join() === 'HTML,SVG,PNG'));
+  await shot('logic');
   await page.goto(`${origin}/view/sample-docs/regmap.md`, { waitUntil: 'networkidle2' });
   await page.waitForSelector('.doc-host');
   check('a register map is drawn as a table, with a diagram and a field table for the register that has fields',

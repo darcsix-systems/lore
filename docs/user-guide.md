@@ -62,6 +62,10 @@ A `register` code block draws the fields of a register: their widths, names, acc
 
 A `block` code block draws boxes joined by arrows, and a `state` code block draws states and the transitions between them. You list the boxes and write the arrows as lines like `CPU <-> Bus: AXI`; Lore lays them out, with frames for subsystems and composite states. They share the pastel palette, can be saved as HTML, SVG or PNG, and are drawn alongside Mermaid, which still works. The **Block** and **State** buttons insert an example. See [Block diagrams and state machines](graphs.md).
 
+## Logic diagrams
+
+A `logic` code block draws a digital circuit: gates, multiplexers, registers, memories, an ALU, inputs and outputs, ports, generic blocks and module frames, with the wires between them. You list the parts and write the wires as lines like `a -> g1.a`; Lore draws the symbols, places them with the signals running left to right, and routes the wires. It is made for small and medium schematics. The **Logic** button inserts an example. See [Logic diagrams](logic.md).
+
 ## Memory maps
 
 A `memory` code block draws an address space as a column of regions with their addresses, sizes and types, and marks the unmapped space between them. Hover one to save it as standalone HTML or SVG. The **Memory** button inserts an example. See [Memory maps](memory.md).

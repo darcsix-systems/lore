@@ -5,7 +5,7 @@ import { timelineParser } from './timelineEditor.ts';
 import { timingParser } from './timingEditor.ts';
 
 /** The diagrams whose text is YAML, coloured by their own parser. Each is written `[source,<name>]`. */
-const DIAGRAMS = ['timeline', 'timing', 'register', 'regmap', 'memory', 'block', 'state'] as const;
+const DIAGRAMS = ['timeline', 'timing', 'register', 'regmap', 'memory', 'block', 'state', 'logic'] as const;
 type Diagram = (typeof DIAGRAMS)[number];
 const SOURCE_LINE = new RegExp(`^\\[source\\s*,\\s*(${DIAGRAMS.join('|')})\\b`, 'i');
 

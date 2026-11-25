@@ -5,7 +5,7 @@ import { DocView } from './DocView.tsx';
 
 export interface DiagramText { lang: string; source: string }
 
-const NAMES: Record<string, string> = { timeline: 'Timeline', timing: 'Timing diagram', register: 'Register diagram', regmap: 'Register map', memory: 'Memory map', block: 'Block diagram', state: 'State machine' };
+const NAMES: Record<string, string> = { timeline: 'Timeline', timing: 'Timing diagram', register: 'Register diagram', regmap: 'Register map', memory: 'Memory map', block: 'Block diagram', state: 'State machine', logic: 'Logic diagram' };
 
 interface Props {
   block: DiagramText;

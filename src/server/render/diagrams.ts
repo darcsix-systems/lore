@@ -6,6 +6,8 @@ import { drawTimingBlock } from './timing/index.ts';
 import { drawRegisterBlock } from './register/index.ts';
 import { drawRegmapBlock } from './regmap/index.ts';
 import { drawMemoryBlock } from './memory/index.ts';
+import { drawLogicBlock } from './logic/index.ts';
+import { logicFileName, standaloneLogic } from './logic/standalone.ts';
 import { drawGraphBlock } from './graph/index.ts';
 import { graphFileName, standaloneGraph } from './graph/standalone.ts';
 import { standaloneMemory, memoryFileName } from './memory/standalone.ts';
@@ -16,7 +18,7 @@ import type { Element } from 'hast';
 import type { TimelineError } from '../../shared/timeline/spec.ts';
 import type { RenderContext, TimelineEntry } from './types.ts';
 
-export type DiagramKind = 'timeline' | 'timing' | 'register' | 'regmap' | 'memory' | 'block' | 'state';
+export type DiagramKind = 'timeline' | 'timing' | 'register' | 'regmap' | 'memory' | 'block' | 'state' | 'logic';
 export type Scheme = 'auto' | 'light' | 'dark';
 export type FileFormat = 'html' | 'svg';
 /** What a person can save: the two files the diagram makes, or a picture of it. */
@@ -66,6 +68,11 @@ export const DIAGRAMS: readonly DiagramDef[] = [
     kind: 'memory', lang: 'memory', noun: 'memory map', nouns: 'Memory maps', errorTitle: 'Memory map', failedClass: 'memory-failed',
     entries: ctx => ctx.memories, setEntries: (ctx, list) => { ctx.memories = list; },
     draw: drawMemoryBlock, standalone: standaloneMemory, fileName: memoryFileName, selector: '.memory',
+  },
+  {
+    kind: 'logic', lang: 'logic', noun: 'logic diagram', nouns: 'Logic diagrams', errorTitle: 'Logic diagram', failedClass: 'logic-failed',
+    entries: ctx => ctx.logics, setEntries: (ctx, list) => { ctx.logics = list; },
+    draw: drawLogicBlock, standalone: standaloneLogic, fileName: logicFileName('logic'), selector: '.logic',
   },
   {
     kind: 'block', lang: 'block', noun: 'block diagram', nouns: 'Block diagrams', errorTitle: 'Block diagram', failedClass: 'block-failed',

@@ -5,7 +5,7 @@ import { chooseTimelineFormat, exportTimeline, type DiagramKind } from '../src/s
 import { makeApp, makeFixture, type Fixture } from './helpers.ts';
 
 const haveEngine = existsSync(enginePath());
-const DOC = '# Diagrams\n\n```timeline\nid: tl\nrows:\n  - milestones: [{ name: M, date: 2026-02-01 }]\n```\n\n```timing\nid: tm\nsignals:\n  - { name: A, wave: "0 1 0" }\n```\n\n```register\nid: rg\nfields:\n  - { name: A, bits: 8 }\n```\n\n```memory\nid: mm\nregions:\n  - { name: A, base: 0, size: 4K }\n```\n\n```block\nid: bk\nblocks: [A, B]\nlinks:\n  - A -> B\n```\n\n```state\nid: st\nstates: [A, B]\ntransitions:\n  - A -> B\n```\n';
+const DOC = '# Diagrams\n\n```timeline\nid: tl\nrows:\n  - milestones: [{ name: M, date: 2026-02-01 }]\n```\n\n```timing\nid: tm\nsignals:\n  - { name: A, wave: "0 1 0" }\n```\n\n```register\nid: rg\nfields:\n  - { name: A, bits: 8 }\n```\n\n```memory\nid: mm\nregions:\n  - { name: A, base: 0, size: 4K }\n```\n\n```block\nid: bk\nblocks: [A, B]\nlinks:\n  - A -> B\n```\n\n```state\nid: st\nstates: [A, B]\ntransitions:\n  - A -> B\n```\n\n```logic\nid: lg\nparts:\n  - { kind: input, name: a }\n  - { kind: not, name: n1 }\nwires:\n  - a -> n1\n```\n';
 
 let fx: Fixture;
 beforeAll(() => { fx = makeFixture({ 'docs/d.md': DOC }); });
@@ -27,7 +27,7 @@ describe('choosing the format of a saved diagram', () => {
 });
 
 describe.skipIf(!haveEngine)('saving a diagram as a PNG', () => {
-  for (const [kind, id] of [['timeline', 'tl'], ['timing', 'tm'], ['register', 'rg'], ['memory', 'mm'], ['block', 'bk'], ['state', 'st']] as Array<[DiagramKind, string]>) {
+  for (const [kind, id] of [['timeline', 'tl'], ['timing', 'tm'], ['register', 'rg'], ['memory', 'mm'], ['block', 'bk'], ['state', 'st'], ['logic', 'lg']] as Array<[DiagramKind, string]>) {
     it(`makes a transparent picture of a ${kind}`, async () => {
       const out = await exportTimeline(fx.repo, 'docs/d.md', id, 'png', 'dark', 'r', undefined, kind);
       expect(out.contentType).toBe('image/png');

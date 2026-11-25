@@ -3,6 +3,7 @@ import { TIMING_CSS, TIMING_PRINT_VARS } from '../../shared/timingCss.ts';
 import { REGISTER_CSS } from '../../shared/registerCss.ts';
 import { MEMORY_CSS } from '../../shared/memoryCss.ts';
 import { GRAPH_CSS } from '../../shared/graphCss.ts';
+import { LOGIC_CSS } from '../../shared/logicCss.ts';
 import { REGMAP_CSS } from '../../shared/regmapCss.ts';
 import type { Heading } from '../../shared/api.ts';
 import type { PdfTeam } from './team.ts';
@@ -66,7 +67,7 @@ export function buildPage({ title, html, headings, prov, team, pages }: PageInpu
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>
 <link rel="stylesheet" href="/katex/katex.min.css"><link rel="stylesheet" href="/style/official.css">
 <style>${pageRules(title, prov, true)}</style>
-<style>${TIMELINE_CSS}\n${TIMELINE_PRINT_VARS}\n${TIMING_CSS}\n${REGISTER_CSS}\n${MEMORY_CSS}\n${GRAPH_CSS}\n${REGMAP_CSS}\n${TIMING_PRINT_VARS}</style>
+<style>${TIMELINE_CSS}\n${TIMELINE_PRINT_VARS}\n${TIMING_CSS}\n${REGISTER_CSS}\n${MEMORY_CSS}\n${GRAPH_CSS}\n${LOGIC_CSS}\n${REGMAP_CSS}\n${TIMING_PRINT_VARS}</style>
 <script src="/mermaid/mermaid.min.js"></script>
 <script>/* Mermaid draws every diagram itself when the page finishes loading, unless startOnLoad is already off. This must run
    before that moment, not after the fonts load, or the library renders with its default theme and font and our run() finds nothing to do. */

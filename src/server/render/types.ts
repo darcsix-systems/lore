@@ -9,7 +9,7 @@ export interface RepoLookup {
 /** A problem found while rendering, collected only when the caller (`lore check`) asks for them. */
 export interface CheckProblem {
   severity: 'error' | 'warning';
-  kind: 'link' | 'image' | 'include' | 'repo-link' | 'anchor' | 'asciidoc' | 'remote' | 'timeline' | 'timing' | 'register' | 'regmap' | 'memory' | 'block' | 'state';
+  kind: 'link' | 'image' | 'include' | 'repo-link' | 'anchor' | 'asciidoc' | 'remote' | 'timeline' | 'timing' | 'register' | 'regmap' | 'memory' | 'block' | 'state' | 'logic';
   message: string;
   /** Line in the source file, when known (Markdown only). */
   line?: number;
@@ -54,6 +54,8 @@ export interface RenderContext {
   /** The same for block diagrams (`data-block`) and state machines (`data-state`), in document order. */
   blocks?: Array<TimelineEntry>;
   states?: Array<TimelineEntry>;
+  /** The same for logic diagrams (`data-logic`), in document order. */
+  logics?: Array<TimelineEntry>;
   /** Positions in the HTML tree are lines of the source (true for Markdown), so problems can say where. */
   lineNumbers?: boolean;
 }
