@@ -100,6 +100,22 @@ describe('drawing a register', () => {
     expect(never).toContain('…');
     expect(draw('fields:\n  - { name: ABCDEFGHIJKLMNOPQRSTUVWXYZ, bits: 1, rotate: never }\n  - { name: X, bits: 7 }\n')).toContain('<title>ABCDEFGHIJKLMNOPQRSTUVWXYZ</title>');
   });
+  it('sizes each lane by the sideways names in it, unless row-height is set', () => {
+    const src = 'bits: 16\nlanes: 2\nfields:\n  - { name: LOWLOWLOW, bits: 1 }\n  - { bits: 7 }\n  - { name: HIGH, bits: 8 }\n';
+    const h = (s: string) => [...s.matchAll(/class="rg-box"[^>]* height="([\d.]+)"/g)].map(m => Number(m[1]));
+    const auto = h(draw(src));
+    expect(Math.max(...auto)).toBeGreaterThan(Math.min(...auto));
+    const fixed = h(draw(`${src}style: { row-height: 80 }\n`));
+    expect(new Set(fixed)).toEqual(new Set([80]));
+  });
+  it('puts the lowest lane on top with lane-order: lsb-top', () => {
+    const src = (o: string) => `bits: 16\nlanes: 2\n${o}fields:\n  - { name: LOW, bits: 8 }\n  - { name: HIGH, bits: 8 }\n`;
+    const y = (s: string, name: string) => Number(s.match(new RegExp(`class="rg-name"[^>]* y="([\\d.]+)"[^>]*>${name}<`))![1]);
+    const a = draw(src(''));
+    expect(y(a, 'HIGH')).toBeLessThan(y(a, 'LOW'));
+    const b = draw(src('lane-order: lsb-top\n'));
+    expect(y(b, 'LOW')).toBeLessThan(y(b, 'HIGH'));
+  });
   it('applies the style as attributes, and is never larger than its own width', () => {
     const svg = draw(`${BASE}style: { line-width: 3, font-size: 16, font: "Inter, sans-serif", font-weight: 700 }\n`);
     expect(svg).toMatch(/<svg[^>]* font-size="16"/);

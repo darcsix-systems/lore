@@ -610,7 +610,6 @@ fields:
 style:
   colors: { RW: sky, W1S: peach }
   bit-width: 40
-  row-height: 120
 ```
 
 *Figure 5.1: MAC_CTRL. Reserved bits are hatched and read as zero.*
@@ -643,7 +642,6 @@ fields:
 style:
   colors: { RW: sky, W1S: peach, RO: stone }
   bit-width: 40
-  row-height: 60
 ```
 
 *Figure 5.2: MDIO_CTRL.*

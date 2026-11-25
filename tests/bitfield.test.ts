@@ -32,12 +32,19 @@ describe('importing a WaveDrom register diagram', () => {
     expect(r.fields[1]).toMatchObject({ attr: ['RW'], value: '00000011' });
   });
   it('turns a number in attr into the value of the field, and says what else it could not carry across', () => {
-    const { yaml, warnings } = convertBitfield(JSON.stringify({ reg: [{ name: 'X', bits: 4, attr: [1, 2], type: 'ctl', rotate: 0, fontsize: 9 }, { name: 'bad', bits: 0 }], config: { vflip: true, compact: true, label: {} }, extra: 1 }));
+    const { yaml, warnings } = convertBitfield(JSON.stringify({ reg: [{ name: 'X', bits: 4, attr: [1, 2], type: 'ctl', rotate: 0, fontsize: 9 }, { name: 'bad', bits: 0 }], config: { label: {} }, extra: 1 }));
     expect(parseRegister(yaml).fields[0]).toMatchObject({ value: '0001', type: 'ctl', rotate: 'never' });
     expect(warnings).toEqual(expect.arrayContaining([
       expect.stringContaining('Only the first number'), expect.stringContaining('"fontsize"'), expect.stringContaining('"bad"'),
-      expect.stringContaining('vflip'), expect.stringContaining('config.compact'), expect.stringContaining('"extra"'),
+      expect.stringContaining('config.label'), expect.stringContaining('"extra"'),
     ]));
+  });
+  it('carries vflip, vspace and compact across', () => {
+    const { yaml, warnings } = convertBitfield(JSON.stringify({ reg: [{ name: 'X', bits: 16 }], config: { vflip: true, vspace: 160, compact: true, lanes: 2 } }));
+    const r = parseRegister(yaml);
+    expect(r.laneOrder).toBe('lsb-top');
+    expect(r.style).toMatchObject({ rowHeight: 92, rowFixed: true, laneGap: 8 });
+    expect(warnings).toEqual([]);
   });
   it('says what it will not do, in words', () => {
     expect(() => convertBitfield('{ signal: [] }')).toThrow(/lore import-wavedrom/);

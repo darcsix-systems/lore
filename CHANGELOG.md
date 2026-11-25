@@ -8,6 +8,8 @@
 - **Writing a register diagram in the editor.** Colours, suggestions, a **Register** button that inserts an example, and a live check.
 - `lore check` reports mistakes in register diagrams, with the line in Markdown.
 - The example specification draws `MAC_CTRL` and `MDIO_CTRL` as register diagrams next to their tables.
+- **Lanes size themselves.** Unless you set `row-height`, each lane is as tall as the sideways names in it need, so a mostly reserved lane no longer matches a tall one. New `lane-order: lsb-top` puts the lowest bits on top.
+- `lore import-bitfield` now carries `vflip`, `vspace` and `compact` across; only `label` and similar are reported as dropped.
 - **Fixed:** the export strip over a timing diagram only appeared on keyboard focus or a touch screen, not when the pointer was over it.
 
 ## 0.4.0

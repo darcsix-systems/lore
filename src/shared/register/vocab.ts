@@ -10,6 +10,7 @@ export interface Word { word: string; doc: string }
 
 export const ORDERS = ['lsb-first', 'msb-first'] as const;
 export const DIRECTIONS = ['msb-left', 'lsb-left'] as const;
+export const LANE_ORDERS = ['msb-top', 'lsb-top'] as const;
 export const NUMBERS = ['edges', 'all', 'none'] as const;
 export const FILLS = ['tint', 'solid', 'none'] as const;
 export const ROTATES = ['auto', 'never'] as const;
@@ -25,6 +26,7 @@ export const KEYS = {
     { word: 'lanes', doc: 'How many rows the register is split into, such as 4 for a 32-bit register drawn as four bytes. By default 1, or one lane per 32 bits.' },
     { word: 'order', doc: 'The order the fields are listed in: lsb-first (default, as WaveDrom has it) or msb-first.' },
     { word: 'direction', doc: 'Which end is drawn on the left: msb-left (default, as in a datasheet) or lsb-left. The top lane holds the most significant bits.' },
+    { word: 'lane-order', doc: 'Which lane is on top: msb-top (default, the most significant bits first, as in a datasheet) or lsb-top.' },
     { word: 'numbers', doc: 'Bit numbers above the fields: edges (the first and last bit of each field, default), all, or none.' },
     { word: 'fields', doc: 'The fields of the register. A list with at least one field.' },
     { word: 'style', doc: 'Colours and sizes: palette, colors, line-width, font-size, bit-width, row-height, and more.' },
@@ -47,7 +49,7 @@ export const KEYS = {
     { word: 'font', doc: 'A font name or list, such as "Inter, sans-serif". By default the page\'s own font.' },
     { word: 'font-weight', doc: 'The weight of field names: 400, 500, 600 or 700 (or normal, bold). Default 500.' },
     { word: 'bit-width', doc: 'The width of one bit, 14 to 80. Default 26. The diagram still scales to the page.' },
-    { word: 'row-height', doc: 'The height of a field, 28 to 120. Default 46.' },
+    { word: 'row-height', doc: 'The height of a field, 28 to 120, the same for every lane. By default 46, and a lane grows by itself when a name needs to be turned sideways.' },
     { word: 'lane-gap', doc: 'The space between lanes, 8 to 80. Default 22.' },
     { word: 'bit-ticks', doc: 'true (default) draws a small mark at each bit boundary inside a field; false leaves them out.' },
     { word: 'fill', doc: 'tint (default: a light fill of the field\'s colour), solid or none.' },
@@ -61,6 +63,7 @@ export const keyNames = (section: Section): string[] => KEYS[section].map(k => k
 export const VALUES: Record<string, readonly Word[]> = {
   order: ORDERS.map(word => ({ word, doc: 'The order fields are listed in.' })),
   direction: DIRECTIONS.map(word => ({ word, doc: 'Which end is on the left.' })),
+  'lane-order': LANE_ORDERS.map(word => ({ word, doc: 'Which lane is on top.' })),
   numbers: NUMBERS.map(word => ({ word, doc: 'Which bit numbers are shown.' })),
   palette: PALETTES.map(word => ({ word, doc: 'Palette.' })),
   color: PALETTE_NAMES.map(word => ({ word, doc: 'Palette colour.' })),

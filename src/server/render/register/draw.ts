@@ -19,7 +19,7 @@ interface Seg { lane: number; a: number; z: number; left: number; right: number 
 /** Draws a register. `uid` keeps the ids inside it apart from any other drawing on the page. */
 export function drawRegister(r: Register, uid: string, label: string): Element {
   const st = r.style;
-  const BW = st.bitWidth, H = st.rowHeight, f = st.fontSize / 12;
+  const BW = st.bitWidth, f = st.fontSize / 12;
   const bpl = r.bits / r.lanes;
   const PADX = 12;
   const W = bpl * BW;
@@ -27,7 +27,7 @@ export function drawRegister(r: Register, uid: string, label: string): Element {
   const left = r.direction === 'msb-left';
 
   // Where each bit sits in a lane: the column counts from the left edge.
-  const laneRange = (lane: number) => ({ lo: r.bits - (lane + 1) * bpl, hi: r.bits - lane * bpl - 1 });
+  const laneRange = (row: number) => { const lane = r.laneOrder === 'msb-top' ? row : r.lanes - 1 - row; return { lo: r.bits - (lane + 1) * bpl, hi: r.bits - lane * bpl - 1 }; };
   const colOf = (lane: number, bit: number) => { const { lo, hi } = laneRange(lane); return left ? hi - bit : bit - lo; };
 
   // The segments of each field, and the widest of them: the name and notes are written there.
@@ -51,16 +51,21 @@ export function drawRegister(r: Register, uid: string, label: string): Element {
   const titleY = r.title ? (y += 18 * f, y) : 0; if (r.title) y += 8;
   const headerY = r.header ? (y += 14 * f, y) : 0; if (r.header) y += 8;
   const NUM_ROW = r.numbers === 'none' ? 0 : 14 * f, ATTR_ROW = 13 * f, VAL_ROW = 16 * f;
-  const lanes: Array<{ top: number; boxY: number; attrRows: number; valueRow: boolean }> = [];
+  const size = 12 * f, fit = (room: number) => Math.floor(room / (size * NAME_CHAR));   // names are often capitals, which are wider than the average letter
+  const lanes: Array<{ top: number; boxY: number; attrRows: number; valueRow: boolean; H: number }> = [];
   for (let lane = 0; lane < r.lanes; lane++) {
-    let attrRows = 0, valueRow = false;
+    let attrRows = 0, valueRow = false, H = st.rowHeight;
     for (const fld of r.fields) {
       const h = home.get(fld)!;
-      if (h.lane === lane) attrRows = Math.max(attrRows, fld.attr.length);
+      if (h.lane === lane) {
+        attrRows = Math.max(attrRows, fld.attr.length);
+        // Without a row-height of the author's, a lane is as tall as its longest sideways name needs.
+        if (!st.rowFixed && fld.rotate === 'auto' && fld.name.length > fit(h.right - h.left - 6)) H = Math.max(H, Math.min(120, Math.ceil(fld.name.length * size * NAME_CHAR) + 8));
+      }
       if (fld.value !== null && segs.get(fld)!.some(s => s.lane === lane)) valueRow = true;
     }
     const top = y, boxY = top + NUM_ROW;
-    lanes.push({ top, boxY, attrRows, valueRow });
+    lanes.push({ top, boxY, attrRows, valueRow, H });
     y = boxY + H + attrRows * ATTR_ROW + (valueRow ? VAL_ROW : 0) + (attrRows || valueRow ? 6 : 0) + st.laneGap;
   }
   y -= st.laneGap;
@@ -84,7 +89,7 @@ export function drawRegister(r: Register, uid: string, label: string): Element {
     const coloured = fld.paint !== null && !fld.reserved;
     for (const s of mine) {
       const L = lanes[s.lane]!;
-      const x = s.left, w = s.right - s.left, top = L.boxY;
+      const x = s.left, w = s.right - s.left, top = L.boxY, H = L.H;
       if (fld.reserved) {
         const clip = `${uid}-r${fi}-${s.lane}`;
         defs.push(el('clipPath', { id: clip }, [el('rect', { x: n(x), y: n(top), width: n(w), height: H })]));
@@ -106,7 +111,7 @@ export function drawRegister(r: Register, uid: string, label: string): Element {
       }
       // The value, one digit under each bit.
       if (fld.value !== null) {
-        const vy = L.boxY + H + L.attrRows * ATTR_ROW + 12 * f;
+        const vy = L.boxY + L.H + L.attrRows * ATTR_ROW + 12 * f;
         for (let b = s.a; b <= s.z; b++) {
           const digit = fld.value[fld.width - 1 - (b - fld.lo)]!;
           kids.push(el('text', { className: ['rg-value'], x: n(PADX + (colOf(s.lane, b) + 0.5) * BW), y: n(vy) }, [txt(digit)]));
@@ -116,9 +121,8 @@ export function drawRegister(r: Register, uid: string, label: string): Element {
 
     // The name inside the widest part, and the notes below it.
     const L = lanes[h.lane]!;
-    const hw = h.right - h.left, cx = (h.left + h.right) / 2, cy = L.boxY + H / 2;
-    const size = 12 * f, across = hw - 6, along = H - 8;
-    const fit = (room: number) => Math.floor(room / (size * NAME_CHAR));   // names are often capitals, which are wider than the average letter
+    const H = L.H, hw = h.right - h.left, cx = (h.left + h.right) / 2, cy = L.boxY + H / 2;
+    const across = hw - 6, along = H - 8;
     if (fld.name) {
       let shown: string | null = null, rotate = false;
       if (fld.name.length <= fit(across)) shown = fld.name;

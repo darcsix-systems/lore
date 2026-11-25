@@ -10,6 +10,4 @@ fields:
   - { name: RX_FRAME, bits: 1, attr: RW }
   - { name: RX_FCS_ERR, bits: 1, attr: RW }
   - { bits: 5 }
-style:
-  row-height: 90
 ----

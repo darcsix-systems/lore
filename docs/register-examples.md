@@ -36,7 +36,6 @@ fields:
 style:
   colors: { RO: stone }
   bit-width: 40
-  row-height: 100
 ```
 
 ## A field across lanes

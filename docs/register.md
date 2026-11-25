@@ -61,6 +61,7 @@ A name that fits neither way is shortened with `…`, and hovering the field sho
 | `lanes` | How many rows the register is split into, such as `4` for 32 bits as four bytes. By default one lane holds at most 32 bits. The width must divide evenly by it. A field that crosses a lane is drawn in each, and named once. |
 | `order` | `lsb-first` (default) or `msb-first`: the order the fields are **listed** in. |
 | `direction` | `msb-left` (default, as in a datasheet) or `lsb-left`: which end is **drawn** on the left. The top lane holds the most significant bits. |
+| `lane-order` | `msb-top` (default, the most significant bits on top, as in a datasheet) or `lsb-top`. |
 | `numbers` | Bit numbers above the fields: `edges` (the first and last bit of each field, default), `all` or `none`. |
 | `fields` | At least one, at most 128. |
 | `style` | Colours and sizes (below). |
@@ -89,7 +90,7 @@ The default is a soft pastel palette for dark pages, deepened on light pages and
 | `font` | A font name or list, such as `"Inter, sans-serif"`. | the page's font |
 | `font-weight` | Of field names: 400, 500, 600 or 700. | 500 |
 | `bit-width` | The width of one bit, 14 to 80. The diagram still scales to the page, and is never wider than its natural size. | 26 |
-| `row-height` | The height of a field, 28 to 120. Make it taller for sideways names. | 46 |
+| `row-height` | The height of a field, 28 to 120, the same for every lane. Left out, a lane is 46 and grows by itself where a name has to turn sideways. | 46 |
 | `lane-gap` | The space between lanes, 8 to 80. | 22 |
 | `bit-ticks` | A small mark at each bit boundary inside a field. | `true` |
 | `fill` | `tint`, `solid` or `none`. | `tint` |
@@ -118,7 +119,7 @@ lore import-bitfield - --as yaml < regs.json
 
 It reads the list of fields that WaveDrom's bitfield tool takes, or the `{ "reg": [...], "config": {...} }` object of WaveJSON, in JSON or the looser JavaScript notation WaveDrom accepts. It prints the block and does not write any file. What it could not carry across is listed on standard error.
 
-Carried across: `name`, `bits`, `attr` (text, a list, and a number as the field's `value`), `type` (a number becomes a palette colour, a word a `type`), `rotate: 0`, and `config` `bits`, `lanes`, `hflip`, `fontsize`, `fontfamily`, `fontweight` and `hspace`. Not carried across: `vflip`, `vspace`, `compact`, `label`, `legend` and similar options, and other angles of `rotate`. Review the result before you use it.
+Carried across: `name`, `bits`, `attr` (text, a list, and a number as the field's `value`), `type` (a number becomes a palette colour, a word a `type`), `rotate: 0`, and `config` `bits`, `lanes`, `hflip`, `fontsize`, `fontfamily`, `fontweight`, `hspace`, `vflip` (as `lane-order: lsb-top`), `vspace` (as `row-height`) and `compact` (as a small `lane-gap`). Not carried across: `label`, `legend` and similar options, and other angles of `rotate`. Review the result before you use it.
 
 ## Mistakes
 

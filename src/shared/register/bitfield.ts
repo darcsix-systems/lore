@@ -74,7 +74,7 @@ export function convertBitfield(source: string): Converted {
   const total = bitsTotal !== undefined && Number.isInteger(bitsTotal) && bitsTotal >= sum ? bitsTotal : sum;
   if (typeof config.lanes === 'number' && Number.isInteger(config.lanes) && config.lanes >= 1) head.push(`lanes: ${config.lanes}`);
   if (config.hflip === true) head.push('direction: lsb-left');
-  if (config.vflip === true) warn('"vflip" (lanes in the other order) is not carried across.');
+  if (config.vflip === true) head.push('lane-order: lsb-top');
   const style: string[] = [];
   if (typeof config.fontsize === 'number') style.push(`font-size: ${clamp(Math.round(config.fontsize * 0.86), 8, 24)}`);
   if (typeof config.fontfamily === 'string' && /^[\w ,.'"-]+$/.test(config.fontfamily)) style.push(`font: ${q(config.fontfamily)}`);
@@ -86,7 +86,10 @@ export function convertBitfield(source: string): Converted {
     const lanes = typeof config.lanes === 'number' && config.lanes >= 1 ? config.lanes : 1;
     style.push(`bit-width: ${clamp(Math.round(config.hspace / (total / lanes)), 14, 80)}`);
   }
-  for (const k of Object.keys(config)) if (!['bits', 'lanes', 'hflip', 'vflip', 'fontsize', 'fontfamily', 'fontweight', 'hspace'].includes(k)) warn(`"config.${k}" is not carried across.`);
+  // WaveDrom's vspace is the height of a lane at its default of 80; ours is the height of a field at its default of 46.
+  if (typeof config.vspace === 'number') style.push(`row-height: ${clamp(Math.round(config.vspace * 46 / 80), 28, 120)}`);
+  if (config.compact === true) style.push('lane-gap: 8');
+  for (const k of Object.keys(config)) if (!['bits', 'lanes', 'hflip', 'vflip', 'vspace', 'compact', 'fontsize', 'fontfamily', 'fontweight', 'hspace'].includes(k)) warn(`"config.${k}" is not carried across.`);
   if (style.length) head.push(`style: { ${style.join(', ')} }`);
 
   const yaml = [...head, 'fields:', ...out].join('\n') + '\n';

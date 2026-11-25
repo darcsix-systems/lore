@@ -1,6 +1,6 @@
 import { parseDocument } from 'yaml';
 import { TimelineError, fail, isObj, locate, oneOf, only, text } from '../timeline/spec.ts';
-import { DIRECTIONS, FILLS, NUMBERS, ORDERS, PALETTES, PALETTE_NAMES, PALETTE_SIZE, ROTATES, keyNames } from './vocab.ts';
+import { DIRECTIONS, FILLS, LANE_ORDERS, NUMBERS, ORDERS, PALETTES, PALETTE_NAMES, PALETTE_SIZE, ROTATES, keyNames } from './vocab.ts';
 import type { PaletteName } from './vocab.ts';
 import type { Paint } from '../timing/spec.ts';
 
@@ -34,6 +34,8 @@ export interface Style {
   fontWeight: number;
   bitWidth: number;
   rowHeight: number;
+  /** True when the author set `row-height`: every lane is then that tall. Otherwise a lane grows to fit a sideways name. */
+  rowFixed: boolean;
   laneGap: number;
   bitTicks: boolean;
   fill: (typeof FILLS)[number];
@@ -47,6 +49,7 @@ export interface Register {
   bits: number;
   lanes: number;
   direction: (typeof DIRECTIONS)[number];
+  laneOrder: (typeof LANE_ORDERS)[number];
   numbers: (typeof NUMBERS)[number];
   /** In order of bit position, lowest first, with the gaps filled by unnamed reserved fields. */
   fields: Field[];
@@ -189,6 +192,7 @@ function build(raw: unknown): Register {
     footer: raw.footer === undefined ? '' : text(raw.footer, 'footer', 160),
     bits, lanes,
     direction: raw.direction === undefined ? 'msb-left' : oneOf(raw.direction, DIRECTIONS, 'direction'),
+    laneOrder: raw['lane-order'] === undefined ? 'msb-top' : oneOf(raw['lane-order'], LANE_ORDERS, 'lane-order'),
     numbers: raw.numbers === undefined ? 'edges' : oneOf(raw.numbers, NUMBERS, 'numbers'),
     fields, style, types,
   };
@@ -209,7 +213,7 @@ function parseColors(v: unknown): Map<string, Paint> {
 }
 
 function parseStyle(v: unknown): Style {
-  const base: Style = { palette: 'pastel', lineWidth: 1.4, fontSize: 12, font: null, fontWeight: 500, bitWidth: 26, rowHeight: 46, laneGap: 22, bitTicks: true, fill: 'tint' };
+  const base: Style = { palette: 'pastel', lineWidth: 1.4, fontSize: 12, font: null, fontWeight: 500, bitWidth: 26, rowHeight: 46, rowFixed: false, laneGap: 22, bitTicks: true, fill: 'tint' };
   if (v === undefined) return base;
   if (!isObj(v)) throw fail('style must be a set of settings (palette, colors, line-width, ...).', 'style');
   only(v, keyNames('style'), 'style');
@@ -221,6 +225,7 @@ function parseStyle(v: unknown): Style {
     fontWeight: v['font-weight'] === undefined ? base.fontWeight : fontWeight(v['font-weight']),
     bitWidth: v['bit-width'] === undefined ? base.bitWidth : numberIn(v['bit-width'], 14, 80, 'style.bit-width'),
     rowHeight: v['row-height'] === undefined ? base.rowHeight : numberIn(v['row-height'], 28, 120, 'style.row-height'),
+    rowFixed: v['row-height'] !== undefined,
     laneGap: v['lane-gap'] === undefined ? base.laneGap : numberIn(v['lane-gap'], 8, 80, 'style.lane-gap'),
     bitTicks: v['bit-ticks'] === undefined ? base.bitTicks : flag(v['bit-ticks'], 'style.bit-ticks'),
     fill: v.fill === undefined ? base.fill : oneOf(v.fill, FILLS, 'style.fill'),
