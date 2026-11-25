@@ -44,3 +44,7 @@ The [user guide](docs/user-guide.md) covers the app: reading, editing, search, t
 - Let anyone restyle the PDF. It has one style, changed only by a commit to this repository.
 
 [PLAN.md](PLAN.md) has the full design and the reasons behind it.
+
+## Licence
+
+Lore is licensed under the Apache License 2.0 (the file `LICENSE`). It uses open-source packages under their own licences, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). To report a security problem, see [SECURITY.md](SECURITY.md); for how to take part, [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md).

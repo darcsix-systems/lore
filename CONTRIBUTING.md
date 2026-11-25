@@ -64,3 +64,7 @@ Windows 11 and macOS are untested. `spikes/phase0/fingerprint.mjs` exports the s
 ## Releasing
 
 Update [CHANGELOG.md](CHANGELOG.md), set `version` in `package.json`, run `npm test`, `npm run build && npm run e2e` and `lore check`, then tag the commit `vX.Y.Z`. People update with `git pull` and `./install.sh`.
+
+## Licence and conduct
+
+Lore is under the Apache License 2.0 (the file `LICENSE`), and a contribution is licensed under it too (section 5 of the licence). Everyone taking part is expected to follow the [code of conduct](CODE_OF_CONDUCT.md). To report a security problem, see [SECURITY.md](SECURITY.md), not an issue. After changing a dependency, run `node scripts/third-party.mjs` to update [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); a test checks it, and refuses a licence we have not accepted.

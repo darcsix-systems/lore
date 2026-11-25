@@ -1,6 +1,29 @@
 {
   "name": "lore",
   "version": "0.7.0",
+  "description": "Local-first viewer, editor and PDF exporter for Markdown, AsciiDoc and HTML docs, with timing, register, memory, block, state and logic diagrams.",
+  "license": "Apache-2.0",
+  "author": "darcsix-systems",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/darcsix-systems/lore.git"
+  },
+  "homepage": "https://github.com/darcsix-systems/lore#readme",
+  "bugs": {
+    "url": "https://github.com/darcsix-systems/lore/issues"
+  },
+  "keywords": [
+    "markdown",
+    "asciidoc",
+    "documentation",
+    "pdf",
+    "viewer",
+    "editor",
+    "timing-diagram",
+    "register-map",
+    "wavedrom",
+    "local-first"
+  ],
   "private": true,
   "type": "module",
   "engines": {
@@ -75,6 +98,7 @@
     "build:client": "vite build",
     "typecheck": "tsc -p .",
     "test": "vitest run",
-    "e2e": "node tests/e2e/smoke.mjs"
+    "e2e": "node tests/e2e/smoke.mjs",
+    "licenses": "node scripts/third-party.mjs --texts"
   }
 }

@@ -1,0 +1,11 @@
+Lore
+Copyright 2026 darcsix-systems
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It includes and links software from third parties, under their own licences.
+They are listed in THIRD_PARTY_NOTICES.md, and the full texts of their licences
+are collected by `npm run licenses` into THIRD_PARTY_LICENSES.txt, which is
+included in every release package. The PDF engine (a pinned build of Chromium's
+headless shell) and the Inter and JetBrains Mono fonts are downloaded or
+installed with their own licences; see THIRD_PARTY_NOTICES.md.

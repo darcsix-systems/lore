@@ -2,3 +2,6 @@ node_modules/
 .engine/
 out/
 dist/
+
+# Made by `npm run licenses` for a release package
+THIRD_PARTY_LICENSES.txt
