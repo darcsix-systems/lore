@@ -349,10 +349,10 @@ export function createApp(opts: AppOptions) {
       const { repo, rel } = splitPath(c, `/api/${diagram}/`);
       const format = c.req.query('format') ?? 'html';
       const scheme = c.req.query('scheme') ?? 'auto';
-      if (format !== 'html' && format !== 'svg') throw new ExportError('format must be html or svg', 400);
+      if (format !== 'html' && format !== 'svg' && format !== 'png') throw new ExportError('format must be html, svg or png', 400);
       if (scheme !== 'auto' && scheme !== 'light' && scheme !== 'dark') throw new ExportError('scheme must be auto, light or dark', 400);
-      const out = await exportTimeline(repo.root, rel, c.req.query('n'), format, scheme, repo.name, c.req.query('key'), diagram);
-      return new Response(out.text, { headers: {
+      const out = await exportTimeline(repo.root, rel, c.req.query('n'), format, scheme, repo.name, c.req.query('key'), diagram, Number(c.req.query('scale') ?? 2));
+      return new Response(out.bytes ? new Uint8Array(out.bytes) : out.text, { headers: {
         'Content-Type': out.contentType,
         'Content-Disposition': `attachment; filename="${out.filename}"`,
         'Cache-Control': 'no-store',

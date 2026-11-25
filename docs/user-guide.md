@@ -47,15 +47,15 @@ Names cannot start with a dot, contain characters such as `: * ? " < > | \`, use
 
 ## Timelines
 
-A `timeline` code block draws a bar chart of stages, milestones and margins of error, with a transparent background that suits dark themes. Hover one to save it as a standalone HTML or SVG file. [Timelines](timelines.md) has the format and the command line. For a whole document that uses them, with timing diagrams, block diagrams, tables, maths and code, see the [example specification](examples/ethernet-mac-spec.md).
+A `timeline` code block draws a bar chart of stages, milestones and margins of error, with a transparent background that suits dark themes. Hover one to save it as a standalone HTML, SVG or PNG file. [Timelines](timelines.md) has the format and the command line. For a whole document that uses them, with timing diagrams, block diagrams, tables, maths and code, see the [example specification](examples/ethernet-mac-spec.md).
 
 ## Timing diagrams
 
-A `timing` code block draws signals over time: clocks, bits, buses, and the arrows, measures and shaded regions that explain them. It has a soft pastel palette for dark themes, which deepens on light themes and in PDFs, and it can be restyled. Hover one to save it as a standalone HTML or SVG file. [Timing diagrams](timing.md) has the format, and [`lore import-wavedrom`](timing.md#importing-a-wavedrom-diagram) turns a WaveDrom diagram into one.
+A `timing` code block draws signals over time: clocks, bits, buses, and the arrows, measures and shaded regions that explain them. It has a soft pastel palette for dark themes, which deepens on light themes and in PDFs, and it can be restyled. Hover one to save it as a standalone HTML, SVG or PNG file. [Timing diagrams](timing.md) has the format, and [`lore import-wavedrom`](timing.md#importing-a-wavedrom-diagram) turns a WaveDrom diagram into one.
 
 ## Register diagrams
 
-A `register` code block draws the fields of a register: their widths, names, access, reset values and bit numbers, in lanes if the register is wide. It uses the same pastel palette and style settings as timing diagrams. Hover one to save it as a standalone HTML or SVG file. [Register diagrams](register.md) has the format, and [`lore import-bitfield`](register.md#importing-a-wavedrom-register-diagram) turns a WaveDrom register diagram into one.
+A `register` code block draws the fields of a register: their widths, names, access, reset values and bit numbers, in lanes if the register is wide. It uses the same pastel palette and style settings as timing diagrams. Hover one to save it as a standalone HTML, SVG or PNG file. [Register diagrams](register.md) has the format, and [`lore import-bitfield`](register.md#importing-a-wavedrom-register-diagram) turns a WaveDrom register diagram into one.
 
 ## Memory maps
 

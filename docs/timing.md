@@ -162,7 +162,7 @@ The background is always transparent. In the app, text and grid lines follow you
 
 ## Saving a diagram as a file
 
-In the app, hover a diagram and use the strip above it: **HTML** or **SVG**, and which colour scheme the file is for. If the file changed after the page was drawn, the app refuses and asks you to reload. From the command line:
+In the app, hover a diagram and use the strip above it: **HTML**, **SVG** or **PNG**, and which colour scheme the file is for. If the file changed after the page was drawn, the app refuses and asks you to reload. From the command line:
 
 ```sh
 lore export spec.md --list-timings                 # number, id and title of each
@@ -172,6 +172,8 @@ lore export spec.md --timing 3 --scheme dark
 ```
 
 The rules are the same as for [timelines](timelines.md#saving-a-timeline-as-a-file). The files need nothing else: no script, no network, no web fonts. An SVG has its colours written out with no CSS variables, so vector editors and converters can open it, and it stays within its natural size.
+
+**PNG.** `--format png` (or a name ending `.png`) saves a picture: transparent, at twice the size (`--scale 1` to `4`), made by the same engine that prints PDFs, so the engine must be installed (`lore doctor` says). With no scheme chosen the colours are the light ones; pass `--scheme dark` for a picture to put on a dark page. An SVG is sharper wherever it is accepted; a PNG is for slides, chat and wikis that do not take SVG.
 
 ## Importing a WaveDrom diagram
 

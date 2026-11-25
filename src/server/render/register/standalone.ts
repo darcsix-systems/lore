@@ -45,7 +45,7 @@ body .register{margin:0}</style></head>
 }
 
 /** A safe file name for a diagram: letters, digits and hyphens. */
-export function registerFileName(base: string, label: string, format: RegisterFormat): string {
+export function registerFileName(base: string, label: string, format: string): string {
   const clean = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
   return `${[clean(base), clean(label)].filter(Boolean).join('-') || 'register'}.${format}`;
 }

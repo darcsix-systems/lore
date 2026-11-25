@@ -81,12 +81,15 @@ A PDF has one official style: it keeps colours and layout, and ignores line widt
 
 ## Saving a diagram as a file
 
-Hover a memory map in the viewer to save it as standalone HTML or SVG, as for any diagram. From the command line:
+Hover a memory map in the viewer to save it as standalone HTML, SVG or PNG, as for any diagram. From the command line:
 
 ```
 lore export spec.md --list-memories
 lore export spec.md --memory soc -o soc.svg
+lore export spec.md --memory soc -o soc.png --scheme dark --scale 3
 ```
+
+A PNG is a transparent picture, made by the same engine that prints PDFs (the engine must be installed: `lore doctor` says). With no scheme chosen the colours are the light ones. An SVG is sharper wherever it is accepted.
 
 ## Mistakes
 

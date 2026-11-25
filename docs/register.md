@@ -102,7 +102,7 @@ The background is always transparent. In a PDF, the diagram is drawn in the offi
 
 ## Saving a diagram as a file
 
-In the app, hover a register and use the strip above it: **HTML** or **SVG**, and which colour scheme the file is for. From the command line:
+In the app, hover a register and use the strip above it: **HTML**, **SVG** or **PNG**, and which colour scheme the file is for. From the command line:
 
 ```sh
 lore export spec.md --list-registers                 # number, id and title of each
@@ -111,6 +111,8 @@ lore export spec.md --register mac-ctrl -o mac.html  # by id
 ```
 
 The rules are the same as for [timelines](timelines.md#saving-a-timeline-as-a-file) and [timing diagrams](timing.md#saving-a-diagram-as-a-file): no script, no network, no web fonts, a transparent background, and an SVG with its colours written out so that vector editors and converters can open it.
+
+**PNG.** `--format png` (or a name ending `.png`) saves a picture: transparent, at twice the size (`--scale 1` to `4`), made by the same engine that prints PDFs, so the engine must be installed (`lore doctor` says). With no scheme chosen the colours are the light ones; pass `--scheme dark` for a picture to put on a dark page. An SVG is sharper wherever it is accepted; a PNG is for slides, chat and wikis that do not take SVG.
 
 ## Importing a WaveDrom register diagram
 

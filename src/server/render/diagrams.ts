@@ -17,6 +17,8 @@ import type { RenderContext, TimelineEntry } from './types.ts';
 export type DiagramKind = 'timeline' | 'timing' | 'register' | 'regmap' | 'memory';
 export type Scheme = 'auto' | 'light' | 'dark';
 export type FileFormat = 'html' | 'svg';
+/** What a person can save: the two files the diagram makes, or a picture of it. */
+export type ExportFormat = FileFormat | 'png';
 
 export type Block = { ok: true; element: Element; warnings: string[] } | { ok: false; error: TimelineError };
 
@@ -36,7 +38,9 @@ export interface DiagramDef {
   draw(source: string, nth: number, entries: TimelineEntry[] | undefined, print: boolean): Block;
   /** Absent for a kind that is not a picture (a register map is a table), which cannot be saved as a file. */
   standalone?(source: string, format: FileFormat, opts: { scheme?: Scheme }): { text: string; contentType: string };
-  fileName?(base: string, label: string, format: FileFormat): string;
+  fileName?(base: string, label: string, format: ExportFormat): string;
+  /** The element of the standalone page that is the diagram, for a PNG. */
+  selector?: string;
 }
 
 export const DIAGRAMS: readonly DiagramDef[] = [
@@ -44,22 +48,22 @@ export const DIAGRAMS: readonly DiagramDef[] = [
     kind: 'timeline', lang: 'timeline', noun: 'timeline', nouns: 'Timelines', errorTitle: 'Timeline', failedClass: 'timeline-failed',
     entries: ctx => ctx.timelines, setEntries: (ctx, list) => { ctx.timelines = list; },
     draw: (source, nth, entries) => drawTimeline(source, nth, entries),
-    standalone: standaloneTimeline, fileName: timelineFileName,
+    standalone: standaloneTimeline, fileName: timelineFileName, selector: '.timeline',
   },
   {
     kind: 'timing', lang: 'timing', noun: 'timing diagram', nouns: 'Timing diagrams', errorTitle: 'Timing diagram', failedClass: 'timing-failed',
     entries: ctx => ctx.timings, setEntries: (ctx, list) => { ctx.timings = list; },
-    draw: drawTimingBlock, standalone: standaloneTiming, fileName: timingFileName,
+    draw: drawTimingBlock, standalone: standaloneTiming, fileName: timingFileName, selector: '.timing',
   },
   {
     kind: 'register', lang: 'register', noun: 'register diagram', nouns: 'Register diagrams', errorTitle: 'Register diagram', failedClass: 'register-failed',
     entries: ctx => ctx.registers, setEntries: (ctx, list) => { ctx.registers = list; },
-    draw: drawRegisterBlock, standalone: standaloneRegister, fileName: registerFileName,
+    draw: drawRegisterBlock, standalone: standaloneRegister, fileName: registerFileName, selector: '.register',
   },
   {
     kind: 'memory', lang: 'memory', noun: 'memory map', nouns: 'Memory maps', errorTitle: 'Memory map', failedClass: 'memory-failed',
     entries: ctx => ctx.memories, setEntries: (ctx, list) => { ctx.memories = list; },
-    draw: drawMemoryBlock, standalone: standaloneMemory, fileName: memoryFileName,
+    draw: drawMemoryBlock, standalone: standaloneMemory, fileName: memoryFileName, selector: '.memory',
   },
   {
     kind: 'regmap', lang: 'regmap', noun: 'register map', nouns: 'Register maps', errorTitle: 'Register map', failedClass: 'regmap-failed',

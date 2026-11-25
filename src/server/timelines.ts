@@ -4,10 +4,11 @@ import { MAX_DOC_BYTES, docKind } from './kinds.ts';
 import { PathError, resolveSafe } from './paths.ts';
 import { newContext, renderDocument } from './render/index.ts';
 import type { TimelineEntry } from './render/types.ts';
-import { diagramOf, type DiagramKind, type Scheme } from './render/diagrams.ts';
+import { diagramOf, type DiagramKind, type ExportFormat, type Scheme } from './render/diagrams.ts';
+import { renderPng } from './pdf/png.ts';
 
 export type { DiagramKind } from './render/diagrams.ts';
-type TimelineFormat = 'html' | 'svg';
+type TimelineFormat = ExportFormat;
 
 /** A request the person can fix. `status` is the HTTP status the API uses. */
 export class ExportError extends Error {
@@ -74,17 +75,18 @@ export function pickTimeline(timelines: TimelineInfo[], selector?: string, diagr
  */
 export function chooseTimelineFormat(output: string | undefined, format: string | undefined, diagram: DiagramKind = 'timeline'): TimelineFormat {
   const ext = output ? path.extname(output).toLowerCase() : '';
-  if (output && !['.html', '.htm', '.svg'].includes(ext)) throw new ExportError(`A ${NOUN[diagram]} is saved as .html, .htm or .svg: end the -o name with one of them.`, 400);
-  if (format !== undefined && format !== 'html' && format !== 'svg') throw new ExportError('--format must be html or svg.', 400);
-  const chosen: TimelineFormat = (format as TimelineFormat | undefined) ?? (ext === '.svg' ? 'svg' : 'html');
-  if (output && (ext === '.svg') !== (chosen === 'svg')) throw new ExportError(`--format ${chosen} does not match the name ${path.basename(output)}.`, 400);
+  if (output && !['.html', '.htm', '.svg', '.png'].includes(ext)) throw new ExportError(`A ${NOUN[diagram]} is saved as .html, .htm, .svg or .png: end the -o name with one of them.`, 400);
+  if (format !== undefined && format !== 'html' && format !== 'svg' && format !== 'png') throw new ExportError('--format must be html, svg or png.', 400);
+  const chosen: TimelineFormat = (format as TimelineFormat | undefined) ?? (ext === '.svg' ? 'svg' : ext === '.png' ? 'png' : 'html');
+  if (output && (ext === '.htm' ? 'html' : ext.slice(1)) !== chosen) throw new ExportError(`--format ${chosen} does not match the name ${path.basename(output)}.`, 400);
   return chosen;
 }
 
-export interface TimelineExport { text: string; filename: string; contentType: string }
+/** A page or SVG file is `text`; a PNG is `bytes`. */
+export interface TimelineExport { text: string; bytes?: Uint8Array; filename: string; contentType: string }
 
 /** Exports one timeline of a document as a standalone HTML page or SVG image. */
-export async function exportTimeline(root: string, relPath: string, selector: string | undefined, format: TimelineFormat, scheme: Scheme = 'auto', repoId = 'export', key?: string, diagram: DiagramKind = 'timeline'): Promise<TimelineExport> {
+export async function exportTimeline(root: string, relPath: string, selector: string | undefined, format: TimelineFormat, scheme: Scheme = 'auto', repoId = 'export', key?: string, diagram: DiagramKind = 'timeline', scale = 2): Promise<TimelineExport> {
   const { rel, timelines } = await listTimelines(root, relPath, repoId, diagram);
   // The app names a timeline by its place in the page it drew. If the file has changed since, that place may hold another
   // one, or none: say so before anything about the selection, which would be misleading about a document that moved on.
@@ -94,9 +96,15 @@ export async function exportTimeline(root: string, relPath: string, selector: st
   if (key !== undefined && key !== t.key) throw stale();
   const def = diagramOf(diagram);
   if (!def.standalone || !def.fileName) throw new ExportError(`A ${def.noun} cannot be saved as a file.`, 400);
-  const file = def.standalone(t.source, format, { scheme });
+  // A PNG is a picture of the page a person would get as HTML. `auto` has no page to follow, so it is the light colours.
+  const file = def.standalone(t.source, format === 'png' ? 'html' : format, { scheme: format === 'png' && scheme === 'auto' ? 'light' : scheme });
+  let bytes: Uint8Array | undefined;
+  if (format === 'png') {
+    try { bytes = await renderPng(file.text, def.selector!, scale); }
+    catch (e) { throw e instanceof ExportError || (e as { status?: number }).status ? e : new ExportError(`The picture could not be made: ${(e as Error).message}`, 422); }
+  }
   const base = path.posix.basename(rel).replace(/\.[^.]+$/, '');
   // Named by its id when that picks it out of the document, otherwise by its number.
   const unique = t.id !== '' && timelines.filter(x => x.id === t.id).length === 1;
-  return { text: file.text, contentType: file.contentType, filename: def.fileName(base, unique ? t.id : timelines.length > 1 ? String(t.number) : '', format) };
+  return { text: bytes ? '' : file.text, bytes, contentType: bytes ? 'image/png' : file.contentType, filename: def.fileName(base, unique ? t.id : timelines.length > 1 ? String(t.number) : '', format) };
 }

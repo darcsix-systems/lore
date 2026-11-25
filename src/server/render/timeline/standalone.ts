@@ -50,7 +50,7 @@ body .timeline{margin:0}</style></head>
 }
 
 /** A safe file name for a timeline: letters, digits and hyphens. */
-export function timelineFileName(base: string, label: string, format: TimelineFormat): string {
+export function timelineFileName(base: string, label: string, format: string): string {
   const clean = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
   return `${[clean(base), clean(label)].filter(Boolean).join('-') || 'timeline'}.${format}`;
 }

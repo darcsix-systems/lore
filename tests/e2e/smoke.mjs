@@ -301,7 +301,7 @@ try {
   check('its text takes the colour of the document text, so it follows the theme',
     await shadow(r => getComputedStyle(r.querySelector('.tl-title')).fill === getComputedStyle(r.querySelector('p')).color));
   check('it shows its phases, milestone and uncertainty', await shadow(r => r.querySelectorAll('.tl-seg').length >= 2 && !!r.querySelector('.tl-ms') && !!r.querySelector('.tl-hatch') && !!r.querySelector('.tl-today')));
-  check('the export strip is offered over it', await shadow(r => [...r.querySelectorAll('.timeline-tools button')].map(b => b.textContent).join() === 'HTML,SVG' && !!r.querySelector('.timeline-tools select')));
+  check('the export strip is offered over it', await shadow(r => [...r.querySelectorAll('.timeline-tools button')].map(b => b.textContent).join() === 'HTML,SVG,PNG' && !!r.querySelector('.timeline-tools select')));
   await shot('timeline');
   const fileNamed = async (name, ms = 10000) => {
     for (const t = Date.now(); Date.now() - t < ms;) {
@@ -341,7 +341,7 @@ try {
   check('it shows the waves, a bus label and an arrow', await shadow(r => r.querySelectorAll('.tm-wave').length === 3 && r.querySelector('.tm-bus-text')?.textContent === '0x40' && !!r.querySelector('.tm-head')));
   check('its text takes the colour of the document text, and a typed signal the pastel colour', await shadow(r => getComputedStyle(r.querySelector('.tm-name')).fill === getComputedStyle(r.querySelector('p')).color
     && getComputedStyle(r.querySelector('.tm-sig.tm-c0')).color === 'rgb(143, 199, 242)'));
-  check('the export strip is offered over it', await shadow(r => [...r.querySelectorAll('.timing .timeline-tools button')].map(b => b.textContent).join() === 'HTML,SVG'));
+  check('the export strip is offered over it', await shadow(r => [...r.querySelectorAll('.timing .timeline-tools button')].map(b => b.textContent).join() === 'HTML,SVG,PNG'));
   await page.hover('.doc-host');
   await page.evaluate(() => { document.querySelector('.doc-host').shadowRoot.querySelector('.timing').scrollIntoView({ block: 'center' }); });
   { const box = await page.evaluate(() => { const r = document.querySelector('.doc-host').shadowRoot.querySelector('.timing svg').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
@@ -375,7 +375,7 @@ try {
   check('its text takes the colour of the document text, and a typed field the pastel colour', await shadow(r => getComputedStyle(r.querySelector('.rg-name')).fill === getComputedStyle(r.querySelector('p')).color
     && getComputedStyle(r.querySelector('.rg-field.tm-c0')).color === 'rgb(143, 199, 242)'));
   await shot('register');
-  check('the export strip is offered over it', await shadow(r => [...r.querySelectorAll('.register .timeline-tools button')].map(b => b.textContent).join() === 'HTML,SVG'));
+  check('the export strip is offered over it', await shadow(r => [...r.querySelectorAll('.register .timeline-tools button')].map(b => b.textContent).join() === 'HTML,SVG,PNG'));
   await page.evaluate(() => { document.querySelector('.doc-host').shadowRoot.querySelector('.register').scrollIntoView({ block: 'center' }); });
   { const box = await page.evaluate(() => { const r = document.querySelector('.doc-host').shadowRoot.querySelector('.register svg').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
     await page.mouse.move(box.x, box.y); await new Promise(r => setTimeout(r, 400));
@@ -387,6 +387,9 @@ try {
   const rgSvg = await fileNamed('reg.svg');
   check('a register diagram is saved as SVG with its colours written out for the chosen scheme, and no strip',
     rgSvg !== null && rgSvg.startsWith('<?xml') && rgSvg.includes('.tm-c0{color:#8fc7f2}') && !rgSvg.includes('var(') && !rgSvg.includes('prefers-color-scheme') && !rgSvg.includes('timeline-tools'));
+  await pressRegister('PNG', 'dark');
+  { const png = await (async () => { for (const t = Date.now(); Date.now() - t < 15000;) { try { const b = readFileSync(path.join(dl, 'reg.png')); if (b.length > 200) return b; } catch { /* not yet */ } await new Promise(r => setTimeout(r, 200)); } return null; })();
+    check('a register diagram is saved as a PNG with an alpha channel', png !== null && png.subarray(1, 4).toString() === 'PNG' && png[25] === 6); }
   await cdp.detach();
   await page.goto(`${origin}/view/sample-docs/reg-broken.md`, { waitUntil: 'networkidle2' });
   await page.waitForSelector('.doc-host');
@@ -395,7 +398,7 @@ try {
   await page.waitForSelector('.doc-host');
   check('a memory map is drawn as an SVG, with its regions, the gap between them, and no painted background',
     await shadow(r => { const t = r.querySelector('.memory[data-memory="0"] svg.mm'); return !!t && t.querySelectorAll('.mm-region').length === 2 && !!t.querySelector('.mm-gap') && !t.querySelector('script, foreignObject') && !r.querySelector('.memory').style.background; }));
-  check('the export strip is offered over a memory map', await shadow(r => [...r.querySelectorAll('.memory .timeline-tools button')].map(b => b.textContent).join() === 'HTML,SVG'));
+  check('the export strip is offered over a memory map', await shadow(r => [...r.querySelectorAll('.memory .timeline-tools button')].map(b => b.textContent).join() === 'HTML,SVG,PNG'));
   await shot('memory');
   await page.goto(`${origin}/view/sample-docs/regmap.md`, { waitUntil: 'networkidle2' });
   await page.waitForSelector('.doc-host');

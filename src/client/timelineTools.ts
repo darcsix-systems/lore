@@ -1,4 +1,4 @@
-export type TimelineFormat = 'html' | 'svg';
+export type TimelineFormat = 'html' | 'svg' | 'png';
 export type TimelineScheme = 'auto' | 'light' | 'dark';
 export type DiagramKind = 'timeline' | 'timing' | 'register' | 'memory';
 /** `key` identifies the diagram's text as drawn, so the server can refuse if the file has changed since. */
@@ -43,9 +43,10 @@ export function addTimelineTools(root: ShadowRoot, run: () => ExportTimeline | u
     scheme.addEventListener('change', () => rememberScheme(scheme.value as TimelineScheme));
     bar.append(scheme);
 
-    for (const [format, text, hint] of [['html', 'HTML', 'Save as a web page'], ['svg', 'SVG', 'Save as an image']] as const) {
+    for (const [format, text, hint] of [['html', 'HTML', 'Save as a web page'], ['svg', 'SVG', 'Save as an image'], ['png', 'PNG', 'Save as a picture']] as const) {
       const b = document.createElement('button');
-      b.type = 'button'; b.textContent = text; b.title = `${hint} that needs nothing else, with a transparent background`;
+      b.type = 'button'; b.textContent = text;
+      b.title = format === 'png' ? 'Save as a PNG picture with a transparent background, at twice the size. Uses the PDF engine; for a file to place in a page, SVG is sharper.' : `${hint} that needs nothing else, with a transparent background`;
       b.addEventListener('click', () => run()?.(index + 1, format, scheme.value as TimelineScheme, key, k.kind));
       bar.append(b);
     }
