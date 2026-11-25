@@ -1,5 +1,6 @@
 // `lore export <file> [-o out.pdf] [--strict]`: the same exporter the app's PDF button uses.
 // `lore export <file> --timeline <id|n> [-o out.html|out.svg]`: one timeline diagram as a standalone file.
+// `lore export <file> --timing <id|n> [-o out.html|out.svg]`: the same for a timing diagram.
 import { mkdir, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,17 +13,21 @@ import type { Scheme } from './render/timeline/standalone.ts';
 
 const USAGE = `usage: lore export <file> [-o out.pdf] [--strict]
        lore export <file> --timeline <id|number> [--format html|svg] [--scheme auto|light|dark] [-o out.html|out.svg]
-       lore export <file> --list-timelines`;
+       lore export <file> --timing <id|number> [--format html|svg] [--scheme auto|light|dark] [-o out.html|out.svg]
+       lore export <file> --list-timelines
+       lore export <file> --list-timings`;
 
 async function main(argv: string[]) {
   let input: string | undefined, output: string | undefined, strict = false;
-  let timeline: string | undefined, list = false, format: string | undefined, scheme: string | undefined;
+  let timeline: string | undefined, timing: string | undefined, list = false, listTimings = false, format: string | undefined, scheme: string | undefined;
   const value = (flag: string, i: number) => { const v = argv[i]; if (!v) throw new PdfError(`${flag} needs a value`, 400); return v; };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
     if (a === '--strict') strict = true;
     else if (a === '--timeline') timeline = value(a, ++i);
+    else if (a === '--timing') timing = value(a, ++i);
     else if (a === '--list-timelines') list = true;
+    else if (a === '--list-timings') listTimings = true;
     else if (a === '--format') format = value(a, ++i);
     else if (a === '--scheme') scheme = value(a, ++i);
     else if (a === '-o' || a === '--output') { output = argv[++i]; if (!output) throw new PdfError('-o needs a file name', 400); }
@@ -40,17 +45,19 @@ async function main(argv: string[]) {
   if (!repo) throw new PdfError(`${input} is not in a folder that can be opened`, 400);
   const rel = path.relative(repo.root, file).split(path.sep).join('/');
 
-  if (timeline !== undefined || list) {
+  if (timeline !== undefined || timing !== undefined || list || listTimings) {
     if (strict) throw new PdfError('--strict is for PDFs', 400);
-    if (list) {
-      const { timelines } = await listTimelines(repo.root, rel, repo.name);
-      if (!timelines.length) console.log('no timelines');
+    if ((timeline !== undefined || list) && (timing !== undefined || listTimings)) throw new PdfError('Ask for timelines or for timing diagrams, not both at once', 400);
+    const diagram = timing !== undefined || listTimings ? 'timing' : 'timeline';
+    if (list || listTimings) {
+      const { timelines } = await listTimelines(repo.root, rel, repo.name, diagram);
+      if (!timelines.length) console.log(diagram === 'timing' ? 'no timing diagrams' : 'no timelines');
       for (const t of timelines) console.log(`${t.number}\t${t.id || '-'}\t${t.title || '-'}${t.error ? `\t(mistake: ${t.error})` : ''}`);
       return;
     }
-    const fmt = chooseTimelineFormat(output, format);
+    const fmt = chooseTimelineFormat(output, format, diagram);
     if (scheme !== undefined && scheme !== 'auto' && scheme !== 'light' && scheme !== 'dark') throw new PdfError('--scheme must be auto, light or dark', 400);
-    const out = await exportTimeline(repo.root, rel, timeline, fmt, (scheme ?? 'auto') as Scheme, repo.name);
+    const out = await exportTimeline(repo.root, rel, diagram === 'timing' ? timing : timeline, fmt, (scheme ?? 'auto') as Scheme, repo.name, undefined, diagram);
     const target = path.resolve(output ?? out.filename);
     await mkdir(path.dirname(target), { recursive: true });
     await writeFile(target, out.text);
@@ -58,7 +65,7 @@ async function main(argv: string[]) {
     console.log(target);
     return;
   }
-  if (format !== undefined || scheme !== undefined) throw new PdfError('--format and --scheme are for timelines (with --timeline)', 400);
+  if (format !== undefined || scheme !== undefined) throw new PdfError('--format and --scheme are for timelines and timing diagrams (with --timeline or --timing)', 400);
 
   const team = await loadPdfTeam(process.env.LORE_TEAM_FILE ?? fileURLToPath(new URL('../../config/team.yaml', import.meta.url)));
 

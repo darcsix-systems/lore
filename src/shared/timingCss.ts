@@ -5,6 +5,7 @@
  * The rules read `--tm-text`, `--tm-muted` and `--tm-grid` for the surroundings, and `--tm-c0` to `--tm-c7` for the palette.
  */
 import { PALETTE_SIZE, TIMING_PALETTES } from './timing/vocab.ts';
+import { resolveCssVars } from './timelineCss.ts';
 import type { PaletteName } from './timing/vocab.ts';
 
 export { TIMING_PALETTES } from './timing/vocab.ts';
@@ -72,4 +73,20 @@ export function timingVars(palette: PaletteName, scheme: Scheme): string {
   const light = `.timing{${LIGHT};${paletteVars(palette, 'light')}}`;
   const dark = `.timing{${DARK};${paletteVars(palette, 'dark')}}`;
   return scheme === 'light' ? light : scheme === 'dark' ? dark : `${light}\n@media (prefers-color-scheme:dark){${dark}}`;
+}
+
+const varsOf = (list: string) => new Map(list.split(';').map(d => d.split(':') as [string, string]));
+
+/**
+ * The style sheet with every `var(--tm-*)` replaced by its value for one palette and scheme. An SVG file read by something
+ * other than a browser (a vector editor, a converter, a wiki) does not know custom properties, so the file carries none.
+ */
+export function timingCssFor(palette: PaletteName, scheme: 'light' | 'dark'): string {
+  return resolveCssVars(TIMING_CSS, varsOf(`${scheme === 'light' ? LIGHT : DARK};${paletteVars(palette, scheme)}`));
+}
+
+/** Only the rules whose text differs between the schemes: what a `prefers-color-scheme: dark` block has to say. */
+export function timingDarkOverrides(palette: PaletteName): string {
+  const light = new Set(timingCssFor(palette, 'light').split('\n'));
+  return timingCssFor(palette, 'dark').split('\n').filter(rule => !light.has(rule)).join('\n');
 }

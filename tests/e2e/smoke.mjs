@@ -327,7 +327,6 @@ try {
   await page.waitForSelector('.doc-host');
   check('a mistake in a timeline is shown above its source, with no export strip', await shadow(r => /Timeline error: Unknown key "phasez"/.test(r.querySelector('.diagram-error')?.textContent ?? '') && !r.querySelector('.timeline-tools') && !!r.querySelector('.timeline-failed pre')));
   check('exporting left the docs repo as it was (timelines)', execFileSync('git', ['-C', repo, 'status', '--porcelain']).toString().trim() === '');
-  await cdp.detach();
 
   // Timing diagrams: drawn in the page, with the palette for the theme and no painted background.
   await page.goto(`${origin}/view/sample-docs/apb.md`, { waitUntil: 'networkidle2' });
@@ -337,7 +336,27 @@ try {
   check('it shows the waves, a bus label and an arrow', await shadow(r => r.querySelectorAll('.tm-wave').length === 3 && r.querySelector('.tm-bus-text')?.textContent === '0x40' && !!r.querySelector('.tm-head')));
   check('its text takes the colour of the document text, and a typed signal the pastel colour', await shadow(r => getComputedStyle(r.querySelector('.tm-name')).fill === getComputedStyle(r.querySelector('p')).color
     && getComputedStyle(r.querySelector('.tm-sig.tm-c0')).color === 'rgb(143, 199, 242)'));
+  check('the export strip is offered over it', await shadow(r => [...r.querySelectorAll('.timing .timeline-tools button')].map(b => b.textContent).join() === 'HTML,SVG'));
   await shot('timing');
+  const pressTiming = (label, scheme) => page.evaluate(`(() => { const r = document.querySelector('.doc-host').shadowRoot;
+    const s = r.querySelector('.timing .timeline-tools select'); s.value = ${JSON.stringify(scheme)}; s.dispatchEvent(new Event('change'));
+    [...r.querySelectorAll('.timing .timeline-tools button')].find(b => b.textContent === ${JSON.stringify(label)}).click(); })()`);
+  await pressTiming('SVG', 'dark');
+  const tmSvg = await fileNamed('apb.svg');
+  check('a timing diagram is saved as SVG with its colours written out for the chosen scheme, and no strip',
+    tmSvg !== null && tmSvg.startsWith('<?xml') && tmSvg.includes('.tm-c0{color:#8fc7f2}') && !tmSvg.includes('var(') && !tmSvg.includes('prefers-color-scheme') && !tmSvg.includes('timeline-tools'));
+  if (tmSvg !== null) {
+    const page3 = await browser.newPage();
+    await page3.setContent(`<body style="margin:0;background:#123456"><img id="i" src="data:image/svg+xml;base64,${Buffer.from(tmSvg).toString('base64')}">`);
+    await page3.waitForFunction(() => document.getElementById('i').complete);
+    check('the saved timing SVG loads as an image', await page3.evaluate(() => document.getElementById('i').naturalWidth > 100));
+    await page3.close();
+  }
+  await pressTiming('HTML', 'light');
+  const tmHtml = await fileNamed('apb.html');
+  check('a timing diagram is saved as a page that needs nothing else', tmHtml !== null && tmHtml.startsWith('<!doctype html>') && tmHtml.includes('--tm-c0:#2f78b5') && !/<script|<link|https?:\/\/(?!www\.w3\.org)/.test(tmHtml));
+  check('exporting left the docs repo as it was (timing diagrams)', !execFileSync('git', ['-C', repo, 'status', '--porcelain']).toString().split(String.fromCharCode(10)).some(l => /^( M|M |D | D)/.test(l)));
+  await cdp.detach();
   await page.goto(`${origin}/view/sample-docs/apb-broken.md`, { waitUntil: 'networkidle2' });
   await page.waitForSelector('.doc-host');
   check('a mistake in a timing diagram is shown above its source', await shadow(r => /Timing diagram error: .*"q"/.test(r.querySelector('.diagram-error')?.textContent ?? '') && !!r.querySelector('.timing-failed pre')));

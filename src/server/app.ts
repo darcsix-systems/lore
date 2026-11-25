@@ -343,19 +343,21 @@ export function createApp(opts: AppOptions) {
   });
 
   // ---- Timeline export: one timeline of a document as a standalone HTML page or SVG. Reads only; the file goes to the browser. ----
-  app.post('/api/timeline/*', async c => {
-    const { repo, rel } = splitPath(c, '/api/timeline/');
-    const format = c.req.query('format') ?? 'html';
-    const scheme = c.req.query('scheme') ?? 'auto';
-    if (format !== 'html' && format !== 'svg') throw new ExportError('format must be html or svg', 400);
-    if (scheme !== 'auto' && scheme !== 'light' && scheme !== 'dark') throw new ExportError('scheme must be auto, light or dark', 400);
-    const out = await exportTimeline(repo.root, rel, c.req.query('n'), format, scheme, repo.name, c.req.query('key'));
-    return new Response(out.text, { headers: {
-      'Content-Type': out.contentType,
-      'Content-Disposition': `attachment; filename="${out.filename}"`,
-      'Cache-Control': 'no-store',
-    } });
-  });
+  for (const diagram of ['timeline', 'timing'] as const) {
+    app.post(`/api/${diagram}/*`, async c => {
+      const { repo, rel } = splitPath(c, `/api/${diagram}/`);
+      const format = c.req.query('format') ?? 'html';
+      const scheme = c.req.query('scheme') ?? 'auto';
+      if (format !== 'html' && format !== 'svg') throw new ExportError('format must be html or svg', 400);
+      if (scheme !== 'auto' && scheme !== 'light' && scheme !== 'dark') throw new ExportError('scheme must be auto, light or dark', 400);
+      const out = await exportTimeline(repo.root, rel, c.req.query('n'), format, scheme, repo.name, c.req.query('key'), diagram);
+      return new Response(out.text, { headers: {
+        'Content-Type': out.contentType,
+        'Content-Disposition': `attachment; filename="${out.filename}"`,
+        'Cache-Control': 'no-store',
+      } });
+    });
+  }
 
   // Images and PDFs referenced from documents. Nothing else is served.
   app.get('/api/asset/*', async c => {

@@ -226,11 +226,11 @@ export function App() {
     finally { setExporting(false); }
   }, [repoId, loc.path, exporting, editing, fail]);
 
-  const saveTimeline = useCallback(async (number: number, format: 'html' | 'svg', scheme: 'auto' | 'light' | 'dark', key: string) => {
+  const saveTimeline = useCallback(async (number: number, format: 'html' | 'svg', scheme: 'auto' | 'light' | 'dark', key: string, kind: 'timeline' | 'timing') => {
     if (!repoId || !loc.path) return;
     setError(null);
     try {
-      const r = await exportTimelineFile(repoId, loc.path, number, format, scheme, key);
+      const r = await exportTimelineFile(repoId, loc.path, number, format, scheme, key, kind);
       const a = document.createElement('a');
       a.href = URL.createObjectURL(r.blob); a.download = r.filename;
       document.body.append(a); a.click(); a.remove();
@@ -317,7 +317,7 @@ export function App() {
           {doc && doc.kind !== 'html' && !editing && (
             <div className="page">
               {doc.blocked.length > 0 && <div className="notice info">{doc.blocked.length} remote {doc.blocked.length === 1 ? 'image was' : 'images were'} not loaded.</div>}
-              <DocView doc={doc} hash={loc.hash} onNavigate={navigate} onAnchor={onAnchor} onActiveHeading={setActive} customCss={shown?.customCss ?? ''} themeKey={themeKey} onExportTimeline={(n, f, s, k) => void saveTimeline(n, f, s, k)} />
+              <DocView doc={doc} hash={loc.hash} onNavigate={navigate} onAnchor={onAnchor} onActiveHeading={setActive} customCss={shown?.customCss ?? ''} themeKey={themeKey} onExportTimeline={(n, f, s, k, d) => void saveTimeline(n, f, s, k, d)} />
             </div>
           )}
           {!doc && !error && loc.path && <p className="empty pad">Loading…</p>}

@@ -59,10 +59,10 @@ export async function exportPdf(repo: string, path: string): Promise<PdfResult> 
   return { blob: await res.blob(), filename, status: res.headers.get('X-Lore-Status') === 'draft' ? 'draft' : 'clean', warnings };
 }
 
-/** Asks the server for one timeline of a document as a standalone file. `number` counts from 1. */
-export async function exportTimelineFile(repo: string, path: string, number: number, format: 'html' | 'svg', scheme: 'auto' | 'light' | 'dark', key: string): Promise<{ blob: Blob; filename: string }> {
-  const res = await ok(await call(`/api/timeline/${encodeURIComponent(repo)}/${enc(path)}?n=${number}&key=${encodeURIComponent(key)}&format=${format}&scheme=${scheme}`, { method: 'POST' }));
-  const filename = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? `timeline.${format}`;
+/** Asks the server for one timeline or timing diagram of a document as a standalone file. `number` counts from 1. */
+export async function exportTimelineFile(repo: string, path: string, number: number, format: 'html' | 'svg', scheme: 'auto' | 'light' | 'dark', key: string, kind: 'timeline' | 'timing' = 'timeline'): Promise<{ blob: Blob; filename: string }> {
+  const res = await ok(await call(`/api/${kind}/${encodeURIComponent(repo)}/${enc(path)}?n=${number}&key=${encodeURIComponent(key)}&format=${format}&scheme=${scheme}`, { method: 'POST' }));
+  const filename = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? `${kind}.${format}`;
   return { blob: await res.blob(), filename };
 }
 
