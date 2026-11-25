@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - **Timing diagrams.** A `timing` code block (Markdown) or `[source,timing]` block (AsciiDoc) draws clocks, bits, buses with values, unknown and high-impedance states, and breaks in time, one entry per tick. Arrows, curved arrows and measures join points on the signals; regions shade spans of time with a label below; marks and a legend explain sampling edges. Signals are coloured by type from a soft pastel palette made for dark pages, which deepens on light pages and in PDFs. Line widths, text size, font and weight, tick width, row height and bus shapes are set under `style`. See [docs/timing.md](docs/timing.md) and [docs/timing-examples.md](docs/timing-examples.md).
 - **Save a timing diagram as a file.** Standalone HTML or SVG, from the strip over each diagram or `lore export <file> --timing <id|n>` (and `--list-timings`). The files need nothing else and have a transparent background.
