@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 - **Block diagrams and state machines.** A `block` or `state` code block (Markdown) or `[source,block]` / `[source,state]` block (AsciiDoc) draws boxes joined by arrows, laid out for you in the direction you choose. Arrows are lines of text (`CPU <-> Bus: AXI`, `Idle -> Run: start`; `->`, `<->`, `-`, `..>`), boxes take a type for colour, notes and a `contains` list that draws a frame round others (a subsystem, or a composite state). A state machine has `(*)` start and end marks and loops for a transition to the same state. Same pastel palette, style settings, export (HTML, SVG, PNG, `--block`, `--state`), PDF handling and editor help (**Block** and **State** buttons) as the other diagrams. Mermaid still works. See [docs/graphs.md](docs/graphs.md). Layout is by [dagre](https://github.com/dagrejs/dagre) (MIT), the one new dependency.
 - **The diagram under the cursor, drawn alone.** In the editor, a small panel shows the timeline, timing diagram, register diagram, register map or memory map the cursor is in, drawn as you type by the same code as in the document (`POST /api/diagram`), with any mistake in words and the text that does not fit as a warning. The **Diagram preview** button turns it off.
