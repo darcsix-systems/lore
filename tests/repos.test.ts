@@ -11,7 +11,7 @@ const cleanups: Array<() => void> = [];
 afterEach(() => { while (cleanups.length) cleanups.pop()!(); });
 
 const scratch = () => {
-  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'docs-multi-')));
+  const dir = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'docs-multi-')));
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 };

@@ -90,7 +90,7 @@ describe('git state', () => {
   it('finds the repo root from a subdirectory, and null outside a repo', async () => {
     fx = makeFixture({ 'docs/a.md': '# a' });
     expect(await findGitRoot(path.join(fx.repo, 'docs'))).toBe(fx.repo);
-    const plain = realpathSync(mkdtempSync(path.join(tmpdir(), 'lore-plain-')));
+    const plain = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'lore-plain-')));
     try { expect(await findGitRoot(plain)).toBeNull(); } finally { rmSync(plain, { recursive: true }); }
   });
 });

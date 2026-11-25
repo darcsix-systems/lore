@@ -16,7 +16,7 @@ export interface Fixture { dir: string; repo: string; outside: string; cleanup: 
 
 /** A git repo plus a sibling directory holding a secret that must never be served. */
 export function makeFixture(files: Record<string, string> = {}): Fixture {
-  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'lore-')));
+  const dir = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'lore-')));
   const repo = path.join(dir, 'repo');
   const outside = path.join(dir, 'outside');
   mkdirSync(path.join(repo, 'docs'), { recursive: true });

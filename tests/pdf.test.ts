@@ -17,7 +17,7 @@ const suite = haveEngine ? describe : describe.skip;
 
 const dirs: string[] = [];
 const scratch = () => {
-  const d = realpathSync(mkdtempSync(path.join(tmpdir(), 'lore-pdf-')));
+  const d = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'lore-pdf-')));
   dirs.push(d);
   return d;
 };

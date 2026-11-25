@@ -12,6 +12,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const enginePath = () => { const { browser, buildId } = JSON.parse(readFileSync(path.join(root, 'engine.json'), 'utf8')); return computeExecutablePath({ browser, buildId, cacheDir: path.join(root, '.engine') }); };
 const shots = path.join(root, 'out', 'e2e');
 mkdirSync(shots, { recursive: true });
+const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';   // CodeMirror's Mod- is Cmd on a Mac
 const git = (cwd, ...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...a], { cwd, stdio: 'pipe' });
 
 const dir = mkdtempSync(path.join(tmpdir(), 'lore-e2e-'));
@@ -501,7 +502,7 @@ try {
 
     // Typing updates the preview and marks the document unsaved, without writing anything.
     await page.click('.cm-content');
-    await page.keyboard.down('Control'); await page.keyboard.press('Home'); await page.keyboard.up('Control');
+    await page.keyboard.down(MOD); await page.keyboard.press('Home'); await page.keyboard.up(MOD);
     await page.keyboard.press('End');
     await page.keyboard.type(' Typed headline');
     await previewHas('Typed headline');
@@ -510,7 +511,7 @@ try {
     check('nothing is written until saved', !disk().includes('Typed headline'));
 
     // Ctrl+S saves; git then sees a modified file.
-    await page.keyboard.down('Control'); await page.keyboard.press('KeyS'); await page.keyboard.up('Control');
+    await page.keyboard.down(MOD); await page.keyboard.press('KeyS'); await page.keyboard.up(MOD);
     await page.waitForFunction(() => document.querySelector('[data-testid=edit-state]')?.textContent === 'Saved', { timeout: 8000 });
     check('Ctrl+S saves to the file', disk().startsWith('# Edit me Typed headline'), disk().slice(0, 40));
     await page.waitForFunction(() => [...document.querySelectorAll('.topbar .chip.warn')].some(c => c.textContent === 'modified'), { timeout: 8000 });
@@ -531,7 +532,7 @@ try {
 
     // With unsaved edits, the person chooses.
     await page.click('.cm-content');
-    await page.keyboard.down('Control'); await page.keyboard.press('Home'); await page.keyboard.up('Control');
+    await page.keyboard.down(MOD); await page.keyboard.press('Home'); await page.keyboard.up(MOD);
     await page.keyboard.type('MINE ');
     writeFileSync(docPath, disk().replace('# Edit me', '# Edit me THEIRS'));
     await page.waitForSelector('[data-testid=external]', { timeout: 8000 });
@@ -540,12 +541,12 @@ try {
     await waitEditor('THEIRS');
     check('choosing the disk version replaces the edits', !(await editorText()).includes('MINE '));
     await page.click('.cm-content');
-    await page.keyboard.down('Control'); await page.keyboard.press('Home'); await page.keyboard.up('Control');
+    await page.keyboard.down(MOD); await page.keyboard.press('Home'); await page.keyboard.up(MOD);
     await page.keyboard.type('MINE ');
     writeFileSync(docPath, disk() + '\nappended elsewhere\n');
     await page.waitForSelector('[data-testid=external]', { timeout: 8000 });
     await page.evaluate(() => [...document.querySelectorAll('[data-testid=external] button')].find(b => b.textContent === 'Keep mine').click());
-    await page.keyboard.down('Control'); await page.keyboard.press('KeyS'); await page.keyboard.up('Control');
+    await page.keyboard.down(MOD); await page.keyboard.press('KeyS'); await page.keyboard.up(MOD);
     await page.waitForFunction(() => document.querySelector('[data-testid=edit-state]')?.textContent === 'Saved', { timeout: 8000 });
     check('keeping mine replaces the disk version on save', disk().startsWith('MINE ') && !disk().includes('appended elsewhere'));
 
@@ -577,7 +578,7 @@ try {
   {
     await page.goto(`${origin}/view/sample-docs/README.md`, { waitUntil: 'networkidle2' });
     await page.waitForSelector('.doc-host');
-    await page.keyboard.down('Control'); await page.keyboard.press('KeyK'); await page.keyboard.up('Control');
+    await page.keyboard.down(MOD); await page.keyboard.press('KeyK'); await page.keyboard.up(MOD);
     await page.waitForSelector('.search-panel input');
     check('Ctrl+K opens search with the box focused', await page.evaluate(() => document.activeElement === document.querySelector('.search-panel input')));
     await page.keyboard.type('failure');
@@ -605,7 +606,7 @@ try {
     await page.waitForFunction(() => !document.querySelector('.search-panel'));
     check('"/" opens search and Escape closes it', page.url().includes('architecture.adoc'));
     // A search string with markup is shown as text, never run.
-    await page.keyboard.down('Control'); await page.keyboard.press('KeyK'); await page.keyboard.up('Control');
+    await page.keyboard.down(MOD); await page.keyboard.press('KeyK'); await page.keyboard.up(MOD);
     await page.waitForSelector('.search-panel input');
     await page.keyboard.type('<img src=x onerror=window.__pwned=9>');
     await new Promise(r => setTimeout(r, 600));
@@ -737,7 +738,7 @@ try {
     await page.waitForFunction(() => document.querySelector('.cm-completionInfo')?.textContent.length > 10, { timeout: 4000 }).catch(() => {});
     check('each suggestion explains itself', await page.evaluate(() => (document.querySelector('.cm-completionInfo')?.textContent ?? '').length > 10));
     await page.keyboard.press('Escape');
-    await page.keyboard.down('Control'); await page.keyboard.press('z'); await page.keyboard.up('Control');   // undo the new line
+    await page.keyboard.down(MOD); await page.keyboard.press('z'); await page.keyboard.up(MOD);   // undo the new line
 
     // The live check: a mistake is underlined where it is, with its explanation.
     await view(`v => { const t = v.state.doc.toString(); const at = t.indexOf('symbol: flag') + 8; v.dispatch({ changes: { from: at, to: at + 4, insert: 'heart' } }); }`);

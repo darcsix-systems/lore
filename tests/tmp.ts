@@ -6,7 +6,7 @@ const made: string[] = [];
 
 /** A scratch folder in the system temp folder that is removed when the test file finishes (see tests/setup.ts). */
 export function scratchDir(prefix: string): string {
-  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), prefix)));   // on Windows the temp folder has a short 8.3 name
+  const dir = realpathSync.native(mkdtempSync(path.join(tmpdir(), prefix)));   // on Windows the temp folder has a short 8.3 name
   made.push(dir);
   return dir;
 }
