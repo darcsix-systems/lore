@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 - **Logic diagrams.** A `logic` code block (Markdown) or `[source,logic]` block (AsciiDoc) draws a digital circuit: AND, OR, NAND, NOR, XOR, XNOR, NOT and buffer gates, multiplexers and demultiplexers, flip-flops and latches, RAM, ROM and FIFO memories, an ALU, top-level inputs and outputs, ports of lower-level modules, generic blocks with any label and pins, and dashed module frames. Wires are text (`a -> g1.a`, `g1 -> out: sum`), buses are drawn thicker with their width, signals run left to right, the inputs of a gate are ordered to avoid crossings, and wires are routed in right angles from pin to pin. Same palette, style settings, export (HTML, SVG, PNG, `--logic`), PDF handling and editor help (a **Logic** button) as the other diagrams. Made for small and medium schematics; there is no manual placement. See [docs/logic.md](docs/logic.md).
 - **Logo on the PDF cover at the left or the right.** `logo-position: left | right` in the `pdf:` block of `config/team.yaml`. `lore doctor` now says whether the logo loaded.
