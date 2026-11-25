@@ -129,6 +129,8 @@ async function ensureFolder(rootReal: string, segments: string[]): Promise<strin
     else if (!info.isDirectory() && !info.isSymbolicLink()) throw new PathError(`${seg} is not a folder`);
     const real = await realpath(next);
     if (!inside(rootReal, real)) throw new PathError('Path leaves the repository', 403);
+    // A link inside the repo can still lead into .git, which nothing here may write to.
+    if (path.relative(rootReal, real).split(path.sep).some(s => s.toLowerCase() === '.git')) throw new PathError('Not available', 403);
     dir = real;
   }
   return dir;

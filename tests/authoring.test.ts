@@ -459,3 +459,15 @@ describe('a file that is not valid UTF-8', () => {
     expect(readFileSync(path.join(fx.repo, 'docs/latin1.md')).equals(bytes)).toBe(true);
   });
 });
+
+describe('a link that leads into .git', () => {
+  it('is not followed by an image paste or a new document', async () => {
+    mkdirSync(path.join(fx.repo, 'sub'), { recursive: true });
+    symlinkSync(path.join(fx.repo, '.git'), path.join(fx.repo, 'sub/images'));
+    symlinkSync(path.join(fx.repo, '.git'), path.join(fx.repo, 'sub/gitlink'));
+    writeFileSync(path.join(fx.repo, 'sub/page.md'), '# p\n');
+    expect((await upload('sub/page.md', PNG)).status).toBe(403);
+    expect((await t.send('POST', `/api/files/${id()}`, { path: 'sub/gitlink/new.md' })).status).toBeGreaterThanOrEqual(400);
+    expect(readdirSync(path.join(fx.repo, '.git')).filter(f => f.endsWith('.png') || f === 'new.md')).toEqual([]);
+  });
+});
