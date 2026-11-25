@@ -9,6 +9,7 @@ import { asciidoc } from './asciidoc.ts';
 import { diagramLinter } from './diagramEditor.ts';
 import { TIMELINE_SPEC, insertTimeline, isTimelineInfo, timelineCompletion, timelineLanguage, timelineSnippetCompletion } from './timelineEditor.ts';
 import { TIMING_SPEC, insertTiming, isTimingInfo, timingCompletion, timingLanguage, timingSnippetCompletion } from './timingEditor.ts';
+import { REGMAP_SPEC, insertRegmap, isRegmapInfo, regmapCompletion, regmapLanguage, regmapSnippetCompletion } from './regmapEditor.ts';
 import { REGISTER_SPEC, insertRegister, isRegisterInfo, registerCompletion, registerLanguage, registerSnippetCompletion } from './registerEditor.ts';
 import { tags as t } from '@lezer/highlight';
 
@@ -23,6 +24,8 @@ export interface EditorHandle {
   insertTiming(): void;
   /** The same for a register diagram. */
   insertRegister(): void;
+  /** The same for a register map: a table of registers, each with its fields. */
+  insertRegmap(): void;
   view(): EditorView;
 }
 
@@ -118,11 +121,11 @@ export function Editor({ ref, initial, kind, onChange, onSave, onImage, onScroll
     ];
     // Typing in a timeline, timing or register block gets completion and a live check; "timeline", "timing" or "regis" at the start of a line offers a whole block.
     extensions.push(
-      autocompletion({ override: [timelineCompletion(kind), timingCompletion(kind), registerCompletion(kind), timelineSnippetCompletion(kind), timingSnippetCompletion(kind), registerSnippetCompletion(kind)], icons: false }),
-      diagramLinter(kind, [TIMELINE_SPEC, TIMING_SPEC, REGISTER_SPEC]),
+      autocompletion({ override: [timelineCompletion(kind), timingCompletion(kind), registerCompletion(kind), regmapCompletion(kind), timelineSnippetCompletion(kind), timingSnippetCompletion(kind), registerSnippetCompletion(kind), regmapSnippetCompletion(kind)], icons: false }),
+      diagramLinter(kind, [TIMELINE_SPEC, TIMING_SPEC, REGISTER_SPEC, REGMAP_SPEC]),
     );
     extensions.push(kind === 'markdown'
-      ? markdown({ codeLanguages: info => (isTimelineInfo(info) ? timelineLanguage : isTimingInfo(info) ? timingLanguage : isRegisterInfo(info) ? registerLanguage : null) })
+      ? markdown({ codeLanguages: info => (isTimelineInfo(info) ? timelineLanguage : isTimingInfo(info) ? timingLanguage : isRegisterInfo(info) ? registerLanguage : isRegmapInfo(info) ? regmapLanguage : null) })
       : asciidoc);
     const v = new EditorView({ parent: host.current!, state: EditorState.create({ doc: initial, extensions }) });
     view.current = v;
@@ -144,6 +147,7 @@ export function Editor({ ref, initial, kind, onChange, onSave, onImage, onScroll
     insertTimeline() { insertTimeline(view.current!, kind); },
     insertTiming() { insertTiming(view.current!, kind); },
     insertRegister() { insertRegister(view.current!, kind); },
+    insertRegmap() { insertRegmap(view.current!, kind); },
     view: () => view.current!,
   }), [kind]);
 

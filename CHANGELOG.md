@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Register maps.** A `regmap` code block (Markdown) or `[source,regmap]` block (AsciiDoc) lists the registers of a block as a table with address, name, reset value, access and description, and draws a diagram and a table of fields for each register that has fields. A register's reset and access are worked out from its fields when they agree, types share one colour across the map, and overlapping registers are an error. Register fields take new `access`, `reset` and `desc` keys. Editor help (a **Reg map** button, colours, completion and a live check) comes with it. See [docs/regmap.md](docs/regmap.md).
 - **`lore check` warns about diagram text that does not fit.** A bus label, a group name, a register field name or a note that is cut short or left out is reported with the line of the block, and two register fields with one name are noted. Warnings only: the diagram still draws.
 - **Fixed on Windows:** the `lore` command failed to start (it loaded its code by a bare path). The git root is now reported with Windows separators. The build, unit tests and browser checks now run on Linux, macOS and Windows in CI (`.github/workflows/ci.yml`).
 - `lore import-wavedrom` handles more of WaveDrom's own examples: signals that share a name get ids so an edge can say which, a line of only `node` letters anchors to the signal above it, and the `+` edge reads as a measure. A register `attr` can have up to 12 lines.

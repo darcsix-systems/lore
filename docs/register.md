@@ -44,6 +44,9 @@ Fields are listed **from the lowest bit up**, as WaveDrom lists them: the first 
 | `bits` | How many bits wide it is, 1 to 512. Required. |
 | `attr` | A line of text below the field, such as `RW`, or a list of lines: `[RW, "reset 0"]`. At most 12 lines. |
 | `value` | A value such as `5`, `0x1F` or `0b0101`, drawn as one digit under each bit. A value larger than 9007199254740991 must be written as text. It must fit in the field. |
+| `reset` | The same as `value`, under the name a register map uses. Give one of the two. |
+| `access` | RW, RO, W1C and so on: the first line under the field, as if it were the first line of `attr`. |
+| `desc` | What the field is for. Not drawn here; a [register map](regmap.md) lists it. |
 | `type` | The kind of field. Everything of one type has one colour. |
 | `color` | One colour for this field, which beats its type. |
 | `reserved` | `true` to hatch a field that has a name, such as `RES`. |

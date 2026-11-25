@@ -57,6 +57,10 @@ A `timing` code block draws signals over time: clocks, bits, buses, and the arro
 
 A `register` code block draws the fields of a register: their widths, names, access, reset values and bit numbers, in lanes if the register is wide. It uses the same pastel palette and style settings as timing diagrams. Hover one to save it as a standalone HTML or SVG file. [Register diagrams](register.md) has the format, and [`lore import-bitfield`](register.md#importing-a-wavedrom-register-diagram) turns a WaveDrom register diagram into one.
 
+## Register maps
+
+A `regmap` code block lists the registers of a block as a table (address, name, reset, access, description) and draws a diagram and a field table for each register that has fields. It is made of ordinary tables, so it prints and can be copied. The **Reg map** button inserts an example. See [Register maps](regmap.md).
+
 ## Several repositories
 
 The folder icon beside the repo name opens the repository panel.

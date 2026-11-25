@@ -25,6 +25,7 @@ writeFileSync(path.join(repo, 'roadmap-broken.md'), '# Broken roadmap\n\n```time
 writeFileSync(path.join(repo, 'apb.md'), '# APB\n\nA write transfer.\n\n```timing\ntitle: APB write\nticks: 6\nsignals:\n  - { name: PCLK, clock: rising }\n  - { name: PSEL, type: control, wave: "0 1 . . 0 0" }\n  - { name: PADDR, type: data, wave: "x [0x40] . . x x" }\narrows:\n  - "PSEL@1 -> PADDR@2: setup"\n```\n');
 writeFileSync(path.join(repo, 'apb-broken.md'), '# Broken\n\n```timing\nsignals:\n  - { name: A, wave: "0 q" }\n```\n');
 writeFileSync(path.join(repo, 'reg.md'), '# Reg\n\nA register.\n\n```register\ntitle: CTRL\nbits: 16\nfields:\n  - { name: EN, bits: 1, type: control, attr: RW }\n  - { name: MODE, bits: 3, type: control, value: 5 }\n  - { bits: 4 }\n  - { name: DIV, bits: 8, type: data }\n```\n');
+writeFileSync(path.join(repo, 'regmap.md'), '# Map\n\n```regmap\ntitle: Block registers\nbase: 0x4000_0000\nregisters:\n  - name: CTRL\n    offset: 0x0\n    fields:\n      - { name: EN, bits: 1, type: RW, access: RW, reset: 1, desc: Enable. }\n      - { name: MODE, bits: 3, type: RW, access: RW, reset: 0 }\n  - { name: STATUS, offset: 0x4, access: RO, reset: 0 }\n```\n\n[Jump to CTRL](#regmap0-ctrl)\n');
 writeFileSync(path.join(repo, 'reg-broken.md'), '# Broken\n\n```register\nfields:\n  - { name: A, bits: 0 }\n```\n');
 git(repo, 'init', '-q', '-b', 'main'); git(repo, 'add', '-A'); git(repo, 'commit', '-q', '-m', 'sample'); git(repo, 'tag', 'v2.1');
 
@@ -389,6 +390,15 @@ try {
   await page.goto(`${origin}/view/sample-docs/reg-broken.md`, { waitUntil: 'networkidle2' });
   await page.waitForSelector('.doc-host');
   check('a mistake in a register diagram is shown above its source', await shadow(r => /Register diagram error: .*whole number/.test(r.querySelector('.diagram-error')?.textContent ?? '') && !!r.querySelector('.register-failed pre')));
+  await page.goto(`${origin}/view/sample-docs/regmap.md`, { waitUntil: 'networkidle2' });
+  await page.waitForSelector('.doc-host');
+  check('a register map is drawn as a table, with a diagram and a field table for the register that has fields',
+    await shadow(r => r.querySelectorAll('.regmap-table tbody tr').length === 2 && r.querySelectorAll('.regmap-reg svg.rg').length === 1 && r.querySelectorAll('.regmap-fields tbody tr').length === 3 && /0x40000000/.test(r.querySelector('.regmap-table').textContent)));
+  check('a register map has no export strip, and no painted background in its diagram', await shadow(r => !r.querySelector('.regmap .timeline-tools') && !r.querySelector('.regmap svg.rg rect[fill]:not([fill="none"])')));
+  await shot('regmap');
+  await page.evaluate(() => { document.querySelector('.doc-host').shadowRoot.querySelector('.doc > p:last-child a').click(); });
+  await page.waitForFunction(() => { const r = document.querySelector('.doc-host').shadowRoot.querySelector('#regmap0-ctrl'); const b = r.getBoundingClientRect(); return b.top >= 0 && b.top < 400; }, { timeout: 5000 });
+  check('a link to a register in a map scrolls to it', true);
   await page.goto(`${origin}/view/sample-docs/apb-broken.md`, { waitUntil: 'networkidle2' });
   await page.waitForSelector('.doc-host');
   check('a mistake in a timing diagram is shown above its source', await shadow(r => /Timing diagram error: .*"q"/.test(r.querySelector('.diagram-error')?.textContent ?? '') && !!r.querySelector('.timing-failed pre')));
