@@ -65,7 +65,7 @@ export interface Register {
 
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
-function paintOf(v: unknown, where: string): Paint {
+export function paintOf(v: unknown, where: string): Paint {
   if (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < PALETTE_SIZE) return { palette: v };
   if (typeof v === 'string') {
     const s = v.trim();
@@ -79,30 +79,30 @@ function paintOf(v: unknown, where: string): Paint {
   throw fail(`${where}: "${String(v)}" is not a colour. Use a name (${PALETTE_NAMES.join(', ')}), a number 0 to ${PALETTE_SIZE - 1}, or hex like #0a8.`, where);
 }
 
-function numberIn(v: unknown, lo: number, hi: number, where: string): number {
+export function numberIn(v: unknown, lo: number, hi: number, where: string): number {
   if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi) throw fail(`${where} must be a number from ${lo} to ${hi}.`, where);
   return v;
 }
 
-function wholeIn(v: unknown, lo: number, hi: number, where: string): number {
+export function wholeIn(v: unknown, lo: number, hi: number, where: string): number {
   if (typeof v !== 'number' || !Number.isInteger(v) || v < lo || v > hi) throw fail(`${where} must be a whole number from ${lo} to ${hi}.`, where);
   return v;
 }
 
-function flag(v: unknown, where: string): boolean {
+export function flag(v: unknown, where: string): boolean {
   if (v === true) return true;
   if (v === false) return false;
   throw fail(`${where} must be true or false.`, where);
 }
 
 /** A font name or list. It becomes an attribute of the drawing, and in a file it may be read as CSS, so only the characters of font names are allowed. */
-function fontFamily(v: unknown): string {
+export function fontFamily(v: unknown): string {
   const s = text(v, 'style.font', 100);
   if (!/^[\w ,.'"-]+$/.test(s)) throw fail('style.font may have only letters, digits, spaces, commas, dots, quotes and hyphens, such as "Inter, sans-serif".', 'style.font');
   return s;
 }
 
-function fontWeight(v: unknown): number {
+export function fontWeight(v: unknown): number {
   const w = v === 'normal' ? 400 : v === 'bold' ? 700 : v;
   if (typeof w !== 'number' || ![400, 500, 600, 700].includes(w)) throw fail('style.font-weight must be 400, 500, 600 or 700 (or normal or bold).', 'style.font-weight');
   return w;
@@ -120,7 +120,7 @@ export function valueDigits(v: unknown, width: number, where: string): string {
   return n.toString(2).padStart(width, '0');
 }
 
-function attrLines(v: unknown, where: string): string[] {
+export function attrLines(v: unknown, where: string): string[] {
   if (v === undefined) return [];
   const list = Array.isArray(v) ? v : [v];
   if (list.length > LIMITS.attr) throw fail(`${where} can have at most ${LIMITS.attr} lines.`, where);
@@ -223,7 +223,7 @@ function fieldWarnings(fields: Field[]): string[] {
   return [...new Set(out)];
 }
 
-function token(v: unknown, where: string): string {
+export function token(v: unknown, where: string): string {
   const s = text(v, where, 30);
   if (!/^[A-Za-z][\w-]*$/.test(s)) throw fail(`${where} "${s}" must be a short token: letters, digits, "-" or "_", starting with a letter. It is for exporting.`, where);
   return s;

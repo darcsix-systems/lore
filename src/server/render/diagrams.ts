@@ -5,6 +5,8 @@ import { drawBlock as drawTimeline } from './timeline/index.ts';
 import { drawTimingBlock } from './timing/index.ts';
 import { drawRegisterBlock } from './register/index.ts';
 import { drawRegmapBlock } from './regmap/index.ts';
+import { drawMemoryBlock } from './memory/index.ts';
+import { standaloneMemory, memoryFileName } from './memory/standalone.ts';
 import { standaloneTimeline, timelineFileName } from './timeline/standalone.ts';
 import { standaloneTiming, timingFileName } from './timing/standalone.ts';
 import { standaloneRegister, registerFileName } from './register/standalone.ts';
@@ -12,7 +14,7 @@ import type { Element } from 'hast';
 import type { TimelineError } from '../../shared/timeline/spec.ts';
 import type { RenderContext, TimelineEntry } from './types.ts';
 
-export type DiagramKind = 'timeline' | 'timing' | 'register' | 'regmap';
+export type DiagramKind = 'timeline' | 'timing' | 'register' | 'regmap' | 'memory';
 export type Scheme = 'auto' | 'light' | 'dark';
 export type FileFormat = 'html' | 'svg';
 
@@ -53,6 +55,11 @@ export const DIAGRAMS: readonly DiagramDef[] = [
     kind: 'register', lang: 'register', noun: 'register diagram', nouns: 'Register diagrams', errorTitle: 'Register diagram', failedClass: 'register-failed',
     entries: ctx => ctx.registers, setEntries: (ctx, list) => { ctx.registers = list; },
     draw: drawRegisterBlock, standalone: standaloneRegister, fileName: registerFileName,
+  },
+  {
+    kind: 'memory', lang: 'memory', noun: 'memory map', nouns: 'Memory maps', errorTitle: 'Memory map', failedClass: 'memory-failed',
+    entries: ctx => ctx.memories, setEntries: (ctx, list) => { ctx.memories = list; },
+    draw: drawMemoryBlock, standalone: standaloneMemory, fileName: memoryFileName,
   },
   {
     kind: 'regmap', lang: 'regmap', noun: 'register map', nouns: 'Register maps', errorTitle: 'Register map', failedClass: 'regmap-failed',

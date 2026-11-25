@@ -1,6 +1,6 @@
 // `lore export <file> [-o out.pdf] [--strict]`: the same exporter the app's PDF button uses.
 // `lore export <file> --timeline <id|n> [-o out.html|out.svg]`: one timeline diagram as a standalone file.
-// `lore export <file> --timing <id|n> [-o out.html|out.svg]`: the same for a timing diagram, and `--register` for a register diagram.
+// `lore export <file> --timing <id|n> [-o out.html|out.svg]`: the same for a timing diagram, and `--register` and `--memory` for the others.
 import { mkdir, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,9 +20,11 @@ const USAGE = `usage: lore export <file> [-o out.pdf] [--strict]
        lore export <file> --timeline <id|number> [--format html|svg] [--scheme auto|light|dark] [-o out.html|out.svg]
        lore export <file> --timing <id|number> [--format html|svg] [--scheme auto|light|dark] [-o out.html|out.svg]
        lore export <file> --register <id|number> [--format html|svg] [--scheme auto|light|dark] [-o out.html|out.svg]
+       lore export <file> --memory <id|number> [--format html|svg] [--scheme auto|light|dark] [-o out.html|out.svg]
        lore export <file> --list-timelines
        lore export <file> --list-timings
-       lore export <file> --list-registers`;
+       lore export <file> --list-registers
+       lore export <file> --list-memories`;
 
 async function main(argv: string[]) {
   let input: string | undefined, output: string | undefined, strict = false;
@@ -56,7 +58,7 @@ async function main(argv: string[]) {
   const asked = new Set<DiagramKind>([...Object.keys(pick) as DiagramKind[], ...lists]);
   if (asked.size) {
     if (strict) throw new PdfError('--strict is for PDFs', 400);
-    if (asked.size > 1) throw new PdfError('Ask for one kind of diagram at a time: timelines, timing diagrams or register diagrams', 400);
+    if (asked.size > 1) throw new PdfError('Ask for one kind of diagram at a time: timelines, timing diagrams register diagrams or memory maps', 400);
     const diagram = [...asked][0]!;
     if (lists.has(diagram)) {
       const { timelines } = await listTimelines(repo.root, rel, repo.name, diagram);
@@ -74,7 +76,7 @@ async function main(argv: string[]) {
     console.log(target);
     return;
   }
-  if (format !== undefined || scheme !== undefined) throw new PdfError('--format and --scheme are for diagrams (with --timeline, --timing or --register)', 400);
+  if (format !== undefined || scheme !== undefined) throw new PdfError('--format and --scheme are for diagrams (with --timeline, --timing, --register or --memory)', 400);
 
   const team = await loadPdfTeam(process.env.LORE_TEAM_FILE ?? fileURLToPath(new URL('../../config/team.yaml', import.meta.url)));
 

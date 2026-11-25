@@ -6,9 +6,9 @@ import { timingParser } from './timingEditor.ts';
 
 interface State {
   /** Inside a block whose lines are taken literally until the same delimiter comes back. */
-  block: { delimiter: string; kind: 'comment' | 'literal' | 'timeline' | 'timing' | 'register' | 'regmap' } | null;
+  block: { delimiter: string; kind: 'comment' | 'literal' | 'timeline' | 'timing' | 'register' | 'regmap' | 'memory' } | null;
   /** The line above was [source,timeline] or [source,timing], so the block that starts next holds that diagram. */
-  diagram: 'timeline' | 'timing' | 'register' | 'regmap' | null;
+  diagram: 'timeline' | 'timing' | 'register' | 'regmap' | 'memory' | null;
   /** The timing colourer's own state: it follows the entries of a wave from one token to the next. */
   timing: { quoted: boolean; bare: boolean; waveNext: boolean };
 }
@@ -27,7 +27,7 @@ export const asciidocParser: StreamParser<State> = {
   copyState: s => ({ block: s.block && { ...s.block }, diagram: s.diagram, timing: { ...s.timing } }),
   token(stream, state) {
     // Inside a timeline or timing block the lines are YAML, coloured by that diagram's own parser.
-    if (state.block?.kind === 'timeline' || state.block?.kind === 'timing' || state.block?.kind === 'register' || state.block?.kind === 'regmap') {
+    if (state.block?.kind === 'timeline' || state.block?.kind === 'timing' || state.block?.kind === 'register' || state.block?.kind === 'regmap' || state.block?.kind === 'memory') {
       if (stream.sol() && stream.string.trim() === state.block.delimiter) { stream.skipToEnd(); state.block = null; return 'contentSeparator'; }
       return state.block.kind === 'timeline' ? timelineParser.token(stream, null) : timingParser.token(stream, state.timing);   // a register is coloured like a timing diagram
     }
@@ -47,7 +47,7 @@ export const asciidocParser: StreamParser<State> = {
       if ((m = stream.match(/^(?:-{4,}|\.{4,}|\+{4,})\s*$/) as RegExpMatchArray | null)) {
         const delimiter = m[0].trim();
         state.block = { delimiter, kind: wasDiagram && delimiter.startsWith('-') ? wasDiagram : 'literal' };
-        if (wasDiagram === 'timing' || wasDiagram === 'register' || wasDiagram === 'regmap') state.timing = { quoted: false, bare: false, waveNext: false };
+        if (wasDiagram === 'timing' || wasDiagram === 'register' || wasDiagram === 'regmap' || wasDiagram === 'memory') state.timing = { quoted: false, bare: false, waveNext: false };
         return 'contentSeparator';
       }
       if ((m = stream.match(/^(={1,6})[ \t]+\S.*$/) as RegExpMatchArray | null)) return `heading${m[1]!.length}`;
@@ -59,6 +59,7 @@ export const asciidocParser: StreamParser<State> = {
         else if (/^\[source\s*,\s*timing\b/i.test(m[0])) state.diagram = 'timing';
         else if (/^\[source\s*,\s*register\b/i.test(m[0])) state.diagram = 'register';
         else if (/^\[source\s*,\s*regmap\b/i.test(m[0])) state.diagram = 'regmap';
+        else if (/^\[source\s*,\s*memory\b/i.test(m[0])) state.diagram = 'memory';
         return 'processingInstruction';
       }
       if (stream.match(/^\.[^\s.].*$/)) return 'strong';                         // block title
