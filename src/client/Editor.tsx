@@ -1,5 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
-import { EditorState, type Extension } from '@codemirror/state';
+import { Compartment, EditorState, type Extension } from '@codemirror/state';
+import { Vim, vim } from '@replit/codemirror-vim';
 import { EditorView, keymap, lineNumbers, highlightActiveLine, drawSelection } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { HighlightStyle, syntaxHighlighting, indentOnInput } from '@codemirror/language';
@@ -46,6 +47,9 @@ interface Props {
   /** The diagram block the cursor is in, with its text, or null. Called when the cursor moves or the text changes. */
   onCursorBlock?: (block: { lang: string; source: string } | null) => void;
   onSave: () => void;
+  /** Vim keys: movement, search, replace, undo and delete as in vim. `:w` saves and `:q` closes the editor. */
+  vim?: boolean;
+  onClose?: () => void;
   /** Called for each image pasted or dropped; returns the text to insert, or null to ignore. */
   onImage: (file: File) => Promise<string | null>;
   onScroll: () => void;
@@ -100,15 +104,24 @@ const highlight = HighlightStyle.define([
   { tag: [t.bracket, t.punctuation, t.operator], color: 'var(--t-text-muted)' },
 ]);
 
+/** What `:w` and `:q` call: the editor that is open now. Ex commands are defined once, for all editors. */
+const vimHandlers: { save: () => void; close: () => void } = { save: () => undefined, close: () => undefined };
+Vim.defineEx('write', 'w', () => vimHandlers.save());
+Vim.defineEx('quit', 'q', () => vimHandlers.close());
+Vim.defineEx('wquit', 'wq', () => { vimHandlers.save(); vimHandlers.close(); });
+
 const imageFiles = (data: DataTransfer | null) =>
   [...(data?.files ?? [])].filter(f => f.type.startsWith('image/'));
 
-export function Editor({ ref, initial, kind, onChange, onCursorBlock, onSave, onImage, onScroll }: Props) {
+export function Editor({ ref, initial, kind, onChange, onCursorBlock, onSave, onImage, onScroll, vim: vimOn = false, onClose }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   // The callbacks change on every render; the editor reads the latest through this.
-  const latest = useRef({ onChange, onCursorBlock, onSave, onImage, onScroll });
-  latest.current = { onChange, onCursorBlock, onSave, onImage, onScroll };
+  const latest = useRef({ onChange, onCursorBlock, onSave, onImage, onScroll, onClose });
+  latest.current = { onChange, onCursorBlock, onSave, onImage, onScroll, onClose };
+  vimHandlers.save = () => latest.current.onSave();
+  vimHandlers.close = () => latest.current.onClose?.();
+  const vimSlot = useRef(new Compartment());
   const silent = useRef(false);
 
   useEffect(() => {
@@ -120,6 +133,7 @@ export function Editor({ ref, initial, kind, onChange, onCursorBlock, onSave, on
       }
     };
     const extensions: Extension[] = [
+      vimSlot.current.of(vimOn ? vim() : []),            // first, so its keys win over the rest
       lineNumbers(), history(), drawSelection(), highlightActiveLine(), indentOnInput(),
       EditorView.lineWrapping, theme, syntaxHighlighting(highlight),
       keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => { latest.current.onSave(); return true; } }, indentWithTab, ...defaultKeymap, ...historyKeymap]),
@@ -148,6 +162,9 @@ export function Editor({ ref, initial, kind, onChange, onCursorBlock, onSave, on
     return () => { v.scrollDOM.removeEventListener('scroll', scrolled); v.destroy(); view.current = null; };
     // The editor is created once per document; `initial` is only its starting text.
   }, [kind]);
+
+  // Turning vim keys on or off changes the open editor, not the document.
+  useEffect(() => { view.current?.dispatch({ effects: vimSlot.current.reconfigure(vimOn ? vim() : []) }); }, [vimOn]);
 
   useImperativeHandle(ref, () => ({
     text: () => view.current!.state.doc.toString(),

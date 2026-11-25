@@ -52,6 +52,9 @@ export function EditPane({ ref, repo, path, kind, diskHash, customCss, themeKey,
   const driver = useRef<'editor' | 'preview'>('editor');
   // The diagram the cursor is in, drawn alone as it is typed. Can be turned off; the choice is kept in this browser.
   const [cursorBlock, setCursorBlock] = useState<DiagramText | null>(null);
+  // Vim keys are a personal choice, kept in this browser like the popover's.
+  const [vimOn, setVimOn] = useState(() => { try { return localStorage.getItem('lore.vimKeys') === 'on'; } catch { return false; } });
+  const chooseVim = (on: boolean) => { setVimOn(on); try { localStorage.setItem('lore.vimKeys', on ? 'on' : 'off'); } catch { /* not saved */ } };
   const [popoverOn, setPopoverOn] = useState(() => { try { return localStorage.getItem('lore.diagramPopover') !== 'off'; } catch { return true; } });
   const choosePopover = (on: boolean) => { setPopoverOn(on); try { localStorage.setItem('lore.diagramPopover', on ? 'on' : 'off'); } catch { /* not saved */ } };
   const sameBlock = useCallback((b: DiagramText | null) => setCursorBlock(prev => (prev === b || (prev && b && prev.lang === b.lang && prev.source === b.source) ? prev : b)), []);
@@ -203,6 +206,7 @@ export function EditPane({ ref, repo, path, kind, diskHash, customCss, themeKey,
               onChange={e => setImagesDraft(e.target.value)} onBlur={() => void saveImages()} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void saveImages(); } }} />
           </label>
         )}
+        <button className={`chip button${vimOn ? ' on' : ''}`} aria-pressed={vimOn} onClick={() => chooseVim(!vimOn)} title="Vim keys in the editor: h j k l and w b to move, / to search, u to undo, dd to delete a line, :s to replace, :w to save, :q to close. Esc leaves insert mode.">Vim keys</button>
         <button className={`chip button${popoverOn ? ' on' : ''}`} aria-pressed={popoverOn} onClick={() => choosePopover(!popoverOn)} title="Show the diagram the cursor is in, drawn alone as you type">Diagram preview</button>
         <button className="chip button" onClick={() => void doSave()} disabled={saving || !dirty} title="Save (Ctrl+S)">Save</button>
         <button className="chip button" onClick={onClose} title="Close the editor">Done</button>
@@ -229,7 +233,7 @@ export function EditPane({ ref, repo, path, kind, diskHash, customCss, themeKey,
       {diskHash === null && <div className="notice warn" role="alert">The file is no longer on disk. Saving will not recreate it.</div>}
       <div className="edit-split">
         <div className="edit-left" onWheel={() => { driver.current = 'editor'; }} onPointerDown={() => { driver.current = 'editor'; }} onKeyDown={() => { driver.current = 'editor'; }}>
-          <Editor ref={editor} initial={initial} kind={kind} onChange={change} onCursorBlock={sameBlock} onSave={() => void doSave()} onImage={image} onScroll={fromEditor} />
+          <Editor ref={editor} initial={initial} kind={kind} onChange={change} onCursorBlock={sameBlock} vim={vimOn} onClose={onClose} onSave={() => void doSave()} onImage={image} onScroll={fromEditor} />
         </div>
         {popoverOn && cursorBlock && <DiagramPopover block={cursorBlock} customCss={customCss} themeKey={themeKey} onClose={() => choosePopover(false)} />}
         <div className="preview-pane" onWheel={() => { driver.current = 'preview'; }} onPointerDown={() => { driver.current = 'preview'; }} onTouchStart={() => { driver.current = 'preview'; }} onScroll={fromPreview}>

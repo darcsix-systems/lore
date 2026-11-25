@@ -861,6 +861,28 @@ try {
     await page.evaluate(() => [...document.querySelectorAll('.edit-bar button')].find(b => b.textContent === 'Diagram preview').click());
     await page.waitForFunction(() => !document.querySelector('[data-testid=diagram-popover]'), { timeout: 4000 });
     check('the Diagram preview button turns the popover off', true);
+    // Vim keys: off by default; when on, Esc leaves insert mode and h j k l, gg, dd, u and i work as in vim.
+    const docText = () => page.evaluate(() => document.querySelector('.cm-content').cmTile.root.view.state.doc.toString());
+    const firstLine = async () => (await docText()).split('\n')[0];
+    const before = await firstLine();
+    await page.evaluate(() => [...document.querySelectorAll('.edit-bar button')].find(b => b.textContent === 'Vim keys').click());
+    await page.click('.cm-content');
+    await page.keyboard.press('Escape');
+    await page.keyboard.type('gg'); await page.keyboard.type('dd');
+    check('with vim keys, gg then dd deletes the first line', (await firstLine()) !== before && (await docText()).length > 0, await firstLine());
+    await page.keyboard.type('u');
+    check('and u undoes it', (await firstLine()) === before, await firstLine());
+    await page.keyboard.type('Gi'); await page.keyboard.type('ZZ'); await page.keyboard.press('Escape');
+    check('i enters insert mode, where typing inserts text, and Esc leaves it', (await docText()).includes('ZZ'));
+    await page.keyboard.type('u');
+    await page.evaluate(() => [...document.querySelectorAll('.edit-bar button')].find(b => b.textContent === 'Vim keys').click());
+    await page.click('.cm-content');
+    await view(`v => { v.dispatch({ selection: { anchor: 0 } }); v.focus(); }`);
+    await page.keyboard.type('gg');
+    check('turned off, keys type text again', (await firstLine()).startsWith('gg'), await firstLine());
+    await page.keyboard.down(MOD); await page.keyboard.press('z'); await page.keyboard.up(MOD);
+    await page.evaluate(() => localStorage.removeItem('lore.vimKeys'));
+    await view(`v => { v.dispatch({ selection: { anchor: v.state.doc.length - 12 } }); v.focus(); }`);
     await page.evaluate(() => [...document.querySelectorAll('.edit-bar button')].find(b => b.textContent === 'Diagram preview').click());
     await page.waitForSelector('[data-testid=diagram-popover]', { timeout: 4000 });
 
