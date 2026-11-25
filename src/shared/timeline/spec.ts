@@ -32,7 +32,7 @@ function pathOf(where: string): Array<string | number> {
   return [...where.matchAll(/([A-Za-z][\w-]*)|\[(\d+)\]/g)].map(m => (m[2] !== undefined ? Number(m[2]) : m[1]!));
 }
 /** A mistake about the field described by `where`. */
-const fail = (message: string, where: string) => new TimelineError(message, undefined, pathOf(where));
+export const fail = (message: string, where: string) => new TimelineError(message, undefined, pathOf(where));
 
 
 export const LIMITS = { bytes: 64 * 1024, rows: 40, phases: 24, milestones: 40, years: 60, ticks: 400 };
@@ -76,9 +76,9 @@ export interface Timeline {
 
 type Obj = Record<string, unknown>;
 
-const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+export const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-function only(o: Obj, allowed: string[], where: string) {
+export function only(o: Obj, allowed: string[], where: string) {
   for (const k of Object.keys(o)) {
     if (!allowed.includes(k)) {
       const e = fail(`Unknown key "${k}" in ${where}. Allowed: ${allowed.join(', ')}.`, where);
@@ -90,9 +90,9 @@ function only(o: Obj, allowed: string[], where: string) {
 }
 
 // Characters XML (and so an SVG file) cannot hold; YAML escapes like "\u0001" can produce them.
-const XML_FORBIDDEN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
+export const XML_FORBIDDEN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
 
-function text(v: unknown, where: string, max = 120): string {
+export function text(v: unknown, where: string, max = 120): string {
   const raw = typeof v === 'number' ? String(v) : v;
   const s = typeof raw === 'string' ? raw.replace(XML_FORBIDDEN, '') : raw;
   if (typeof s !== 'string' || !s.trim()) throw fail(`${where} must be some text.`, where);
@@ -106,7 +106,7 @@ function date(v: unknown, edge: 'start' | 'end', where: string): number {
   return d;
 }
 
-function oneOf<T extends string>(v: unknown, options: readonly T[], where: string): T {
+export function oneOf<T extends string>(v: unknown, options: readonly T[], where: string): T {
   if (typeof v === 'string' && (options as readonly string[]).includes(v)) return v as T;
   throw fail(`${where} must be one of: ${options.join(', ')}.`, where);
 }
@@ -294,7 +294,7 @@ export function parseTimeline(source: string, now = todayDay()): Timeline {
 }
 
 /** Finds the field a mistake is about, so the editor can mark exactly it. If it is not there (a missing key), the nearest one that is. */
-function locate(doc: Document, source: string, e: TimelineError) {
+export function locate(doc: Document, source: string, e: TimelineError) {
   let node: unknown = doc.contents;
   let at: { node: unknown; key: unknown } = { node, key: null };
   for (const seg of e.path!) {
