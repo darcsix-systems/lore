@@ -39,7 +39,7 @@ export function convertWaveDrom(source: string): Converted {
   try { raw = parse(source, { maxAliasCount: 0 }); } catch (e) { throw new Error(`This is not WaveDrom JSON: ${(e as Error).message.split('\n')[0]}`); }
   if (!isObj(raw)) throw new Error('A WaveDrom diagram is an object with a "signal" list.');
   if (raw.reg !== undefined || raw.assign !== undefined || raw.signal === undefined) {
-    throw new Error(raw.reg !== undefined ? 'This is a WaveDrom register diagram ("reg"), which a timing diagram cannot show.' : raw.assign !== undefined ? 'This is a WaveDrom logic diagram ("assign"), which a timing diagram cannot show.' : 'A WaveDrom diagram is an object with a "signal" list.');
+    throw new Error(raw.reg !== undefined ? 'This is a WaveDrom register diagram ("reg"). Use lore import-bitfield for it.' : raw.assign !== undefined ? 'This is a WaveDrom logic diagram ("assign"), which a timing diagram cannot show.' : 'A WaveDrom diagram is an object with a "signal" list.');
   }
   if (!Array.isArray(raw.signal)) throw new Error('"signal" must be a list.');
 

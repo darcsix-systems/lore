@@ -1,0 +1,15 @@
+= Register examples
+
+A short AsciiDoc example of a link:register.md[register diagram]. The block is `[source,register]`.
+
+[source,register]
+----
+title: IRQ_ENABLE
+fields:
+  - { name: TX_DONE, bits: 1, attr: RW }
+  - { name: RX_FRAME, bits: 1, attr: RW }
+  - { name: RX_FCS_ERR, bits: 1, attr: RW }
+  - { bits: 5 }
+style:
+  row-height: 90
+----

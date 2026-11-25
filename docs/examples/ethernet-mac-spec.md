@@ -590,6 +590,31 @@ All registers are 32 bits wide and word aligned. Writes to reserved bits are ign
 | 1 | `RX_EN` | RW | 0 | Enable the receive path |
 | 0 | `TX_EN` | RW | 0 | Enable the transmit path |
 
+```register
+title: MAC_CTRL (0x010)
+lanes: 2
+numbers: all
+fields:
+  - { name: TX_EN, bits: 1, type: RW, attr: ["RW", "0"] }
+  - { name: RX_EN, bits: 1, type: RW, attr: ["RW", "0"] }
+  - { name: FULL_DUPLEX, bits: 1, type: RW, attr: ["RW", "1"] }
+  - { name: SPEED, bits: 2, type: RW, attr: ["RW", "0b10"] }
+  - { name: PAD_EN, bits: 1, type: RW, attr: ["RW", "1"] }
+  - { name: FCS_INS_EN, bits: 1, type: RW, attr: ["RW", "1"] }
+  - { name: PROMISC, bits: 1, type: RW, attr: ["RW", "0"] }
+  - { name: FLOW_CTRL_EN, bits: 1, type: RW, attr: ["RW", "0"] }
+  - { name: STRIP_FCS, bits: 1, type: RW, attr: ["RW", "1"] }
+  - { name: LOOPBACK, bits: 1, type: RW, attr: ["RW", "0"] }
+  - { bits: 20 }
+  - { name: SOFT_RESET, bits: 1, type: W1S, attr: ["W1S", "0"] }
+style:
+  colors: { RW: sky, W1S: peach }
+  bit-width: 40
+  row-height: 120
+```
+
+*Figure 5.1: MAC_CTRL. Reserved bits are hatched and read as zero.*
+
 #### MDIO_CTRL (0x050)
 
 | Bits | Name | Access | Reset | Description |
@@ -602,6 +627,26 @@ All registers are 32 bits wide and word aligned. Writes to reserved bits are ign
 | 11:10 | `OP` | RW | 0 | `01` write, `10` read |
 | 9:5 | `PHYAD` | RW | 0 | PHY address |
 | 4:0 | `REGAD` | RW | 0 | Register address in the PHY |
+
+```register
+title: MDIO_CTRL (0x050)
+lanes: 2
+fields:
+  - { name: REGAD, bits: 5, type: RW, attr: ["RW", "0"] }
+  - { name: PHYAD, bits: 5, type: RW, attr: ["RW", "0"] }
+  - { name: OP, bits: 2, type: RW, attr: ["RW", "0"] }
+  - { bits: 4 }
+  - { name: MDC_DIV, bits: 8, type: RW, attr: ["RW", "0x1F"] }
+  - { bits: 6 }
+  - { name: START, bits: 1, type: W1S, attr: ["W1S", "0"] }
+  - { name: BUSY, bits: 1, type: RO, attr: ["RO", "0"] }
+style:
+  colors: { RW: sky, W1S: peach, RO: stone }
+  bit-width: 40
+  row-height: 60
+```
+
+*Figure 5.2: MDIO_CTRL.*
 
 #### INT_STATUS (0x060) and INT_ENABLE (0x064)
 

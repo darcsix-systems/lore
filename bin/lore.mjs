@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// lore [dir] opens the viewer. lore check | lore doctor | lore export are described in PLAN.md; lore import-wavedrom converts a WaveDrom diagram.
+// lore [dir] opens the viewer. lore check | lore doctor | lore export are described in PLAN.md; lore import-wavedrom and lore import-bitfield convert WaveDrom diagrams.
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { readFileSync } from 'node:fs';
@@ -62,9 +62,9 @@ else if (cmd === 'export') {
   needBuild(exporter);
   process.argv.splice(2, 1);          // the exporter reads its own arguments
   await import(exporter);
-} else if (cmd === 'import-wavedrom') {
+} else if (cmd === 'import-wavedrom' || cmd === 'import-bitfield') {
   needBuild(importer);
-  process.argv.splice(2, 1);
+  process.argv[2] = cmd.slice('import-'.length);          // the importer is told which kind of diagram, then reads its own arguments
   await import(importer);
 } else if (cmd === 'check') {
   needBuild(checker);
@@ -74,6 +74,6 @@ else if (cmd === 'export') {
   needBuild(app);
   await import(app);
 } else {
-  console.error(`unknown command or directory: ${cmd}\nusage: lore [dir] [--repo <dir>] [--port <n>] [--no-open] | lore check [dir] | lore doctor | lore export <file> | lore import-wavedrom <file>`);
+  console.error(`unknown command or directory: ${cmd}\nusage: lore [dir] [--repo <dir>] [--port <n>] [--no-open] | lore check [dir] | lore doctor | lore export <file> | lore import-wavedrom <file> | lore import-bitfield <file>`);
   process.exitCode = 2;
 }

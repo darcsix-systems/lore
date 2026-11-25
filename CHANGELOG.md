@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Register diagrams.** A `register` code block (Markdown) or `[source,register]` block (AsciiDoc) draws the fields of a register: boxes sized by their bit width, with names, bit numbers, access and reset notes below, a value drawn as one digit per bit, and reserved bits hatched. A wide register splits into lanes, a field that crosses a lane is drawn in each, and a name that does not fit across a narrow field turns sideways. Fields are listed from the lowest bit up, as WaveDrom lists them, and drawn highest bit first, with a setting to flip either. They use the same pastel palette and `style` settings as timing diagrams. See [docs/register.md](docs/register.md) and [docs/register-examples.md](docs/register-examples.md).
+- **Save a register diagram as a file.** Standalone HTML or SVG, from the strip over each diagram or `lore export <file> --register <id|n>` (and `--list-registers`).
+- **`lore import-bitfield`.** Turns a WaveDrom register diagram (the bitfield list of fields, or the `reg` object of WaveJSON) into a `register` block, and lists what it could not carry across.
+- **Writing a register diagram in the editor.** Colours, suggestions, a **Register** button that inserts an example, and a live check.
+- `lore check` reports mistakes in register diagrams, with the line in Markdown.
+- The example specification draws `MAC_CTRL` and `MDIO_CTRL` as register diagrams next to their tables.
+- **Fixed:** the export strip over a timing diagram only appeared on keyboard focus or a touch screen, not when the pointer was over it.
+
 ## 0.4.0
 
 - **Timing diagrams.** A `timing` code block (Markdown) or `[source,timing]` block (AsciiDoc) draws clocks, bits, buses with values, unknown and high-impedance states, and breaks in time, one entry per tick. Arrows, curved arrows and measures join points on the signals; regions shade spans of time with a label below; marks and a legend explain sampling edges. Signals are coloured by type from a soft pastel palette made for dark pages, which deepens on light pages and in PDFs. Line widths, text size, font and weight, tick width, row height and bus shapes are set under `style`. See [docs/timing.md](docs/timing.md) and [docs/timing-examples.md](docs/timing-examples.md).

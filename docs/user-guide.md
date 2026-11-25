@@ -33,7 +33,7 @@ AsciiDoc is coloured as you type: titles, attribute lines, block delimiters, lis
 
 **Timelines.** Inside a `timeline` block the editor helps you write the YAML: it colours keys, dates and lengths, suggests the keys that fit where you are and the values that fit each key, and underlines a mistake as you type, with the reason in a tooltip. The **Timeline** button in the toolbar inserts a complete example with its fields selected, and `Tab` moves from one to the next. See [Timelines](timelines.md#writing-one-in-the-editor).
 
-**Timing diagrams** get the same help inside a `timing` block, and each entry of a wave is coloured by what it is. The **Timing** button inserts an example; typing `timin` at the start of a line offers it too. See [Timing diagrams](timing.md).
+**Timing diagrams** get the same help inside a `timing` block, and each entry of a wave is coloured by what it is. The **Timing** button inserts an example; typing `timin` at the start of a line offers it too. See [Timing diagrams](timing.md). The **Register** button does the same for a `register` block (see [Register diagrams](register.md)).
 
 HTML documents cannot be edited here.
 
@@ -52,6 +52,10 @@ A `timeline` code block draws a bar chart of stages, milestones and margins of e
 ## Timing diagrams
 
 A `timing` code block draws signals over time: clocks, bits, buses, and the arrows, measures and shaded regions that explain them. It has a soft pastel palette for dark themes, which deepens on light themes and in PDFs, and it can be restyled. Hover one to save it as a standalone HTML or SVG file. [Timing diagrams](timing.md) has the format, and [`lore import-wavedrom`](timing.md#importing-a-wavedrom-diagram) turns a WaveDrom diagram into one.
+
+## Register diagrams
+
+A `register` code block draws the fields of a register: their widths, names, access, reset values and bit numbers, in lanes if the register is wide. It uses the same pastel palette and style settings as timing diagrams. Hover one to save it as a standalone HTML or SVG file. [Register diagrams](register.md) has the format, and [`lore import-bitfield`](register.md#importing-a-wavedrom-register-diagram) turns a WaveDrom register diagram into one.
 
 ## Several repositories
 
