@@ -837,6 +837,23 @@ try {
       return !r.querySelector('.register-failed') && r.querySelectorAll('svg.rg').length === 1 && /Status register/.test(r.textContent) && r.querySelectorAll('.rg-box').length === 4;
     }));
     await shot('11d-register-editor');
+    // The diagram the cursor is in is also drawn alone, in a popover that can be turned off.
+    await page.waitForFunction(() => /Status register/.test(document.querySelector('[data-testid=diagram-popover] .doc-host')?.shadowRoot?.textContent ?? ''), { timeout: 8000 });
+    check('the diagram under the cursor is drawn alone in a popover, as typed', await page.evaluate(() => {
+      const r = document.querySelector('[data-testid=diagram-popover] .doc-host').shadowRoot;
+      return r.querySelectorAll('svg.rg').length === 1 && !r.querySelector('.timeline-tools');
+    }));
+    await shot('11e-diagram-popover');
+    await view(`v => { v.dispatch({ selection: { anchor: 0 } }); }`);
+    await page.waitForFunction(() => !document.querySelector('[data-testid=diagram-popover]'), { timeout: 4000 });
+    check('the popover goes when the cursor leaves the diagram', true);
+    await view(`v => { v.dispatch({ selection: { anchor: v.state.doc.length - 12 } }); }`);
+    await page.waitForSelector('[data-testid=diagram-popover]', { timeout: 4000 });
+    await page.evaluate(() => [...document.querySelectorAll('.edit-bar button')].find(b => b.textContent === 'Diagram preview').click());
+    await page.waitForFunction(() => !document.querySelector('[data-testid=diagram-popover]'), { timeout: 4000 });
+    check('the Diagram preview button turns the popover off', true);
+    await page.evaluate(() => [...document.querySelectorAll('.edit-bar button')].find(b => b.textContent === 'Diagram preview').click());
+    await page.waitForSelector('[data-testid=diagram-popover]', { timeout: 4000 });
 
     acceptDialog = 'Discard';
     await page.evaluate(() => [...document.querySelectorAll('.edit-bar button')].find(b => b.textContent === 'Done').click());

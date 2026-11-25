@@ -2,6 +2,7 @@ import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref
 import { markdownTarget } from '../shared/imageFolder.ts';
 import type { DocResponse, RenderedDoc } from '../shared/api.ts';
 import { ConflictError, api, saveSource, uploadImage } from './api.ts';
+import { DiagramPopover, type DiagramText } from './DiagramPopover.tsx';
 import { DocView } from './DocView.tsx';
 import { Editor, type EditorHandle } from './Editor.tsx';
 import { lineForPreviewTop, previewTopForLine, scrollRatio } from './scrollSync.ts';
@@ -49,6 +50,11 @@ export function EditPane({ ref, repo, path, kind, diskHash, customCss, themeKey,
   const [imagesDraft, setImagesDraft] = useState('');
   const [show, setShow] = useState<'edit' | 'preview'>('edit');       // which half shows on a narrow screen
   const driver = useRef<'editor' | 'preview'>('editor');
+  // The diagram the cursor is in, drawn alone as it is typed. Can be turned off; the choice is kept in this browser.
+  const [cursorBlock, setCursorBlock] = useState<DiagramText | null>(null);
+  const [popoverOn, setPopoverOn] = useState(() => { try { return localStorage.getItem('lore.diagramPopover') !== 'off'; } catch { return true; } });
+  const choosePopover = (on: boolean) => { setPopoverOn(on); try { localStorage.setItem('lore.diagramPopover', on ? 'on' : 'off'); } catch { /* not saved */ } };
+  const sameBlock = useCallback((b: DiagramText | null) => setCursorBlock(prev => (prev === b || (prev && b && prev.lang === b.lang && prev.source === b.source) ? prev : b)), []);
 
   const adopt = useCallback((source: string, hash: string) => {
     saved.current = source; base.current = hash; known.current.add(hash);
@@ -195,6 +201,7 @@ export function EditPane({ ref, repo, path, kind, diskHash, customCss, themeKey,
               onChange={e => setImagesDraft(e.target.value)} onBlur={() => void saveImages()} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void saveImages(); } }} />
           </label>
         )}
+        <button className={`chip button${popoverOn ? ' on' : ''}`} aria-pressed={popoverOn} onClick={() => choosePopover(!popoverOn)} title="Show the diagram the cursor is in, drawn alone as you type">Diagram preview</button>
         <button className="chip button" onClick={() => void doSave()} disabled={saving || !dirty} title="Save (Ctrl+S)">Save</button>
         <button className="chip button" onClick={onClose} title="Close the editor">Done</button>
       </div>
@@ -220,8 +227,9 @@ export function EditPane({ ref, repo, path, kind, diskHash, customCss, themeKey,
       {diskHash === null && <div className="notice warn" role="alert">The file is no longer on disk. Saving will not recreate it.</div>}
       <div className="edit-split">
         <div className="edit-left" onWheel={() => { driver.current = 'editor'; }} onPointerDown={() => { driver.current = 'editor'; }} onKeyDown={() => { driver.current = 'editor'; }}>
-          <Editor ref={editor} initial={initial} kind={kind} onChange={change} onSave={() => void doSave()} onImage={image} onScroll={fromEditor} />
+          <Editor ref={editor} initial={initial} kind={kind} onChange={change} onCursorBlock={sameBlock} onSave={() => void doSave()} onImage={image} onScroll={fromEditor} />
         </div>
+        {popoverOn && cursorBlock && <DiagramPopover block={cursorBlock} customCss={customCss} themeKey={themeKey} onClose={() => choosePopover(false)} />}
         <div className="preview-pane" onWheel={() => { driver.current = 'preview'; }} onPointerDown={() => { driver.current = 'preview'; }} onTouchStart={() => { driver.current = 'preview'; }} onScroll={fromPreview}>
           {previewError && <div className="notice error" role="alert">{previewError}</div>}
           {preview && (

@@ -6,7 +6,9 @@ import { HighlightStyle, syntaxHighlighting, indentOnInput } from '@codemirror/l
 import { markdown } from '@codemirror/lang-markdown';
 import { autocompletion } from '@codemirror/autocomplete';
 import { asciidoc } from './asciidoc.ts';
-import { diagramLinter } from './diagramEditor.ts';
+import { diagramAt, diagramLinter } from './diagramEditor.ts';
+
+const DIAGRAM_LANGS = ['timeline', 'timing', 'register', 'regmap', 'memory'] as const;
 import { TIMELINE_SPEC, insertTimeline, isTimelineInfo, timelineCompletion, timelineLanguage, timelineSnippetCompletion } from './timelineEditor.ts';
 import { TIMING_SPEC, insertTiming, isTimingInfo, timingCompletion, timingLanguage, timingSnippetCompletion } from './timingEditor.ts';
 import { MEMORY_SPEC, insertMemory, isMemoryInfo, memoryCompletion, memoryLanguage, memorySnippetCompletion } from './memoryEditor.ts';
@@ -37,6 +39,8 @@ interface Props {
   initial: string;
   kind: 'markdown' | 'asciidoc';
   onChange: (text: string) => void;
+  /** The diagram block the cursor is in, with its text, or null. Called when the cursor moves or the text changes. */
+  onCursorBlock?: (block: { lang: string; source: string } | null) => void;
   onSave: () => void;
   /** Called for each image pasted or dropped; returns the text to insert, or null to ignore. */
   onImage: (file: File) => Promise<string | null>;
@@ -95,12 +99,12 @@ const highlight = HighlightStyle.define([
 const imageFiles = (data: DataTransfer | null) =>
   [...(data?.files ?? [])].filter(f => f.type.startsWith('image/'));
 
-export function Editor({ ref, initial, kind, onChange, onSave, onImage, onScroll }: Props) {
+export function Editor({ ref, initial, kind, onChange, onCursorBlock, onSave, onImage, onScroll }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   // The callbacks change on every render; the editor reads the latest through this.
-  const latest = useRef({ onChange, onSave, onImage, onScroll });
-  latest.current = { onChange, onSave, onImage, onScroll };
+  const latest = useRef({ onChange, onCursorBlock, onSave, onImage, onScroll });
+  latest.current = { onChange, onCursorBlock, onSave, onImage, onScroll };
   const silent = useRef(false);
 
   useEffect(() => {
@@ -115,7 +119,10 @@ export function Editor({ ref, initial, kind, onChange, onSave, onImage, onScroll
       lineNumbers(), history(), drawSelection(), highlightActiveLine(), indentOnInput(),
       EditorView.lineWrapping, theme, syntaxHighlighting(highlight),
       keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => { latest.current.onSave(); return true; } }, indentWithTab, ...defaultKeymap, ...historyKeymap]),
-      EditorView.updateListener.of(u => { if (u.docChanged && !silent.current) latest.current.onChange(u.state.doc.toString()); }),
+      EditorView.updateListener.of(u => {
+        if (u.docChanged && !silent.current) latest.current.onChange(u.state.doc.toString());
+        if ((u.docChanged || u.selectionSet) && latest.current.onCursorBlock) latest.current.onCursorBlock(diagramAt(u.state.doc, u.state.selection.main.head, kind, DIAGRAM_LANGS));
+      }),
       EditorView.domEventHandlers({
         paste(e, v) { const files = imageFiles(e.clipboardData); if (!files.length) return false; e.preventDefault(); insertImages(files, v); return true; },
         drop(e, v) { const files = imageFiles(e.dataTransfer); if (!files.length) return false; e.preventDefault(); insertImages(files, v); return true; },

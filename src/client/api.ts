@@ -19,8 +19,8 @@ const call = (url: string, init: RequestInit = {}) => fetch(url, { credentials: 
 const request = async <T,>(url: string, init: RequestInit = {}): Promise<T> => (await ok(await call(url, init))).json() as Promise<T>;
 
 const get = <T,>(url: string) => request<T>(url);
-const send = <T,>(method: 'POST' | 'PUT' | 'DELETE', url: string, body?: unknown) =>
-  request<T>(url, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+const send = <T,>(method: 'POST' | 'PUT' | 'DELETE', url: string, body?: unknown, signal?: AbortSignal) =>
+  request<T>(url, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), signal });
 
 const enc = (p: string) => p.split('/').map(encodeURIComponent).join('/');
 
@@ -44,6 +44,8 @@ export const api = {
   renameFile: (repo: string, from: string, to: string, links?: Array<{ path: string; hash: string }>) =>
     send<{ path: string; from: string; links?: { updated: string[]; skipped: Array<{ path: string; reason: string }> } }>('POST', `/api/rename/${encodeURIComponent(repo)}`, { from, to, links }),
   /** What a rename would do to the links in the repo: the documents that would change, with a few of the edits. Changes nothing. */
+  /** Draws one diagram's text alone, for the editor's popover. Changes nothing. */
+  diagram: (lang: string, source: string, signal?: AbortSignal) => send<{ html?: string; error?: string; line?: number; warnings: string[] }>('POST', '/api/diagram', { lang, source }, signal),
   renameLinks: (repo: string, from: string, to: string) =>
     send<{ files: Array<{ path: string; hash: string; count: number; edits: Array<{ line: number; before: string; after: string }> }>; skipped: number }>('POST', `/api/rename/${encodeURIComponent(repo)}/links`, { from, to }),
   search: (q: string, repo?: string) => get<SearchResponse>(`/api/search?q=${encodeURIComponent(q)}${repo ? `&repo=${encodeURIComponent(repo)}` : ''}`),

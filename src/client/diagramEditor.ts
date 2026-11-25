@@ -33,6 +33,19 @@ export interface DiagramSpec {
 /** A diagram block in the document. Lines count from 1; `first` to `last` are the lines of YAML, not the fences. */
 export interface Block { open: number; first: number; last: number; closed: boolean }
 
+/** The diagram block the cursor is in (its fences count as inside), with its text, or null. */
+export function diagramAt(doc: Text, pos: number, kind: DocKind, langs: readonly string[]): { lang: string; source: string } | null {
+  const line = doc.lineAt(pos).number;
+  for (const lang of langs) {
+    for (const b of findBlocks(doc, kind, lang)) {
+      if (line >= b.open && line <= (b.closed ? b.last + 1 : b.last) && b.last >= b.first) {
+        return { lang, source: doc.sliceString(doc.line(b.first).from, doc.line(b.last).to) };
+      }
+    }
+  }
+  return null;
+}
+
 /** The server draws a fenced block as this kind of diagram when the first word of its info string is its name, in any case. */
 export const isInfo = (info: string, lang: string) => info.trim().split(/\s/)[0]!.toLowerCase() === lang;
 

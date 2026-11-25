@@ -33,7 +33,7 @@ AsciiDoc is coloured as you type: titles, attribute lines, block delimiters, lis
 
 **Timelines.** Inside a `timeline` block the editor helps you write the YAML: it colours keys, dates and lengths, suggests the keys that fit where you are and the values that fit each key, and underlines a mistake as you type, with the reason in a tooltip. The **Timeline** button in the toolbar inserts a complete example with its fields selected, and `Tab` moves from one to the next. See [Timelines](timelines.md#writing-one-in-the-editor).
 
-**Timing diagrams** get the same help inside a `timing` block, and each entry of a wave is coloured by what it is. The **Timing** button inserts an example; typing `timin` at the start of a line offers it too. See [Timing diagrams](timing.md). The **Register** button does the same for a `register` block (see [Register diagrams](register.md)).
+**Timing diagrams** get the same help inside a `timing` block, and each entry of a wave is coloured by what it is. The **Timing** button inserts an example; typing `timin` at the start of a line offers it too. See [Timing diagrams](timing.md). The **Register** button does the same for a `register` block (see [Register diagrams](register.md)). When the cursor is inside any of these diagram blocks, the diagram is also drawn alone in a small panel over the preview as you type, with the mistake in words under the last good drawing; the **Diagram preview** button turns the panel off.
 
 HTML documents cannot be edited here.
 

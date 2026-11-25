@@ -10,7 +10,8 @@ import { PathError, resolveSafe } from './paths.ts';
 import { PdfError } from './pdf/errors.ts';
 import { exportDocument } from './pdf/export.ts';
 import { ExportError, exportTimeline } from './timelines.ts';
-import { KIND_NAMES } from './render/diagrams.ts';
+import { KIND_NAMES, diagramForLang } from './render/diagrams.ts';
+import { toHtml } from 'hast-util-to-html';
 import type { PdfTeam } from './pdf/team.ts';
 import { renderDocument, newContext } from './render/index.ts';
 import { RepoError, buildTree, expandHome, scopeMatcher, type Repo, type RepoRegistry } from './repos.ts';
@@ -241,6 +242,17 @@ export function createApp(opts: AppOptions) {
     const result = await renderDocument(kind, b.source, ctx);
     const doc: DocResponse = { repo: repo.id, path: safeRel, fileStatus: 'unknown', kind, title: result.title, html: result.html, headings: result.headings, blocked: result.blocked };
     return c.json(doc);
+  });
+
+  // One diagram, drawn alone and at once: the editor shows the block the cursor is in while it is being typed. Reads only; nothing is
+  // saved, and the drawing is built by the same code as in a document, so it is what the document will show.
+  app.post('/api/diagram', async c => {
+    const b = await jsonBody(c, 200_000);
+    const def = typeof b.lang === 'string' ? diagramForLang(b.lang) : undefined;
+    if (!def) throw new PathError('Say which kind of diagram');
+    if (typeof b.source !== 'string' || b.source.length > 130_000) throw new PathError('Send the diagram text');
+    const block = def.draw(b.source, 0, undefined, false);
+    return c.json(block.ok ? { html: toHtml(block.element, { allowDangerousHtml: false }), warnings: block.warnings } : { error: block.error.message, line: block.error.line, warnings: [] });
   });
 
   // A pasted image is saved next to the document, in its images folder, and never replaces a file.
