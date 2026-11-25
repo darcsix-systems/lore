@@ -1,12 +1,13 @@
 export type TimelineFormat = 'html' | 'svg';
 export type TimelineScheme = 'auto' | 'light' | 'dark';
-export type DiagramKind = 'timeline' | 'timing';
+export type DiagramKind = 'timeline' | 'timing' | 'register';
 /** `key` identifies the diagram's text as drawn, so the server can refuse if the file has changed since. */
 export type ExportTimeline = (number: number, format: TimelineFormat, scheme: TimelineScheme, key: string, kind: DiagramKind) => void;
 
 const KINDS = [
   { kind: 'timeline', selector: '.timeline[data-timeline]', number: 'timeline', key: 'timelineKey', noun: 'timeline' },
   { kind: 'timing', selector: '.timing[data-timing]', number: 'timing', key: 'timingKey', noun: 'timing diagram' },
+  { kind: 'register', selector: '.register[data-register]', number: 'register', key: 'registerKey', noun: 'register diagram' },
 ] as const;
 
 const KEY = 'lore.timelineScheme';

@@ -60,7 +60,7 @@ pre.mermaid.failed { opacity: 0.6; }
 .register { --tm-text: var(--t-text); --tm-muted: var(--t-text-muted); --tm-font: var(--t-font-body); position: relative; }
 .timing { --tm-text: var(--t-text); --tm-muted: var(--t-text-muted); --tm-grid: var(--t-border); --tm-font: var(--t-font-body); position: relative; }
 .timeline-tools { position: absolute; top: -2px; right: 0; display: flex; gap: 6px; opacity: 0; transition: opacity .12s; }
-.timeline:hover .timeline-tools, .timeline-tools:focus-within { opacity: 1; }
+.timeline:hover .timeline-tools, .timing:hover .timeline-tools, .register:hover .timeline-tools, .timeline-tools:focus-within { opacity: 1; }
 @media (hover: none) { .timeline-tools { opacity: 1; } }
 .timeline-tools select, .timeline-tools button { font: 500 11.5px var(--t-font-body); color: var(--t-text-muted); background: var(--t-surface); border: 1px solid var(--t-border); border-radius: 6px; padding: 3px 9px; cursor: pointer; }
 .timeline-tools button:hover, .timeline-tools select:hover { color: var(--t-text); border-color: var(--t-text-muted); }

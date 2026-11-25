@@ -339,6 +339,11 @@ try {
   check('its text takes the colour of the document text, and a typed signal the pastel colour', await shadow(r => getComputedStyle(r.querySelector('.tm-name')).fill === getComputedStyle(r.querySelector('p')).color
     && getComputedStyle(r.querySelector('.tm-sig.tm-c0')).color === 'rgb(143, 199, 242)'));
   check('the export strip is offered over it', await shadow(r => [...r.querySelectorAll('.timing .timeline-tools button')].map(b => b.textContent).join() === 'HTML,SVG'));
+  await page.hover('.doc-host');
+  await page.evaluate(() => { document.querySelector('.doc-host').shadowRoot.querySelector('.timing').scrollIntoView({ block: 'center' }); });
+  { const box = await page.evaluate(() => { const r = document.querySelector('.doc-host').shadowRoot.querySelector('.timing svg').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    await page.mouse.move(box.x, box.y); await new Promise(r => setTimeout(r, 400));
+    check('the export strip shows when the pointer is over a timing diagram', await shadow(r => getComputedStyle(r.querySelector('.timing .timeline-tools')).opacity === '1')); }
   await shot('timing');
   const pressTiming = (label, scheme) => page.evaluate(`(() => { const r = document.querySelector('.doc-host').shadowRoot;
     const s = r.querySelector('.timing .timeline-tools select'); s.value = ${JSON.stringify(scheme)}; s.dispatchEvent(new Event('change'));
@@ -358,7 +363,6 @@ try {
   const tmHtml = await fileNamed('apb.html');
   check('a timing diagram is saved as a page that needs nothing else', tmHtml !== null && tmHtml.startsWith('<!doctype html>') && tmHtml.includes('--tm-c0:#2f78b5') && !/<script|<link|https?:\/\/(?!www\.w3\.org)/.test(tmHtml));
   check('exporting left the docs repo as it was (timing diagrams)', !execFileSync('git', ['-C', repo, 'status', '--porcelain']).toString().split(String.fromCharCode(10)).some(l => /^( M|M |D | D)/.test(l)));
-  await cdp.detach();
   // Register diagrams: drawn in the page like the others.
   await page.goto(`${origin}/view/sample-docs/reg.md`, { waitUntil: 'networkidle2' });
   await page.waitForSelector('.doc-host');
@@ -368,6 +372,19 @@ try {
   check('its text takes the colour of the document text, and a typed field the pastel colour', await shadow(r => getComputedStyle(r.querySelector('.rg-name')).fill === getComputedStyle(r.querySelector('p')).color
     && getComputedStyle(r.querySelector('.rg-field.tm-c0')).color === 'rgb(143, 199, 242)'));
   await shot('register');
+  check('the export strip is offered over it', await shadow(r => [...r.querySelectorAll('.register .timeline-tools button')].map(b => b.textContent).join() === 'HTML,SVG'));
+  await page.evaluate(() => { document.querySelector('.doc-host').shadowRoot.querySelector('.register').scrollIntoView({ block: 'center' }); });
+  { const box = await page.evaluate(() => { const r = document.querySelector('.doc-host').shadowRoot.querySelector('.register svg').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    await page.mouse.move(box.x, box.y); await new Promise(r => setTimeout(r, 400));
+    check('the export strip shows when the pointer is over a register diagram', await shadow(r => getComputedStyle(r.querySelector('.register .timeline-tools')).opacity === '1')); }
+  const pressRegister = (label, scheme) => page.evaluate(`(() => { const r = document.querySelector('.doc-host').shadowRoot;
+    const s = r.querySelector('.register .timeline-tools select'); s.value = ${JSON.stringify(scheme)}; s.dispatchEvent(new Event('change'));
+    [...r.querySelectorAll('.register .timeline-tools button')].find(b => b.textContent === ${JSON.stringify(label)}).click(); })()`);
+  await pressRegister('SVG', 'dark');
+  const rgSvg = await fileNamed('reg.svg');
+  check('a register diagram is saved as SVG with its colours written out for the chosen scheme, and no strip',
+    rgSvg !== null && rgSvg.startsWith('<?xml') && rgSvg.includes('.tm-c0{color:#8fc7f2}') && !rgSvg.includes('var(') && !rgSvg.includes('prefers-color-scheme') && !rgSvg.includes('timeline-tools'));
+  await cdp.detach();
   await page.goto(`${origin}/view/sample-docs/reg-broken.md`, { waitUntil: 'networkidle2' });
   await page.waitForSelector('.doc-host');
   check('a mistake in a register diagram is shown above its source', await shadow(r => /Register diagram error: .*whole number/.test(r.querySelector('.diagram-error')?.textContent ?? '') && !!r.querySelector('.register-failed pre')));
@@ -774,6 +791,19 @@ try {
     await page.waitForSelector('.cm-lintRange-error', { timeout: 8000 });
     { const hit = await page.$$eval('.cm-lintRange-error', es => es.map(e => e.textContent)); check('a mistake in a wave is underlined', hit.some(x => x.includes('q')), JSON.stringify(hit)); }
     await shot('11c-timing-editor');
+
+    // Register diagrams get the same help.
+    await view(`v => { v.dispatch({ selection: { anchor: v.state.doc.length } }); v.focus(); }`);
+    await page.evaluate(() => [...document.querySelectorAll('.edit-bar button')].find(b => b.textContent === 'Register').click());
+    await page.waitForFunction(() => (document.querySelector('.cm-content').cmTile.root.view.state.doc.toString().match(/```register/g) ?? []).length === 1, { timeout: 4000 });
+    check('the Register button inserts a block with the first field selected', (await selected()) === 'Control register', await selected());
+    await page.keyboard.type('Status register');
+    await page.waitForFunction(() => document.querySelector('.preview-pane .doc-host')?.shadowRoot?.querySelectorAll('svg.rg').length === 1, { timeout: 8000 });
+    check('the inserted register diagram is drawn in the preview, and is valid as it stands', await page.evaluate(() => {
+      const r = document.querySelector('.preview-pane .doc-host').shadowRoot;
+      return !r.querySelector('.register-failed') && r.querySelectorAll('svg.rg').length === 1 && /Status register/.test(r.textContent) && r.querySelectorAll('.rg-box').length === 4;
+    }));
+    await shot('11d-register-editor');
 
     acceptDialog = 'Discard';
     await page.evaluate(() => [...document.querySelectorAll('.edit-bar button')].find(b => b.textContent === 'Done').click());

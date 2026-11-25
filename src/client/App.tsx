@@ -226,7 +226,7 @@ export function App() {
     finally { setExporting(false); }
   }, [repoId, loc.path, exporting, editing, fail]);
 
-  const saveTimeline = useCallback(async (number: number, format: 'html' | 'svg', scheme: 'auto' | 'light' | 'dark', key: string, kind: 'timeline' | 'timing') => {
+  const saveTimeline = useCallback(async (number: number, format: 'html' | 'svg', scheme: 'auto' | 'light' | 'dark', key: string, kind: 'timeline' | 'timing' | 'register') => {
     if (!repoId || !loc.path) return;
     setError(null);
     try {

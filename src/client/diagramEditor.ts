@@ -255,12 +255,12 @@ export function insertDiagram(view: EditorView, kind: DocKind, spec: DiagramSpec
 }
 
 /**
- * Typing the first five letters of the name at the start of a line ("timel", "timin") offers the whole block (or "t", when
+ * Typing the first five letters of the name at the start of a line ("timel", "timin", "regis") offers the whole block (or "t", when
  * asked with Ctrl+Space). It does not wake up for a shorter word, nor on a line that continues a paragraph (the line above
  * has text), so ordinary prose, including a hard-wrapped line that starts with the name, is left alone and Enter stays Enter.
  */
 export const snippetCompletion = (kind: DocKind, spec: DiagramSpec): CompletionSource => context => {
-  const word = context.matchBefore(context.explicit ? /^[ \t]*t\w*/m : new RegExp(`^[ \\t]*${spec.lang.slice(0, 5)}\\w*`, 'm'));
+  const word = context.matchBefore(new RegExp(`^[ \\t]*${context.explicit ? spec.lang[0] : spec.lang.slice(0, 5)}\\w*`, 'm'));
   if (!word || contextAt(spec, context.state.doc, context.pos, kind)) return null;
   const n = context.state.doc.lineAt(context.pos).number;
   if (!context.explicit && n > 1 && context.state.doc.line(n - 1).text.trim() !== '') return null;

@@ -343,7 +343,7 @@ export function createApp(opts: AppOptions) {
   });
 
   // ---- Timeline export: one timeline of a document as a standalone HTML page or SVG. Reads only; the file goes to the browser. ----
-  for (const diagram of ['timeline', 'timing'] as const) {
+  for (const diagram of ['timeline', 'timing', 'register'] as const) {
     app.post(`/api/${diagram}/*`, async c => {
       const { repo, rel } = splitPath(c, `/api/${diagram}/`);
       const format = c.req.query('format') ?? 'html';

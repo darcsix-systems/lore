@@ -5,6 +5,7 @@ import { PathError, resolveSafe } from './paths.ts';
 import { newContext, renderDocument } from './render/index.ts';
 import { standaloneTimeline, timelineFileName } from './render/timeline/standalone.ts';
 import { standaloneTiming, timingFileName } from './render/timing/standalone.ts';
+import { standaloneRegister, registerFileName } from './render/register/standalone.ts';
 import type { Scheme, TimelineFormat } from './render/timeline/standalone.ts';
 
 /** A request the person can fix. `status` is the HTTP status the API uses. */
@@ -14,8 +15,9 @@ export class ExportError extends Error {
 }
 
 /** The two kinds of diagram a document can hold and a person can save as a file. */
-export type DiagramKind = 'timeline' | 'timing';
-const NOUN: Record<DiagramKind, string> = { timeline: 'timeline', timing: 'timing diagram' };
+export type DiagramKind = 'timeline' | 'timing' | 'register';
+const NOUN: Record<DiagramKind, string> = { timeline: 'timeline', timing: 'timing diagram', register: 'register diagram' };
+const NOUNS: Record<DiagramKind, string> = { timeline: 'Timelines', timing: 'Timing diagrams', register: 'Register diagrams' };
 
 /** One timeline (or timing diagram) of a document. `number` counts from 1; `key` identifies its text. */
 export interface TimelineInfo { number: number; id: string; title: string; key: string; source: string; error?: string }
@@ -29,14 +31,14 @@ export async function listTimelines(root: string, relPath: string, repoId = 'exp
   try { located = await resolveSafe(root, relPath); } catch (e) { throw e instanceof PathError ? new ExportError(e.message, e.status === 404 ? 404 : 400) : e; }
   const { abs, rel } = located;
   const kind = docKind(rel);
-  if (!kind || kind === 'html') throw new ExportError(`${diagram === 'timing' ? 'Timing diagrams are' : 'Timelines are'} found in Markdown and AsciiDoc documents.`, 400);
+  if (!kind || kind === 'html') throw new ExportError(`${NOUNS[diagram]} are found in Markdown and AsciiDoc documents.`, 400);
   const info = await stat(abs);
   if (!info.isFile()) throw new ExportError('Not a document.', 404);
   if (info.size > MAX_DOC_BYTES) throw new ExportError('The document is too large.', 413);
 
   const ctx = newContext(repoId, root, rel);
   const noted: NonNullable<typeof ctx.timelines> = [];
-  if (diagram === 'timing') ctx.timings = noted; else ctx.timelines = noted;
+  if (diagram === 'timing') ctx.timings = noted; else if (diagram === 'register') ctx.registers = noted; else ctx.timelines = noted;
   await renderDocument(kind, await readFile(abs, 'utf8'), ctx);
   // The render has already read and drawn each one, so what it noted is used as it is.
   const timelines = noted.map((t, i): TimelineInfo => ({ number: i + 1, ...t }));
@@ -73,7 +75,7 @@ export function pickTimeline(timelines: TimelineInfo[], selector?: string, diagr
  */
 export function chooseTimelineFormat(output: string | undefined, format: string | undefined, diagram: DiagramKind = 'timeline'): TimelineFormat {
   const ext = output ? path.extname(output).toLowerCase() : '';
-  if (output && !['.html', '.htm', '.svg'].includes(ext)) throw new ExportError(`${diagram === 'timing' ? 'A timing diagram' : 'A timeline'} is saved as .html, .htm or .svg: end the -o name with one of them.`, 400);
+  if (output && !['.html', '.htm', '.svg'].includes(ext)) throw new ExportError(`A ${NOUN[diagram]} is saved as .html, .htm or .svg: end the -o name with one of them.`, 400);
   if (format !== undefined && format !== 'html' && format !== 'svg') throw new ExportError('--format must be html or svg.', 400);
   const chosen: TimelineFormat = (format as TimelineFormat | undefined) ?? (ext === '.svg' ? 'svg' : 'html');
   if (output && (ext === '.svg') !== (chosen === 'svg')) throw new ExportError(`--format ${chosen} does not match the name ${path.basename(output)}.`, 400);
@@ -91,9 +93,9 @@ export async function exportTimeline(root: string, relPath: string, selector: st
   if (key !== undefined && /^\d+$/.test(selector ?? '') && timelines[Number(selector) - 1]?.key !== key) throw stale();
   const t = pickTimeline(timelines, selector, diagram);
   if (key !== undefined && key !== t.key) throw stale();
-  const file = diagram === 'timing' ? standaloneTiming(t.source, format, { scheme }) : standaloneTimeline(t.source, format, { scheme });
+  const file = diagram === 'register' ? standaloneRegister(t.source, format, { scheme }) : diagram === 'timing' ? standaloneTiming(t.source, format, { scheme }) : standaloneTimeline(t.source, format, { scheme });
   const base = path.posix.basename(rel).replace(/\.[^.]+$/, '');
   // Named by its id when that picks it out of the document, otherwise by its number.
   const unique = t.id !== '' && timelines.filter(x => x.id === t.id).length === 1;
-  return { text: file.text, contentType: file.contentType, filename: (diagram === 'timing' ? timingFileName : timelineFileName)(base, unique ? t.id : timelines.length > 1 ? String(t.number) : '', format) };
+  return { text: file.text, contentType: file.contentType, filename: (diagram === 'register' ? registerFileName : diagram === 'timing' ? timingFileName : timelineFileName)(base, unique ? t.id : timelines.length > 1 ? String(t.number) : '', format) };
 }

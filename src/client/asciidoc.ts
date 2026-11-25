@@ -6,9 +6,9 @@ import { timingParser } from './timingEditor.ts';
 
 interface State {
   /** Inside a block whose lines are taken literally until the same delimiter comes back. */
-  block: { delimiter: string; kind: 'comment' | 'literal' | 'timeline' | 'timing' } | null;
+  block: { delimiter: string; kind: 'comment' | 'literal' | 'timeline' | 'timing' | 'register' } | null;
   /** The line above was [source,timeline] or [source,timing], so the block that starts next holds that diagram. */
-  diagram: 'timeline' | 'timing' | null;
+  diagram: 'timeline' | 'timing' | 'register' | null;
   /** The timing colourer's own state: it follows the entries of a wave from one token to the next. */
   timing: { quoted: boolean; bare: boolean; waveNext: boolean };
 }
@@ -27,9 +27,9 @@ export const asciidocParser: StreamParser<State> = {
   copyState: s => ({ block: s.block && { ...s.block }, diagram: s.diagram, timing: { ...s.timing } }),
   token(stream, state) {
     // Inside a timeline or timing block the lines are YAML, coloured by that diagram's own parser.
-    if (state.block?.kind === 'timeline' || state.block?.kind === 'timing') {
+    if (state.block?.kind === 'timeline' || state.block?.kind === 'timing' || state.block?.kind === 'register') {
       if (stream.sol() && stream.string.trim() === state.block.delimiter) { stream.skipToEnd(); state.block = null; return 'contentSeparator'; }
-      return state.block.kind === 'timing' ? timingParser.token(stream, state.timing) : timelineParser.token(stream, null);
+      return state.block.kind === 'timeline' ? timelineParser.token(stream, null) : timingParser.token(stream, state.timing);   // a register is coloured like a timing diagram
     }
     if (stream.sol()) {
       const wasDiagram = state.diagram;
@@ -47,7 +47,7 @@ export const asciidocParser: StreamParser<State> = {
       if ((m = stream.match(/^(?:-{4,}|\.{4,}|\+{4,})\s*$/) as RegExpMatchArray | null)) {
         const delimiter = m[0].trim();
         state.block = { delimiter, kind: wasDiagram && delimiter.startsWith('-') ? wasDiagram : 'literal' };
-        if (wasDiagram === 'timing') state.timing = { quoted: false, bare: false, waveNext: false };
+        if (wasDiagram === 'timing' || wasDiagram === 'register') state.timing = { quoted: false, bare: false, waveNext: false };
         return 'contentSeparator';
       }
       if ((m = stream.match(/^(={1,6})[ \t]+\S.*$/) as RegExpMatchArray | null)) return `heading${m[1]!.length}`;
@@ -57,6 +57,7 @@ export const asciidocParser: StreamParser<State> = {
       if ((m = stream.match(/^\[[^\]\n]*\]\s*$/) as RegExpMatchArray | null)) {
         if (/^\[source\s*,\s*timeline\b/i.test(m[0])) state.diagram = 'timeline';
         else if (/^\[source\s*,\s*timing\b/i.test(m[0])) state.diagram = 'timing';
+        else if (/^\[source\s*,\s*register\b/i.test(m[0])) state.diagram = 'register';
         return 'processingInstruction';
       }
       if (stream.match(/^\.[^\s.].*$/)) return 'strong';                         // block title
