@@ -216,3 +216,5 @@ a { color: var(--t-link); }
 .path-prompt .notice { margin: 0; }
 .chip.primary { color: var(--t-heading); border-color: var(--t-accent); background: var(--t-accent-soft); }
 .chip.primary:disabled { opacity: 0.5; }
+.path-prompt .review-summary { margin: 0; line-height: 1.45; }
+.path-prompt .review-items { margin: 0; padding: 0 0 0 18px; max-height: 220px; overflow: auto; font: 12.5px/1.5 var(--t-font-mono); color: var(--t-text-muted); }

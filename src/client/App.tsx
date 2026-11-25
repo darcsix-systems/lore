@@ -344,13 +344,36 @@ export function App() {
           }} />
       )}
       {prompt === 'rename' && repoId && loc.path && (
-        <PathPrompt title="Rename or move" label="New path" submit="Rename" hint="Keep the extension. Links to this document from other documents are not updated; run lore check afterwards to find them."
+        <PathPrompt title="Rename or move" label="New path" submit="Rename" hint="Keep the extension. If other documents link to this one, you are asked whether to update those links."
           initial={loc.path} onClose={() => setPrompt(null)}
+          review={async to => {
+            const plan = await api.renameLinks(repoId, loc.path!, to);
+            if (!plan.files.length) return null;
+            const self = plan.files.find(f => f.path === loc.path);
+            const others = plan.files.filter(f => f !== self);
+            const total = plan.files.reduce((n, f) => n + f.count, 0);
+            const parts = [others.length ? `${others.reduce((n, f) => n + f.count, 0)} link${others.reduce((n, f) => n + f.count, 0) === 1 ? '' : 's'} to it in ${others.length} other document${others.length === 1 ? '' : 's'}` : '', self ? `${self.count} link${self.count === 1 ? '' : 's'} inside it that would stop working from its new place` : ''].filter(Boolean);
+            const go = (links: Array<{ path: string; hash: string }>) => async () => {
+              const moved = await api.renameFile(repoId, loc.path!, to, links);
+              setPrompt(null); await loadTree(repoId);
+              navigate(viewUrl(repoId, moved.path), true);
+              const made = moved.links?.updated.length ?? 0, left = moved.links?.skipped.length ?? 0;
+              setRenamed({ path: moved.path, text: `Renamed ${moved.from} to ${moved.path}.${links.length ? ` Updated links in ${made} document${made === 1 ? '' : 's'}.` : ' Links were not updated; run lore check to find them.'}${left ? ` ${left} could not be updated (${moved.links!.skipped.map(s => `${s.path}: ${s.reason}`).join('; ')}); run lore check.` : ''}` });
+            };
+            return {
+              summary: `This would change ${total} link${total === 1 ? '' : 's'}: ${parts.join(', and ')}. Nothing is changed until you choose.`,
+              items: plan.files.map(f => `${f.path}: ${f.count} link${f.count === 1 ? '' : 's'}${f.edits[0] ? `, such as ${f.edits[0].before} → ${f.edits[0].after}` : ''}`),
+              actions: [
+                { label: 'Rename and update links', primary: true, run: go(plan.files.map(f => ({ path: f.path, hash: f.hash }))) },
+                { label: 'Rename only', run: go([]) },
+              ],
+            };
+          }}
           onSubmit={async to => {
             const moved = await api.renameFile(repoId, loc.path!, to);
             setPrompt(null); await loadTree(repoId);
             navigate(viewUrl(repoId, moved.path), true);
-            setRenamed({ path: moved.path, text: `Renamed ${moved.from} to ${moved.path}. Links from other documents are not updated; run lore check to find them.` });
+            setRenamed({ path: moved.path, text: `Renamed ${moved.from} to ${moved.path}.` });
           }} />
       )}
       {repoPanel && <RepoPanel repos={repos} onRepos={setRepos} onOpen={id => { navigate(`/view/${encodeURIComponent(id)}`); setRepoPanel(false); }} onClose={() => setRepoPanel(false)} />}

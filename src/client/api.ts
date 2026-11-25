@@ -41,7 +41,11 @@ export const api = {
   imageFolder: () => get<{ folder: string; default: string }>('/api/settings/images'),
   setImageFolder: (folder: string | null) => send<{ folder: string; default: string }>('PUT', '/api/settings/images', { folder }),
   createFile: (repo: string, path: string) => send<{ path: string; kind: 'markdown' | 'asciidoc' }>('POST', `/api/files/${encodeURIComponent(repo)}`, { path }),
-  renameFile: (repo: string, from: string, to: string) => send<{ path: string; from: string }>('POST', `/api/rename/${encodeURIComponent(repo)}`, { from, to }),
+  renameFile: (repo: string, from: string, to: string, links?: Array<{ path: string; hash: string }>) =>
+    send<{ path: string; from: string; links?: { updated: string[]; skipped: Array<{ path: string; reason: string }> } }>('POST', `/api/rename/${encodeURIComponent(repo)}`, { from, to, links }),
+  /** What a rename would do to the links in the repo: the documents that would change, with a few of the edits. Changes nothing. */
+  renameLinks: (repo: string, from: string, to: string) =>
+    send<{ files: Array<{ path: string; hash: string; count: number; edits: Array<{ line: number; before: string; after: string }> }>; skipped: number }>('POST', `/api/rename/${encodeURIComponent(repo)}/links`, { from, to }),
   search: (q: string, repo?: string) => get<SearchResponse>(`/api/search?q=${encodeURIComponent(q)}${repo ? `&repo=${encodeURIComponent(repo)}` : ''}`),
   source: (repo: string, path: string) => get<SourceResponse>(`/api/source/${encodeURIComponent(repo)}/${enc(path)}`),
   preview: (repo: string, path: string, source: string) => send<DocResponse>('POST', `/api/preview/${encodeURIComponent(repo)}/${enc(path)}`, { source }),

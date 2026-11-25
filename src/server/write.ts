@@ -227,7 +227,7 @@ export async function createDocument(rootReal: string, input: unknown) {
 /**
  * Renames or moves an existing document. The extension must stay the same, a link cannot be renamed, and nothing
  * is ever replaced: the new name is claimed with a hard link first, and the old one removed only once that worked.
- * Links in other documents are not updated.
+ * Links in other documents are not updated here: relink.ts does that, only when the person agrees, through `saveDocument`.
  */
 export async function renameDocument(rootReal: string, fromInput: unknown, toInput: unknown) {
   if (typeof fromInput !== 'string') throw new PathError('Say which document to rename');

@@ -707,8 +707,20 @@ try {
     await typeInto('moved/e2e-renamed.md'); await page.keyboard.press('Enter');
     await page.waitForSelector('[data-testid=rename-note]', { timeout: 8000 });
     const note = await page.$eval('[data-testid=rename-note]', e => e.textContent);
-    check('a rename moves the file and says links are not updated', page.url().endsWith('/view/sample-docs/moved/e2e-renamed.md') && /not updated/.test(note) && /lore check/.test(note), note);
+    check('a rename moves the file and says so', page.url().endsWith('/view/sample-docs/moved/e2e-renamed.md') && /^Renamed guide\/e2e-created\.md to moved\/e2e-renamed\.md\.$/.test(note), note);
     check('the old file is gone and the new one has the same text', !existsSync(path.join(repo, 'guide/e2e-created.md')) && readFileSync(path.join(repo, 'moved/e2e-renamed.md'), 'utf8') === '# E2e created\n');
+    // Another document links to it: the rename asks, lists what would change, and rewrites only on a yes.
+    writeFileSync(path.join(repo, 'e2e-linker.md'), '# Linker\n\nSee [it](moved/e2e-renamed.md#x).\n');
+    await page.evaluate(() => [...document.querySelectorAll('.topbar button')].find(x => x.textContent.trim() === 'Rename').click());
+    await page.waitForSelector('#path-prompt-input');
+    await typeInto('moved/e2e-again.md'); await page.keyboard.press('Enter');
+    await page.waitForSelector('[data-testid=review-items]', { timeout: 8000 });
+    const listed = await page.$eval('[data-testid=review-items]', e => e.textContent);
+    check('a rename that would break links lists them first, and changes nothing yet', /e2e-linker\.md: 1 link/.test(listed) && /moved\/e2e-renamed\.md#x → moved\/e2e-again\.md#x/.test(listed) && readFileSync(path.join(repo, 'e2e-linker.md'), 'utf8').includes('moved/e2e-renamed.md#x') && existsSync(path.join(repo, 'moved/e2e-renamed.md')), listed);
+    await page.evaluate(() => [...document.querySelectorAll('.path-prompt button')].find(b => b.textContent === 'Rename and update links').click());
+    await page.waitForFunction(() => /Updated links in 1 document/.test(document.querySelector('[data-testid=rename-note]')?.textContent ?? ''), { timeout: 8000 });
+    check('on yes the file moves and the other document links to the new place', !existsSync(path.join(repo, 'moved/e2e-renamed.md')) && readFileSync(path.join(repo, 'e2e-linker.md'), 'utf8') === '# Linker\n\nSee [it](moved/e2e-again.md#x).\n');
+    rmSync(path.join(repo, 'e2e-linker.md'), { force: true });
     rmSync(path.join(repo, 'moved'), { recursive: true, force: true });
     check('the repo is left as it was', status() === '', status());
   }

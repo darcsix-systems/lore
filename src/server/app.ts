@@ -21,6 +21,7 @@ import { mountThemeRoutes } from './themeRoutes.ts';
 import { ThemeError, type ThemeService } from './themes.ts';
 import { ConfigFileError, type UserConfigStore } from './userconfig.ts';
 import { DEFAULT_IMAGE_FOLDER, parseImageFolder } from '../shared/imageFolder.ts';
+import { applyRelinks, planRelinks } from './relink.ts';
 import { ConflictError, MAX_IMAGE_BYTES, createDocument, documentSegments, editableKind, hashSource, readSource, renameDocument, saveDocument, saveImage } from './write.ts';
 
 
@@ -278,13 +279,26 @@ export function createApp(opts: AppOptions) {
     gitCache.delete(repo.root);
     return c.json(made);
   });
-  app.post('/api/rename/:repo', async c => {
+  // What a rename would do to the links in the repo, so the person can say yes first. Reads only.
+  app.post('/api/rename/:repo/links', async c => {
     const repo = repoById(c.req.param('repo'));
     const b = await jsonBody(c, 4000);
     inScope(repo, b.to);
+    const from = (await resolveSafe(repo.root, String(b.from))).rel;
+    const to = documentSegments(b.to).join('/');
+    const plan = await planRelinks(repo, from, to);
+    return c.json({ from, to, files: plan.files.map(f => ({ path: f.path, hash: f.hash, count: f.edits.length, edits: f.edits.slice(0, 5) })), skipped: plan.skipped.length });
+  });
+  app.post('/api/rename/:repo', async c => {
+    const repo = repoById(c.req.param('repo'));
+    const b = await jsonBody(c, 100_000);
+    inScope(repo, b.to);
+    const agreed = Array.isArray(b.links) ? b.links.filter((x): x is { path: string; hash: string } => typeof x?.path === 'string' && typeof x?.hash === 'string') : [];
     const moved = await renameDocument(repo.root, b.from, b.to);
+    // The links are rewritten only in the documents the person agreed to, after the move, each only if it is still what was listed.
+    const links = agreed.length ? await applyRelinks(repo.root, moved.from, moved.path, agreed) : undefined;
     gitCache.delete(repo.root);
-    return c.json(moved);
+    return c.json(links ? { ...moved, links } : moved);
   });
 
   // Where pasted images go. A personal setting, kept with the theme and repos, never in a docs repo.
