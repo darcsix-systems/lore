@@ -9,7 +9,7 @@ export interface RepoLookup {
 /** A problem found while rendering, collected only when the caller (`lore check`) asks for them. */
 export interface CheckProblem {
   severity: 'error' | 'warning';
-  kind: 'link' | 'image' | 'include' | 'repo-link' | 'anchor' | 'asciidoc' | 'remote' | 'timeline';
+  kind: 'link' | 'image' | 'include' | 'repo-link' | 'anchor' | 'asciidoc' | 'remote' | 'timeline' | 'timing';
   message: string;
   /** Line in the source file, when known (Markdown only). */
   line?: number;
@@ -43,6 +43,8 @@ export interface RenderContext {
   refs?: AnchorRef[];
   /** When set, the source of each timeline block is added here, in document order (the number in `data-timeline`), for export. */
   timelines?: Array<TimelineEntry>;
+  /** The same for timing diagrams (`data-timing`), in document order. */
+  timings?: Array<TimelineEntry>;
   /** Positions in the HTML tree are lines of the source (true for Markdown), so problems can say where. */
   lineNumbers?: boolean;
 }

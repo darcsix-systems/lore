@@ -42,6 +42,18 @@ ${colors}
 export const paletteVars = (palette: PaletteName, scheme: 'light' | 'dark') =>
   TIMING_PALETTES[palette].map(([dark, light], i) => `--tm-c${i}:${scheme === 'dark' ? dark : light}`).join(';');
 
+const paletteRules = (prefix: string, scheme: 'light' | 'dark') =>
+  (['pastel', 'vivid'] as const).map(p => `${prefix}.timing.tm-${p}{${paletteVars(p, scheme)}}`).join('\n');
+
+/**
+ * Palette colours for the app: dark values by default, light ones when the document is shown in a light theme (the
+ * viewer marks the article with `data-mode`). Each diagram carries its palette as a class, so two diagrams can differ.
+ */
+export const TIMING_APP_VARS = `${paletteRules('', 'dark')}\n${paletteRules('.doc[data-mode="light"] ', 'light')}`;
+
+/** Fixed light values, for print: nothing here follows a theme. */
+export const TIMING_PRINT_VARS = `.timing{--tm-text:#1e293b;--tm-muted:#5d6878;--tm-grid:#64748b;--tm-grid-a:.4;--tm-grid-row-a:.22;--tm-font:Inter,sans-serif}\n${paletteRules('', 'light')}`;
+
 export type Scheme = 'auto' | 'light' | 'dark';
 const LIGHT = '--tm-text:#1e293b;--tm-muted:#64748b;--tm-grid:#64748b;--tm-grid-a:.35;--tm-grid-row-a:.2';
 const DARK = '--tm-text:#e2e8f0;--tm-muted:#94a3b8;--tm-grid:#94a3b8;--tm-grid-a:.35;--tm-grid-row-a:.2';

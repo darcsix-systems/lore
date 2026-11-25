@@ -35,3 +35,50 @@ describe('drawing a timing diagram', () => {
     expect(svg).toContain('&#x26;');
   });
 });
+
+describe('timing diagrams in documents', async () => {
+  const { newContext, renderDocument } = await import('../src/server/render/index.ts');
+  const MD = (body: string) => `# T\n\n\`\`\`timing\n${body}\`\`\`\n`;
+  const GOOD = 'signals:\n  - { name: CLK, clock: rising }\n  - { name: D, wave: "x [A] . x" }\nticks: 4\n';
+  const render = async (kind: 'markdown' | 'asciidoc', text: string, target: 'screen' | 'pdf' = 'screen') => {
+    const ctx = newContext('r', '/nonexistent', kind === 'markdown' ? 'a.md' : 'a.adoc', undefined, target);
+    ctx.timings = []; ctx.problems = []; ctx.lineNumbers = kind === 'markdown'; ctx.sourceLines = kind === 'markdown';
+    const out = await renderDocument(kind, text, ctx);
+    return { html: out.html, ctx };
+  };
+  it('draws a block in Markdown and AsciiDoc, numbered in order, keeping the palette class', async () => {
+    const md = await render('markdown', `${MD(GOOD)}\n${MD(`${GOOD}style: { palette: vivid }\n`)}`);
+    expect([...md.html.matchAll(/data-timing="(\d+)"/g)].map(m => m[1])).toEqual(['0', '1']);
+    expect(md.html).toMatch(/class="timing tm-pastel"/);
+    expect(md.html).toMatch(/class="timing tm-vivid"/);
+    expect(md.html).toMatch(/<div class="timing[^"]*"[^>]*data-source-line="\d+"/);
+    expect(md.ctx.timings!.map(e => [e.error, e.key.length])).toEqual([[undefined, 12], [undefined, 12]]);
+    const adoc = await render('asciidoc', `= T\n\n[source,timing]\n----\n${GOOD}----\n`);
+    expect(adoc.html).toContain('data-timing="0"');
+    expect(adoc.html).toContain('class="tm"');
+  });
+  it('shows a mistake above the source and reports it with its line', async () => {
+    const { html, ctx } = await render('markdown', MD('signals:\n  - { name: A, wave: "0 q" }\n'));
+    expect(html).toContain('Timing diagram error:');
+    expect(html).toContain('timing-failed');
+    expect(ctx.problems).toEqual([expect.objectContaining({ severity: 'error', kind: 'timing', line: 5, message: expect.stringContaining('"q"') })]);
+    expect(ctx.timings![0]!.error).toMatch(/"q"/);
+  });
+  it('is drawn in the official style for print, whatever the document asks', async () => {
+    const asked = `${GOOD}style: { line-width: 4, font-size: 24, font: "Georgia", font-weight: 700, palette: vivid }\n`;
+    const screen = (await render('markdown', MD(asked))).html;
+    const print = (await render('markdown', MD(asked), 'pdf')).html;
+    expect(screen).toContain('font-size="24"');
+    expect(print).toContain('font-size="12"');
+    expect(print).not.toContain('Georgia');
+    expect(print).toContain('tm-vivid');                     // the colours are the content's own
+  });
+});
+
+describe('drawing size', () => {
+  it('is never larger than its own width, so the text keeps the size that was asked for', () => {
+    const svg = draw('signals:\n  - { name: A, wave: "0 1" }\n');
+    const w = svg.match(/width="([\d.]+)"/)![1];
+    expect(svg).toContain(`max-width:${w}px`);
+  });
+});

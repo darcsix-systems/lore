@@ -21,6 +21,8 @@ writeFileSync(path.join(repo, 'xss.md'), '# XSS probe\n\n<script>window.__pwned 
 writeFileSync(path.join(repo, 'roadmap.md'), '# Roadmap\n\nSchedule overview.\n\n```timeline\nid: roadmap\ntitle: Product roadmap\ntoday: 2026-06-15\naxis: { labels: [month, quarter, year] }\nrows:\n  - label: Chip X\n    start: 2026-01-05\n    phases:\n      - { name: Development, end: 2026-09-30, margin: 2w }\n      - { name: Manufacture, duration: 4m, margin: -1w/+3w }\n    milestones:\n      - { name: Tape-out, date: 2026-09-30, margin: 1w, symbol: flag }\n```\n');
 writeFileSync(path.join(repo, 'charts.md'), '# Charts\n\n```mermaid\npie showData\n  title Area\n  "A" : 40\n  "B" : 30\n  "C" : 20\n  "D" : 10\n```\n\n```mermaid\nxychart-beta\n  title "Rate"\n  x-axis [a, b, c]\n  y-axis "n" 0 --> 10\n  bar [3, 6, 9]\n```\n\n```mermaid\npacket-beta\ntitle Header\n0-15: "Source"\n16-31: "Destination"\n```\n');
 writeFileSync(path.join(repo, 'roadmap-broken.md'), '# Broken roadmap\n\n```timeline\nrows:\n  - phasez: []\n```\n');
+writeFileSync(path.join(repo, 'apb.md'), '# APB\n\nA write transfer.\n\n```timing\ntitle: APB write\nticks: 6\nsignals:\n  - { name: PCLK, clock: rising }\n  - { name: PSEL, type: control, wave: "0 1 . . 0 0" }\n  - { name: PADDR, type: data, wave: "x [0x40] . . x x" }\narrows:\n  - "PSEL@1 -> PADDR@2: setup"\n```\n');
+writeFileSync(path.join(repo, 'apb-broken.md'), '# Broken\n\n```timing\nsignals:\n  - { name: A, wave: "0 q" }\n```\n');
 git(repo, 'init', '-q', '-b', 'main'); git(repo, 'add', '-A'); git(repo, 'commit', '-q', '-m', 'sample'); git(repo, 'tag', 'v2.1');
 
 let failures = 0;
@@ -326,6 +328,19 @@ try {
   check('a mistake in a timeline is shown above its source, with no export strip', await shadow(r => /Timeline error: Unknown key "phasez"/.test(r.querySelector('.diagram-error')?.textContent ?? '') && !r.querySelector('.timeline-tools') && !!r.querySelector('.timeline-failed pre')));
   check('exporting left the docs repo as it was (timelines)', execFileSync('git', ['-C', repo, 'status', '--porcelain']).toString().trim() === '');
   await cdp.detach();
+
+  // Timing diagrams: drawn in the page, with the palette for the theme and no painted background.
+  await page.goto(`${origin}/view/sample-docs/apb.md`, { waitUntil: 'networkidle2' });
+  await page.waitForSelector('.doc-host');
+  check('a timing block is drawn as an SVG, with no script and no painted background',
+    await shadow(r => { const t = r.querySelector('.timing[data-timing="0"] svg.tm'); return !!t && !t.querySelector('script, foreignObject') && !r.querySelector('code.language-timing') && getComputedStyle(t).backgroundColor === 'rgba(0, 0, 0, 0)'; }));
+  check('it shows the waves, a bus label and an arrow', await shadow(r => r.querySelectorAll('.tm-wave').length === 3 && r.querySelector('.tm-bus-text')?.textContent === '0x40' && !!r.querySelector('.tm-head')));
+  check('its text takes the colour of the document text, and a typed signal the pastel colour', await shadow(r => getComputedStyle(r.querySelector('.tm-name')).fill === getComputedStyle(r.querySelector('p')).color
+    && getComputedStyle(r.querySelector('.tm-sig.tm-c0')).color === 'rgb(143, 199, 242)'));
+  await shot('timing');
+  await page.goto(`${origin}/view/sample-docs/apb-broken.md`, { waitUntil: 'networkidle2' });
+  await page.waitForSelector('.doc-host');
+  check('a mistake in a timing diagram is shown above its source', await shadow(r => /Timing diagram error: .*"q"/.test(r.querySelector('.diagram-error')?.textContent ?? '') && !!r.querySelector('.timing-failed pre')));
 
   // Mermaid pie, bar and packet diagrams get colours that show on the page, in a dark theme.
   await page.goto(`${origin}/view/sample-docs/charts.md`, { waitUntil: 'networkidle2' });

@@ -251,7 +251,7 @@ export function drawTiming(t: Timing, uid: string, label: string): Element {
 
   const summary = `Timing diagram with ${t.signals.length} signal${t.signals.length === 1 ? '' : 's'}: ${t.signals.map(s => s.name).join(', ')}.`;
   return el('svg', {
-    className: ['tm'], fontSize: n(st.fontSize), fontFamily: st.font ?? undefined, viewBox: `0 0 ${n(width)} ${n(height)}`, width: n(width), height: n(height),
+    className: ['tm'], style: `max-width:${n(width)}px`, fontSize: n(st.fontSize), fontFamily: st.font ?? undefined, viewBox: `0 0 ${n(width)} ${n(height)}`, width: n(width), height: n(height),
     role: 'img', ariaLabel: label.replace(/[<>]/g, ''), xmlns: 'http://www.w3.org/2000/svg',
   }, [el('desc', {}, [txt(summary)]), el('defs', {}, defs), ...body]);
 }

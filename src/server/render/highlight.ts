@@ -2,6 +2,7 @@ import type { Element, Root, RootContent } from 'hast';
 import { visit } from 'unist-util-visit';
 import { toString } from 'hast-util-to-string';
 import { drawBlock } from './timeline/index.ts';
+import { drawTimingBlock } from './timing/index.ts';
 import type { RenderContext } from './types.ts';
 import { bundledLanguages, createCssVariablesTheme, createHighlighter } from 'shiki';
 
@@ -16,10 +17,11 @@ const langOf = (code: Element): string | null => {
   return typeof found === 'string' ? found.slice(9).toLowerCase() : null;
 };
 
-/** Highlights code blocks, marks Mermaid diagrams for the client to draw, and draws timelines. */
+/** Highlights code blocks, marks Mermaid diagrams for the client to draw, and draws timelines and timing diagrams. */
 export function highlightCode(ctx?: RenderContext) {
   return async (tree: Root) => {
     const jobs: Array<() => Promise<void>> = [];
+    let nthTiming = 0;
     let nth = 0;                       // which timeline this is, counting from 0, so the app can ask for it by number
     visit(tree, 'element', (pre: Element, index, parent) => {
       if (pre.tagName !== 'pre' || !parent || index === undefined) return;
@@ -35,20 +37,22 @@ export function highlightCode(ctx?: RenderContext) {
           children: [{ type: 'text', value: toString(code) }] };
         return;
       }
-      if (lang === 'timeline') {
+      if (lang === 'timeline' || lang === 'timing') {
+        const timing = lang === 'timing';
         const source = toString(code);
-        const number = nth++;
-        const block = drawBlock(source, number, ctx?.timelines);
+        const number = timing ? nthTiming++ : nth++;
+        const block = timing ? drawTimingBlock(source, number, ctx?.timings, ctx?.target === 'pdf') : drawBlock(source, number, ctx?.timelines);
         if (block.ok) {
           block.element.properties = { ...block.element.properties, ...keep };
           parent.children[index] = block.element;
         } else {
           // The author's mistake: show it above the source, and report it to `lore check`.
           const first = pre.position?.start.line;
-          ctx?.problems?.push({ severity: 'error', kind: 'timeline', message: block.error.message,
+          const kind = timing ? 'Timing diagram' : 'Timeline';
+          ctx?.problems?.push({ severity: 'error', kind: timing ? 'timing' : 'timeline', message: block.error.message,
             line: ctx.lineNumbers && first ? first + (block.error.line ?? 0) : undefined });
-          parent.children[index] = { type: 'element', tagName: 'div', properties: { className: ['timeline-failed'], ...keep }, children: [
-            { type: 'element', tagName: 'div', properties: { className: ['diagram-error'] }, children: [{ type: 'text', value: `Timeline error: ${block.error.message}` }] },
+          parent.children[index] = { type: 'element', tagName: 'div', properties: { className: [timing ? 'timing-failed' : 'timeline-failed'], ...keep }, children: [
+            { type: 'element', tagName: 'div', properties: { className: ['diagram-error'] }, children: [{ type: 'text', value: `${kind} error: ${block.error.message}` }] },
             pre,
           ] };
         }

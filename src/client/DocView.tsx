@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import katexCss from 'katex/dist/katex.min.css?inline';
 import contentCss from './content.css?inline';
 import { TIMELINE_CSS } from '../shared/timelineCss.ts';
+import { TIMING_APP_VARS, TIMING_CSS } from '../shared/timingCss.ts';
 import type { RenderedDoc } from '../shared/api.ts';
 import { drawDiagrams } from './mermaid.ts';
 import { addTimelineTools, type ExportTimeline } from './timelineTools.ts';
@@ -40,7 +41,7 @@ export function DocView({ doc, hash, onNavigate, onAnchor, onActiveHeading, cust
     const el = host.current!;
     const root = el.shadowRoot ?? el.attachShadow({ mode: 'open' });
     const mine = ++version.current;
-    root.innerHTML = `<style>${katexCss}\n${TIMELINE_CSS}\n${contentCss}</style><style id="user-css"></style><article class="doc">${doc.html}</article>`;
+    root.innerHTML = `<style>${katexCss}\n${TIMELINE_CSS}\n${TIMING_CSS}\n${TIMING_APP_VARS}\n${contentCss}</style><style id="user-css"></style><article class="doc" data-mode="${document.documentElement.dataset.mode === 'light' ? 'light' : 'dark'}">${doc.html}</article>`;
     if (!live && exportRef.current) addTimelineTools(root, () => exportRef.current);
     if (!live) { if (hash.length > 1) find(root, hash.slice(1))?.scrollIntoView(); else el.closest('.scroll')?.scrollTo(0, 0); }
     void drawDiagrams(root, () => version.current === mine).then(() => {
@@ -66,6 +67,7 @@ export function DocView({ doc, hash, onNavigate, onAnchor, onActiveHeading, cust
     if (firstTheme.current) { firstTheme.current = false; return; }
     const root = host.current!.shadowRoot!;
     const mine = version.current;
+    root.querySelector<HTMLElement>('article.doc')?.setAttribute('data-mode', document.documentElement.dataset.mode === 'light' ? 'light' : 'dark');
     void drawDiagrams(root, () => version.current === mine, true);
   }, [themeKey]);
 
