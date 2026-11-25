@@ -127,11 +127,22 @@ lore export spec.md --logic sel -o sel.svg
 
 The rules are those of [timing diagrams](timing.md#saving-a-diagram-as-a-file).
 
+## Importing a WaveDrom logic diagram
+
+`lore import-wavedrom` also reads WaveDrom's logic diagrams, the `assign` kind, and prints a `logic` block:
+
+```
+lore import-wavedrom gates.json           # a ```logic block on standard output
+lore import-wavedrom gates.json --as yaml
+```
+
+Each name that is only read becomes an `input`, each name that is assigned becomes an `output`, and each operator becomes a gate: `&` `|` `^` `~&` `~|` `~^` `~` and `=`, and WaveDrom's gate names (`AND`, `OR`, `XOR`, `NAND`, `NOR`, `XNOR`, `NOT`, `INV`, `BUF`) in any case. A name that one assignment gives and another reads is the wire between them. The command says on standard error what it could not carry across: a gate of more than eight terms is built from several, an ellipsis (`"..."`) is left out, and an operator with no gate (arithmetic, say) is drawn as a generic block named for the operator. WaveDrom's own layout is not kept: Lore lays the result out.
+
 ## What to expect
 
 The layout is automatic and tuned for readability of small and medium circuits, up to a few dozen parts.
 
-- Signals run left to right. Inputs stand in a column at the left, outputs in a column at the right, and everything else as far left as its inputs allow.
+- Signals run left to right. Inputs stand in a column at the left, each level with what it feeds, outputs in a column at the right, each level with what drives it, and everything else as far left as its inputs allow.
 - Wires are routed in right angles. Wires that run side by side in the gaps between columns each get a track, so they do not lie on top of each other; in a dense diagram they may still cross, and a wire that skips several columns may pass close to a part.
 - Parts inside a `module` are kept together, which can move inputs and outputs away from the edges.
 - There is no manual placement. To tidy a diagram, split it: give each part of the design its own diagram, or turn a part into a `block`.

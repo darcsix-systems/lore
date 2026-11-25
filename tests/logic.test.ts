@@ -138,6 +138,11 @@ describe('drawing a logic diagram', () => {
     const ends = (svg: string) => [...svg.matchAll(/class="lg-wire"[^>]* d="([^"]+)"/g)].map(m => m[1]!.split('L').at(-1)).sort();
     expect(ends(a)).toEqual(ends(b));
   });
+  it('stands each input level with the pins it feeds, so short wires do not jog', () => {
+    const svg = draw('parts:\n  - { kind: input, name: a }\n  - { kind: input, name: b }\n  - { kind: not, name: n1 }\n  - { kind: not, name: n2 }\n  - { kind: output, name: x }\n  - { kind: output, name: y }\nwires:\n  - a -> n1\n  - b -> n2\n  - n1 -> x\n  - n2 -> y\n');
+    const ys = [...svg.matchAll(/class="lg-wire"[^>]* d="([^"]+)"/g)].map(m => [...m[1]!.matchAll(/[ML]([\d.]+) ([\d.]+)/g)].map(p => p[2]));
+    for (const y of ys) expect(new Set(y).size, y.join()).toBe(1);                // each wire is a straight line
+  });
   it('draws module frames, labels and notes, and the style as attributes', () => {
     const svg = draw('style: { line-width: 3, wire-width: 2, font-size: 16, font: "Inter, sans-serif", scale: 1.5 }\nparts:\n  - { kind: input, name: a }\n  - { kind: buf, name: b1, note: [fast] }\n  - { kind: module, name: Core, contains: [b1] }\nwires:\n  - { from: a, to: b1, label: sig }\n');
     expect(svg).toContain('lg-frame-box'); expect(svg).toMatch(/lg-frame-name[^>]*>Core</);

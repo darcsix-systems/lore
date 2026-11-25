@@ -1,4 +1,5 @@
-// `lore import-wavedrom <file.json>`: reads a WaveDrom diagram and prints the `timing` block that says the same.
+// `lore import-wavedrom <file.json>`: reads a WaveDrom diagram and prints the `timing` block that says the same (a `logic` block for a
+// WaveDrom logic diagram, the `assign` kind).
 // `lore import-bitfield <file.json>`: the same for a WaveDrom register diagram, as a `register` block.
 // It only prints: send the text where you want it (`> block.md`). Nothing is written by the tool.
 import { readFile } from 'node:fs/promises';
@@ -6,7 +7,7 @@ import { convertWaveDrom } from '../shared/timing/wavedrom.ts';
 import { convertBitfield } from '../shared/register/bitfield.ts';
 
 const KINDS = {
-  wavedrom: { block: 'timing', what: 'timing block for the WaveDrom diagram', convert: convertWaveDrom },
+  wavedrom: { block: 'timing', what: 'timing block for the WaveDrom diagram (a logic block for a WaveDrom logic diagram)', convert: convertWaveDrom },
   bitfield: { block: 'register', what: 'register block for the WaveDrom register diagram (bitfield)', convert: convertBitfield },
 } as const;
 type Kind = keyof typeof KINDS;
@@ -32,9 +33,10 @@ async function main(kind: Kind, argv: string[]) {
     ? await new Promise<string>((resolve, reject) => { const chunks: Buffer[] = []; process.stdin.on('data', (c: Buffer | string) => chunks.push(Buffer.from(c))).on('end', () => resolve(Buffer.concat(chunks).toString('utf8'))).on('error', reject); })
     : await readFile(input, 'utf8').catch(() => { throw new UsageError(`${input} was not found`); });
   if (text.length > 1_000_000) throw new UsageError('That file is too large for a WaveDrom diagram');
-  const { yaml, warnings } = KINDS[kind].convert(text);
+  const result = KINDS[kind].convert(text);
+  const { yaml, warnings } = result;
   for (const w of warnings) console.error(`warning: ${w}`);
-  const block = KINDS[kind].block;
+  const block = (result.block as string | undefined) ?? KINDS[kind].block;
   process.stdout.write(as === 'yaml' ? yaml : as === 'asciidoc' ? `[source,${block}]\n----\n${yaml}----\n` : `\`\`\`${block}\n${yaml}\`\`\`\n`);
 }
 

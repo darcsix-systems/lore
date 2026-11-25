@@ -1,8 +1,9 @@
 import { parse } from 'yaml';
 import { parseTiming } from './spec.ts';
+import { convertAssign } from '../logic/assign.ts';
 
 /** What a WaveDrom diagram became: the text of a `timing` block, and what could not be carried across. */
-export interface Converted { yaml: string; warnings: string[] }
+export interface Converted { yaml: string; warnings: string[]; /** The kind of block the text is, when it is not a `timing` block. */ block?: string }
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -38,8 +39,14 @@ export function convertWaveDrom(source: string): Converted {
   let raw: unknown;
   try { raw = parse(source, { maxAliasCount: 0 }); } catch (e) { throw new Error(`This is not WaveDrom JSON: ${(e as Error).message.split('\n')[0]}`); }
   if (!isObj(raw)) throw new Error('A WaveDrom diagram is an object with a "signal" list.');
+  if (isObj(raw) && raw.assign !== undefined && raw.signal === undefined && raw.reg === undefined) {
+    // A logic diagram: gates drawn from expressions.
+    const done = convertAssign(raw.assign, warn);
+    for (const k of Object.keys(raw)) if (k !== 'assign') warn(`"${k}" is not carried across.`);
+    return { yaml: done.yaml, warnings, block: done.block };
+  }
   if (raw.reg !== undefined || raw.assign !== undefined || raw.signal === undefined) {
-    throw new Error(raw.reg !== undefined ? 'This is a WaveDrom register diagram ("reg"). Use lore import-bitfield for it.' : raw.assign !== undefined ? 'This is a WaveDrom logic diagram ("assign"), which a timing diagram cannot show.' : 'A WaveDrom diagram is an object with a "signal" list.');
+    throw new Error(raw.reg !== undefined ? 'This is a WaveDrom register diagram ("reg"). Use lore import-bitfield for it.' : raw.assign !== undefined ? 'This mixes a logic diagram ("assign") with other parts, which cannot be converted together.' : 'A WaveDrom diagram is an object with a "signal" list.');
   }
   if (!Array.isArray(raw.signal)) throw new Error('"signal" must be a list.');
 

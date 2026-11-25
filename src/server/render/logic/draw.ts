@@ -43,7 +43,17 @@ export function drawLogic(g: Logic, label: string): Element {
   }
   // The inputs of the design stand in a column at the left with their pins level, and the outputs, below, at the right.
   const inputs = [...placed.values()].filter(pl => pl.part.kind === 'input');
-  if (inputs.length) { const edge = Math.max(...inputs.map(pl => pl.x + pl.sym.w)); for (const i of inputs) i.x = edge - i.sym.w; }
+  if (inputs.length) {
+    const edge = Math.max(...inputs.map(pl => pl.x + pl.sym.w));
+    for (const i of inputs) i.x = edge - i.sym.w;
+    // Each input stands level with what it feeds (the middle of its targets' pins), unless another is in the way: short wires, few jogs.
+    const aimIn = (i: Placed) => {
+      const ys = g.wires.filter(w => w.from.part === i.part.id).map(w => { const t = placed.get(w.to.part)!; const p = t.sym.pins.get(w.to.pin ?? '')?.y ?? t.sym.h / 2; return t.y + p; });
+      return ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length - i.sym.pins.get('out')!.y : i.y;
+    };
+    let top = -Infinity;
+    for (const i of [...inputs].sort((a, b) => aimIn(a) - aimIn(b))) { i.y = Math.max(aimIn(i), top); top = i.y + i.sym.h + st.nodeGap * 0.6; }
+  }
   // The outputs of the design stand in a column of their own at the right, whatever their wires' lengths: that is how a schematic is read.
   const outputs = [...placed.values()].filter(pl => pl.part.kind === 'output');
   if (outputs.length) {

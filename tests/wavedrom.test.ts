@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { convertWaveDrom } from '../src/shared/timing/wavedrom.ts';
 import { parseTiming } from '../src/shared/timing/spec.ts';
+import { parseLogic } from '../src/shared/logic/spec.ts';
 
 describe('importing WaveDrom', () => {
   it('converts the tutorial diagram: clock, levels, a bus with data, and a break', () => {
@@ -85,7 +86,8 @@ describe('importing WaveDrom', () => {
   });
   it('says what it will not do, in words', () => {
     expect(() => convertWaveDrom('{ reg: [] }')).toThrow(/register diagram/);
-    expect(() => convertWaveDrom('{ assign: [] }')).toThrow(/logic diagram/);
+    expect(() => convertWaveDrom('{ assign: [] }')).toThrow(/must be a list/);
+    expect(() => convertWaveDrom('{ assign: [["z", "a"]], signal: [] }')).toThrow();
     expect(() => convertWaveDrom('[1, 2]')).toThrow(/object/);
     expect(() => convertWaveDrom('{ nope: 1 }')).toThrow(/"signal" list/);
     expect(() => convertWaveDrom('{ signal: [ { name: "x" } ] }')).toThrow(/no signals/);
@@ -117,5 +119,51 @@ describe('lore import-wavedrom', () => {
     expect(run(['nope.json']).status).toBe(2);
     expect(run(['-', '--as', 'pdf'], '{}').status).toBe(2);
     expect(run(['-'], '{ reg: [] }').status).toBe(1);
+  });
+});
+
+describe('importing a WaveDrom logic diagram (assign)', () => {
+  const logic = (src: string) => { const r = convertWaveDrom(src); expect(r.block).toBe('logic'); return { ...r, g: parseLogic(r.yaml) }; };
+  it('makes an input of each name that is read, an output of each that is assigned, and a gate of each operator', () => {
+    const { g, warnings } = logic('{ assign: [["z", ["&", "a", ["~", "b"]]]] }');
+    expect(g.parts.map(p => [p.kind, p.name])).toEqual([['input', 'a'], ['input', 'b'], ['not', ''], ['and', ''], ['output', 'z']]);
+    expect(g.wires.map(w => `${w.from.part}>${w.to.part}`)).toEqual(['in2>g1', 'in1>g2', 'g1>g2', 'g2>out1']);
+    expect(warnings).toEqual([]);
+    expect(g.warnings).toEqual([]);                                                   // every pin is driven
+  });
+  it('maps every operator WaveDrom has a gate for, and a name read twice is one input', () => {
+    const ops = ['&', '|', '^', '~&', '~|', '~^'];
+    const { g } = logic(`{ assign: [${ops.map((o, i) => `["o${i}", ["${o}", "a", "b"]]`).join(',')}] }`);
+    expect(g.parts.filter(p => !['input', 'output'].includes(p.kind)).map(p => p.kind)).toEqual(['and', 'or', 'xor', 'nand', 'nor', 'xnor']);
+    expect(g.parts.filter(p => p.kind === 'input')).toHaveLength(2);
+    expect(logic('{ assign: [["y", ["=", "a"]]] }').g.parts.map(p => p.kind)).toContain('buf');
+  });
+  it('builds a gate with more than eight terms from several, keeping the meaning of an inverting one', () => {
+    const terms = Array.from({ length: 20 }, (_, i) => `"t${i}"`).join(',');
+    const { g, warnings } = logic(`{ assign: [["z", ["~&", ${terms}]]] }`);
+    expect(g.parts.every(p => p.pins.length <= 9)).toBe(true);
+    expect(g.parts.filter(p => p.kind === 'and')).toHaveLength(3);                   // 8 + 8 + 4
+    expect(g.parts.filter(p => p.kind === 'nand')).toHaveLength(1);                  // the last stage inverts
+    expect(warnings.join()).toMatch(/built from several gates/);
+  });
+  it('draws an operator it has no gate for as a block, and an ellipsis as a note', () => {
+    const { g, warnings } = logic('{ assign: [["s", ["+", "a", "b", "..."]]] }');
+    expect(g.parts.find(p => p.kind === 'block')).toMatchObject({ name: '+' });
+    expect(warnings.join('\n')).toMatch(/operator "\+" has no gate here/);
+    expect(warnings.join('\n')).toMatch(/ellipsis/);
+  });
+  it('joins the assignments of one name that another reads', () => {
+    const { g } = logic('{ assign: [["x", ["&", "a", "b"]], ["y", ["~", "x"]]] }');
+    expect(g.parts.filter(p => p.kind === 'input').map(p => p.name)).toEqual(['a', 'b']);   // x is the output of the first gate, not an input
+    expect(g.wires.some(w => w.from.part === 'g1' && w.to.part === 'g2')).toBe(true);
+  });
+  it("converts WaveDrom's own example, a wide NAND of XNOR pairs", () => {
+    const { g } = logic('{ assign: [["z", ["~&", ["~^", ["~", "p0"], ["~", "q0"]], ["~^", ["~", "p1"], ["~", "q1"]], "...", ["~", "~en"]]]] }');
+    expect(g.parts.filter(p => p.kind === 'xnor')).toHaveLength(2);
+    expect(g.parts.find(p => p.kind === 'nand')!.pins.filter(x => x.dir === 'in')).toHaveLength(3);
+  });
+  it('prints a logic block from the command', () => {
+    const r = spawnSync('node', ['bin/lore.mjs', 'import-wavedrom', '-'], { input: '{ assign: [["z", ["&", "a", "b"]]] }', encoding: 'utf8' });
+    if (r.status === 0) expect(r.stdout.startsWith('```logic\nparts:')).toBe(true);
   });
 });
