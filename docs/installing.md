@@ -16,6 +16,18 @@ cd ~/lore
 
 The command goes in `~/.local/bin` (Windows: `%LOCALAPPDATA%\lore\bin`, which the installer adds to your own `PATH`). If `lore` is not found afterwards, the installer tells you which folder to add to your `PATH`. Your settings (themes, saved repos, the image folder) are in `~/.config/lore` (Windows: `%APPDATA%\lore`).
 
+### From a release archive
+
+Each release from 1.0.0 on has `lore-X.Y.Z.tar.gz` and `lore-X.Y.Z.zip` on the repository's **Releases** page, with a `SHA256SUMS` file to check them against. An archive is the same source as the tagged commit, plus `THIRD_PARTY_LICENSES.txt`. Unpack it where Lore should live and run the installer there, as above:
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS
+tar -xzf lore-X.Y.Z.tar.gz -C ~ && mv ~/lore-X.Y.Z ~/lore
+cd ~/lore && ./install.sh
+```
+
+Git is still needed (Lore reads the git state of your docs repos), but the folder is not a clone, so `lore update` cannot update it: see [Updating](#updating).
+
 ## In another folder, or for everyone
 
 Clone into the folder you want, such as `/opt/lore`, and tell the installer where the command should go.
@@ -48,6 +60,8 @@ lore update             # fetches, fast-forwards, and runs the installer again
 ```
 
 `lore update` works on Lore's own folder only, never on a docs repo, and only when you run it. It refuses if the folder has local changes or is not a git clone. Options go on to the installer, so a copy linked somewhere else is linked there again: `lore update --bin-dir /usr/local/bin`. For a shared install, run it as the person who owns the folder (`sudo lore update`). To update by hand, `git pull` and run the installer again; it is safe to repeat.
+
+An install from a release archive is updated by hand: unpack the new archive into a new folder, run its installer with the same options (it links the command to the new folder), then delete the old folder.
 
 `lore --version` says which version you have.
 

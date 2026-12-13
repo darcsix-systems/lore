@@ -23,6 +23,7 @@ node bin/lore.mjs doctor
 node bin/lore.mjs update [--check] [installer options]   # fetch, fast-forward and reinstall this copy of lore (its own folder only, never a docs repo)
 node bin/lore.mjs --version
 ./uninstall.sh [--purge] [--settings]   # .\uninstall.ps1 on Windows
+scripts/release-archive.sh <version> [out]   # release archives, checksums and notes (CI's release.yml runs it on a v1+ tag)
 node bin/lore.mjs export <file> [-o out.pdf] [--strict]            # PDF export (the same code as the app's PDF button)
 node bin/lore.mjs check [dir] [--repo <dir>]... [--json] [--strict]   # broken links, anchors, images, includes (exit 1 on errors)
 node bin/lore.mjs import-wavedrom <file.json|-> [--as markdown|asciidoc|yaml]   # WaveDrom diagram to a timing block, on stdout

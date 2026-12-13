@@ -63,7 +63,7 @@ Windows 11 and macOS are untested. `spikes/phase0/fingerprint.mjs` exports the s
 
 ## Releasing
 
-Update [CHANGELOG.md](CHANGELOG.md), set `version` in `package.json`, run `npm test`, `npm run build && npm run e2e` and `lore check`, then tag the commit `vX.Y.Z`. People update with `git pull` and `./install.sh`.
+Update [CHANGELOG.md](CHANGELOG.md), set `version` in `package.json`, run `npm test`, `npm run build && npm run e2e` and `lore check`, then tag the commit `vX.Y.Z` and push the tag. From 1.0.0 on, a pushed tag runs `.github/workflows/release.yml`: it checks the tag against `package.json`, runs the tests, makes `lore-X.Y.Z.tar.gz` and `.zip` with `scripts/release-archive.sh` (the source at the tag plus `THIRD_PARTY_LICENSES.txt`, with `SHA256SUMS`), installs from the archive, and publishes a GitHub release with the changelog section as its notes. Run the workflow by hand (**Actions**, **Release**, **Run workflow**) to try all of it except publishing. People with a clone update with `lore update`; people with an archive download the next one.
 
 ## Licence and conduct
 

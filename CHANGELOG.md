@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Release archives.** From 1.0.0, each version tag makes a GitHub release with `lore-X.Y.Z.tar.gz` and `.zip` (the source plus the full licence texts), `SHA256SUMS`, and the changelog section as notes, after the tests pass and an install from the archive works. The [installing guide](docs/installing.md) says how to install and update from one. CI's GitHub actions are now on versions that run on Node 24.
 - **Apache-2.0.** Lore is licensed under the Apache License 2.0: `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md` (every shipped dependency and its licence, kept current by a test that also refuses a licence we have not accepted; `npm run licenses` collects the full texts for a release), the licence and repository fields of `package.json`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, and issue and pull-request templates.
 - **`lore import-wavedrom` reads WaveDrom logic diagrams** (`assign`) and prints a `logic` block: names that are read become inputs, names that are assigned become outputs, operators (`& | ^ ~& ~| ~^ ~ =` and the gate names `AND`, `NAND`, `INV`, ...) become gates, a gate with more than eight terms is built from several, and what cannot be carried across is reported.
 - **Tidier logic diagrams.** Inputs now stand level with what they feed, which shortens wires and removes most of the jogs next to the gates. A wire takes the direct route unless a part is in its way, which fixes wires that looped round the long way in small diagrams such as the example in the guide.
