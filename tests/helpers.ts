@@ -7,6 +7,7 @@ import { createApp } from '../src/server/app.ts';
 import { RepoRegistry } from '../src/server/repos.ts';
 import { UserConfigStore } from '../src/server/userconfig.ts';
 import { createThemeService } from '../src/server/themeSetup.ts';
+import type { FollowHub } from '../src/server/follow.ts';
 
 export const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...args],
@@ -46,6 +47,8 @@ export interface AppOptions {
   /** The person's settings file contents, written before the app starts. */
   user?: { repos?: string[]; workspace?: string };
   configDir?: string;
+  /** Turns on the follow routes, as `lore lsp` does. */
+  follow?: FollowHub;
 }
 
 export async function makeApp(repoDir: string, extraOrOpts: string[] | AppOptions = [], themeOpts: Parameters<typeof createThemeService>[0] = {}) {
@@ -59,10 +62,10 @@ export async function makeApp(repoDir: string, extraOrOpts: string[] | AppOption
   });
   await registry.refresh();
   const repos = registry.repos;
-  const { app, token, session } = createApp({ registry, store, themes: await createThemeService({ store, ...o.theme }), clientDir: new URL('../dist/client/', import.meta.url), port: () => PORT, token: 'test-login-token', session: 'test-session-secret' });
+  const { app, token, session, newLink } = createApp({ follow: o.follow, registry, store, themes: await createThemeService({ store, ...o.theme }), clientDir: new URL('../dist/client/', import.meta.url), port: () => PORT, token: 'test-login-token', session: 'test-session-secret' });
   const headers = (more: Record<string, string> = {}) => ({ Host: HOST, Cookie: `lore_session=${session}`, ...more });
   const get = (url: string, more: Record<string, string> = {}) => app.request(`http://${HOST}${url}`, { headers: headers(more) });
   const send = (method: string, url: string, body?: unknown, more: Record<string, string> = {}) =>
     app.request(`http://${HOST}${url}`, { method, headers: headers({ Origin: `http://${HOST}`, 'Content-Type': 'application/json', ...more }), body: body === undefined ? undefined : JSON.stringify(body) });
-  return { app, token, session, registry, repos, headers, get, send, store, configDir };
+  return { app, token, session, newLink, registry, repos, headers, get, send, store, configDir };
 }

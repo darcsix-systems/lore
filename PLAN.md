@@ -410,3 +410,44 @@ Decisions made while building it:
 | How do team members get the repos before GitLab? | A shared bare repo over SSH or a network share, or `git bundle` files. Release PDFs come from a tagged commit in the shared repo. |
 
 The tool repo's name and location are still to be decided.
+
+## 11. Editor integration: `lore lsp`
+
+People who write in Neovim (and later other editors) want lore's preview and help without leaving their editor. The editor stays in charge of the text and saving; lore renders and advises. The Neovim side is a separate plugin, `darcsix-systems/lore.nvim`, whose ADR 0002 records the choice from that side.
+
+### Decision
+
+`lore lsp` is a language server on standard input and output. The editor sends the text of every open Markdown and AsciiDoc buffer, unsaved edits included, through the protocol's normal `didOpen`/`didChange`, and lore renders it through the same pipeline as the viewer. Nothing new listens on the network until the person asks for a preview.
+
+| Considered | Outcome |
+|---|---|
+| Re-implement rendering in each editor | Rejected: a second renderer drifts from the PDF, and Lua has no AsciiDoc, Shiki, KaTeX or Mermaid. |
+| Editor calls the existing HTTP API with a long-lived token | Rejected: it would weaken the one-time link and the origin checks on purpose, and the API only sees saved files. |
+| Language server over stdio | Chosen: the pipe belongs to the editor that started lore, so there is no new secret to protect, and completion, diagnostics and rename map onto standard protocol features. |
+
+### How the preview works
+
+1. The editor starts `lore lsp`. Its workspace folders, and the git repo or folder of each document opened, are added to the registry as session repos.
+2. `workspace/executeCommand` `lore.openPreview` starts the usual app on `127.0.0.1` with a free port (once per server) and returns a fresh one-time link that leads to `/follow`. The editor opens it. Each call makes a new link; every link still works once and expires after 30 minutes unused.
+3. The `/follow` page shows the document the editor is on. The server tells it through `/api/follow/events` (server-sent events) which document that is, its version and the cursor line; the page asks `/api/follow/doc` for the rendering when the version moves on, one request at a time, so typing faster than rendering skips versions instead of queueing them.
+4. Which document is "on" is the last one changed or reported by the `lore/cursor` notification (`{ textDocument: { uri }, line }`, line counted from 0), or the first opened if neither has happened. The page scrolls so the cursor line is in view, with the same `data-source-line` marks as the editor's preview (proportion for AsciiDoc).
+5. When the editor closes the pipe, the server stops and the page says the editor has gone.
+
+Links in the follow page open the normal viewer. The follow routes only read; lore still never writes a file the editor sends it, because saving is the editor's job.
+
+### Protocol and versions
+
+The plugin and lore ship from different repos, so lore reports `capabilities.experimental.lore.protocolVersion` (an integer) in its `initialize` result. It goes up when a lore-specific command or notification changes in a way an older plugin would misread; the plugin states the versions it understands and refuses others with a message naming both. Standard protocol features need no version.
+
+| Version | Adds |
+|---|---|
+| 1 | Full-text sync, `lore.openPreview`, `lore/cursor` |
+
+Later versions add, in this order: completion, snippets and diagnostics in diagram blocks (from the same `vocab.ts` and parsers as the browser editor); `lore check` problems as diagnostics; `lore.exportPdf`, `lore.search` and `lore.saveImage` commands (through `write.ts`, with its rules); rename with link updates (`planRelinks` and `applyRelinks`).
+
+### Rules
+
+- Standard output carries the protocol only. Logs go to standard error.
+- The language server is implemented in lore without a library: framing is a `Content-Length` header and JSON, which is small enough to own and test, and adds nothing to the third-party list.
+- Only `file:` URIs of documents lore would show are accepted; anything else is ignored. Paths go through `resolveSafe` as everywhere else.
+- Text from the editor is untrusted like any document, and is sanitised by the same pipeline.

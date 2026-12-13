@@ -23,6 +23,7 @@ import { ThemeError, type ThemeService } from './themes.ts';
 import { ConfigFileError, type UserConfigStore } from './userconfig.ts';
 import { DEFAULT_IMAGE_FOLDER, parseImageFolder } from '../shared/imageFolder.ts';
 import { applyRelinks, planRelinks } from './relink.ts';
+import type { FollowHub } from './follow.ts';
 import { ConflictError, MAX_IMAGE_BYTES, createDocument, documentSegments, editableKind, hashSource, readSource, renameDocument, saveDocument, saveImage } from './write.ts';
 
 
@@ -42,13 +43,21 @@ export interface AppOptions {
   session?: string;
   /** How long an unused login link stays valid. */
   linkLifetimeMs?: number;
+  /** Set by `lore lsp`: the documents an editor has open, shown by the follow page. */
+  follow?: FollowHub;
 }
+
+/** Where a login link leads once it has set the cookie. */
+export type LinkTarget = '/' | '/follow';
 
 export function createApp(opts: AppOptions) {
   const token = opts.token ?? newSecret();
   const session = opts.session ?? newSecret();
-  const linkExpires = Date.now() + (opts.linkLifetimeMs ?? 30 * 60_000);
-  let linkUsed = false;
+  const lifetime = opts.linkLifetimeMs ?? 30 * 60_000;
+  // Every login link works once. `lore` makes one; `lore lsp` makes a new one each time the editor asks for a preview.
+  const links: Array<{ secret: string; expires: number; used: boolean; to: LinkTarget }> = [];
+  const newLink = (to: LinkTarget = '/', secret = newSecret()) => { links.push({ secret, expires: Date.now() + lifetime, used: false, to }); return secret; };
+  newLink('/', token);
   const rawToken = newSecret();          // capability for the sandboxed document frames
   const app = new Hono();
   const search = new SearchService();
@@ -355,6 +364,47 @@ export function createApp(opts: AppOptions) {
     });
   });
 
+  // ---- Follow page for `lore lsp`: shows the editor's unsaved text. Reads only; saving is the editor's job. ----
+  if (opts.follow) {
+    const hub = opts.follow;
+    // Sends the state at once and again after each change. Changes that arrive while a message is being written are folded into the next.
+    app.get('/api/follow/events', c => streamSSE(c, async stream => {
+      let dirty = true;
+      let wake: (() => void) | null = null;
+      const off = hub.subscribe(() => { dirty = true; wake?.(); });
+      stream.onAbort(() => { wake?.(); });
+      let last = '';
+      try {
+        while (!stream.aborted && !stream.closed) {
+          dirty = false;
+          const state = hub.state();
+          const msg = JSON.stringify(state);
+          if (msg !== last) { last = msg; await stream.writeSSE({ data: msg }); }
+          if (state.ended) break;
+          if (!dirty) {
+            // A comment line now and then keeps proxies and the browser from giving up on a quiet stream.
+            const timer = await new Promise<NodeJS.Timeout | null>(resolve => { const t = setTimeout(() => resolve(null), 15_000); wake = () => resolve(t); });
+            wake = null;
+            if (timer) clearTimeout(timer); else await stream.write(': keep-alive\n\n');
+          }
+        }
+      } finally { off(); }
+    }));
+    app.get('/api/follow/doc', async c => {
+      const now = hub.current();
+      if (!now) return c.json({ error: 'The editor has no document open' }, 404);
+      const { doc, rev } = now;
+      if (doc.text.length > MAX_DOC_BYTES) return c.json({ error: 'Document is too large to display' }, 413);
+      const repo = repoById(doc.repo);
+      const { rel: safeRel } = await resolveSafe(repo.root, doc.path);
+      const ctx = newContext(repo.id, repo.root, safeRel, repoLookup);
+      ctx.sourceLines = true;
+      const result = await renderDocument(doc.kind, doc.text, ctx);
+      const body: DocResponse = { repo: repo.id, path: safeRel, fileStatus: 'unknown', kind: doc.kind, title: result.title, html: result.html, headings: result.headings, blocked: result.blocked };
+      return c.json({ rev, doc: body });
+    });
+  }
+
   // ---- PDF export. Reads the document and its git state; writes nothing: the PDF goes to the browser. ----
   app.post('/api/pdf/*', async c => {
     const { repo, rel } = splitPath(c, '/api/pdf/');
@@ -424,12 +474,14 @@ export function createApp(opts: AppOptions) {
     if (url.pathname === '/' && url.searchParams.has('t')) {
       // The link is shown in a terminal and passed to the browser launcher, so other users
       // of a shared machine could see it. It works once; the browser then holds a different secret.
-      if (!sameSecret(url.searchParams.get('t'), token)) return c.text('This link is not valid. Run `lore` again to get a new one.', 401);
-      if (linkUsed || Date.now() > linkExpires) return c.text(`This link ${linkUsed ? 'has already been used' : 'has expired'}. Run \`lore\` again to get a new one.`, 401);
-      linkUsed = true;
+      const given = url.searchParams.get('t');
+      const link = links.find(l => sameSecret(given, l.secret));
+      if (!link) return c.text('This link is not valid. Run `lore` again to get a new one.', 401);
+      if (link.used || Date.now() > link.expires) return c.text(`This link ${link.used ? 'has already been used' : 'has expired'}. Run \`lore\` again to get a new one.`, 401);
+      link.used = true;
       c.header('Set-Cookie', `${COOKIE}=${session}; Path=/; HttpOnly; SameSite=Strict`);
       c.header('Cache-Control', 'no-store');
-      return c.redirect('/', 302);
+      return c.redirect(link.to, 302);
     }
     if (c.req.path.startsWith('/api/') || c.req.path.startsWith('/raw/')) return c.json({ error: 'Not found' }, 404);
     // Document URLs (/view/...) are routes of the client app, whatever their file extension.
@@ -442,5 +494,5 @@ export function createApp(opts: AppOptions) {
     } });
   });
 
-  return { app, token, session };
+  return { app, token, session, newLink: (to: LinkTarget) => newLink(to) };
 }

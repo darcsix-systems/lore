@@ -1,4 +1,4 @@
-import type { ChangeEvent, ConflictResponse, DocResponse, GitState, ImageResponse, SaveResponse, SearchResponse, SourceResponse, RepoInfo, RepoOverview, ThemeState, TreeNode } from '../shared/api.ts';
+import type { ChangeEvent, ConflictResponse, DocResponse, FollowDocResponse, FollowState, GitState, ImageResponse, SaveResponse, SearchResponse, SourceResponse, RepoInfo, RepoOverview, ThemeState, TreeNode } from '../shared/api.ts';
 import type { ResolvedTheme, ThemeDef } from '../shared/theme.ts';
 
 export type RepoRow = RepoInfo & { git: GitState | null };
@@ -102,6 +102,23 @@ export async function uploadImage(repo: string, docPath: string, file: Blob, nam
   });
   return (await ok(res)).json() as Promise<ImageResponse>;
 }
+
+/**
+ * The follow page's stream: which document the editor is on, and where. `onLost` runs whenever the connection drops (the browser
+ * then retries by itself, and the next message means it is back). The stream is closed once the editor has gone.
+ */
+export function watchFollow(onState: (s: FollowState) => void, onLost: () => void): () => void {
+  const source = new EventSource('/api/follow/events');
+  source.onmessage = m => {
+    let s: FollowState;
+    try { s = JSON.parse(m.data) as FollowState; } catch { return; }
+    if (s.ended) source.close();
+    onState(s);
+  };
+  source.onerror = () => { onLost(); };
+  return () => source.close();
+}
+export const followDoc = () => request<FollowDocResponse>('/api/follow/doc');
 
 /** Follows changes made outside the app. The browser reconnects by itself if the stream drops. */
 export function watchChanges(repo: string, path: string | undefined, onChange: (e: ChangeEvent) => void): () => void {

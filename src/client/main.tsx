@@ -8,5 +8,7 @@ import 'katex/dist/katex.min.css';      // font-face rules must live in the main
 import './app.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
+import { FollowView } from './FollowView.tsx';
 
-createRoot(document.getElementById('root')!).render(<App />);
+// `/follow` is the page `lore lsp` opens for an editor; everything else is the app.
+createRoot(document.getElementById('root')!).render(location.pathname === '/follow' ? <FollowView /> : <App />);

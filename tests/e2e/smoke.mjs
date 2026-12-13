@@ -67,7 +67,8 @@ try {
     (/\/raw\/|tracker\.png|\/api\/(files|rename)\//.test(m.text() + (m.location()?.url ?? '')) ? expected : problems).push(`console ${m.type()}: ${m.text()} ${m.location()?.url ?? ''}`);
   });
   page.on('pageerror', e => problems.push(`page error: ${e.message}`));
-  page.on('requestfailed', r => (/tracker\.png|\/api\/events\//.test(r.url()) ? expected : problems).push(`request failed: ${r.url()} ${r.failure()?.errorText}`));
+  // Event streams are cut off when a page moves on (and the follow page closes its own when the editor goes): not a fault.
+  page.on('requestfailed', r => (/tracker\.png|\/api\/events\/|\/api\/follow\/events/.test(r.url()) ? expected : problems).push(`request failed: ${r.url()} ${r.failure()?.errorText}`));
   let acceptDialog = null;      // set by a step that expects a confirm() and wants to accept it
   page.on('dialog', d => {
     if (acceptDialog && d.message().includes(acceptDialog)) { acceptDialog = null; void d.accept(); return; }
@@ -900,6 +901,65 @@ try {
     await page.evaluate(() => [...document.querySelectorAll('.edit-bar button')].find(b => b.textContent === 'Done').click());
     await page.waitForFunction(() => !document.querySelector('.cm-content'), { timeout: 5000 });
     check('editing a timeline wrote nothing until saved', readFileSync(docPath, 'utf8').includes('symbol:  }') && !readFileSync(docPath, 'utf8').includes('My plan'));
+  }
+
+  // 8f. lore lsp: an editor's unsaved text in the follow page, updated as it changes, at the cursor, until the editor goes.
+  {
+    const lsp = spawn('node', [path.join(root, 'bin/lore.mjs'), 'lsp'], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, LORE_CONFIG_DIR: cfgDir, LORE_TEAM_FILE: teamFile } });
+    servers.push(lsp);
+    let buf = Buffer.alloc(0);
+    const waiters = new Map();
+    lsp.stdout.on('data', chunk => {
+      buf = Buffer.concat([buf, chunk]);
+      for (;;) {
+        const end = buf.indexOf('\r\n\r\n');
+        if (end < 0) return;
+        const len = Number(/Content-Length: (\d+)/i.exec(buf.subarray(0, end).toString())[1]);
+        if (buf.length < end + 4 + len) return;
+        const msg = JSON.parse(buf.subarray(end + 4, end + 4 + len).toString());
+        buf = buf.subarray(end + 4 + len);
+        waiters.get(msg.id)?.(msg);
+      }
+    });
+    const send = msg => { const body = Buffer.from(JSON.stringify({ jsonrpc: '2.0', ...msg })); lsp.stdin.write(Buffer.concat([Buffer.from(`Content-Length: ${body.length}\r\n\r\n`), body])); };
+    let n = 0;
+    const request = (method, params) => new Promise(resolve => { const id = ++n; waiters.set(id, resolve); send({ id, method, params }); });
+    const notify = (method, params) => send({ method, params });
+    const exited = new Promise(r => lsp.on('exit', r));
+
+    const uri = new URL(`file://${path.join(repo, 'roadmap.md')}`).href;
+    const filler = Array.from({ length: 80 }, (_, i) => `Paragraph ${i + 1} of filler text.`).join('\n\n');
+    const roadmap = readFileSync(path.join(repo, 'roadmap.md'), 'utf8');
+    await request('initialize', { processId: null, rootUri: null, capabilities: {} });
+    notify('initialized', {});
+    notify('textDocument/didOpen', { textDocument: { uri, languageId: 'markdown', version: 1, text: roadmap.replace('Schedule overview.', `UNSAVED-FIRST\n\n${filler}\n\nTHE-END`) } });
+    const { result } = await request('workspace/executeCommand', { command: 'lore.openPreview', arguments: [uri] });
+    await page.goto(result.url);
+    check('the preview link from lore lsp opens the follow page', new URL(page.url()).pathname === '/follow', page.url());
+    const docText = () => page.evaluate(() => document.querySelector('.doc-host')?.shadowRoot?.textContent ?? '');
+    await page.waitForFunction(() => document.querySelector('.doc-host')?.shadowRoot?.textContent.includes('UNSAVED-FIRST'), { timeout: 10000 });
+    check('it shows the editor\'s unsaved text', true);
+    check('with diagrams drawn', await page.evaluate(() => !!document.querySelector('.doc-host').shadowRoot.querySelector('[data-timeline] svg, svg[data-timeline], [data-timeline]')));
+    notify('textDocument/didChange', { textDocument: { uri, version: 2 }, contentChanges: [{ text: roadmap.replace('Schedule overview.', `UNSAVED-SECOND\n\n${filler}\n\nTHE-END`) }] });
+    await page.waitForFunction(() => document.querySelector('.doc-host')?.shadowRoot?.textContent.includes('UNSAVED-SECOND'), { timeout: 10000 });
+    check('and follows changes as they are typed', !(await docText()).includes('UNSAVED-FIRST'));
+    const lines = roadmap.replace('Schedule overview.', `UNSAVED-SECOND\n\n${filler}\n\nTHE-END`).split('\n');
+    notify('lore/cursor', { textDocument: { uri }, line: lines.indexOf('THE-END') });
+    await page.waitForFunction(() => document.querySelector('.follow .scroll').scrollTop > 500, { timeout: 5000 }).catch(() => undefined);
+    const at = await page.evaluate(() => {
+      const pane = document.querySelector('.follow .scroll');
+      const end = [...document.querySelector('.doc-host').shadowRoot.querySelectorAll('p')].find(p => p.textContent === 'THE-END');
+      const r = end.getBoundingClientRect(), b = pane.getBoundingClientRect();
+      return { scrolled: pane.scrollTop, visible: r.top >= b.top && r.bottom <= b.bottom };
+    });
+    check('and scrolls to the cursor line', at.scrolled > 500 && at.visible, JSON.stringify(at));
+    await page.screenshot({ path: path.join(shots, 'follow.png') });
+    check('nothing was written to the document', !readFileSync(path.join(repo, 'roadmap.md'), 'utf8').includes('UNSAVED'));
+    await request('shutdown');
+    notify('exit');
+    check('lore lsp exits cleanly when the editor says so', (await exited) === 0);
+    await page.waitForFunction(() => document.querySelector('[data-testid=follow-bar]')?.textContent.includes('Editor closed'), { timeout: 5000 }).catch(() => undefined);
+    check('and the page says the editor has gone', await page.evaluate(() => document.querySelector('[data-testid=follow-bar]').textContent.includes('Editor closed')));
   }
 
   // 9. Nothing was blocked by the page's own security policy, and nothing logged errors.

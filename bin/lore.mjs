@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// lore [dir] opens the viewer. lore check | lore doctor | lore export are described in PLAN.md; lore import-wavedrom and lore import-bitfield convert WaveDrom diagrams.
+// lore [dir] opens the viewer. lore check | lore doctor | lore export | lore lsp are described in PLAN.md; lore import-wavedrom and lore import-bitfield convert WaveDrom diagrams.
 // lore --version says which version this is; lore update brings this copy up to date (see docs/installing.md).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -12,6 +12,7 @@ const checker = fileURLToPath(new URL('dist/server/checkCli.mjs', root));
 const doctorRepos = fileURLToPath(new URL('dist/server/doctorCli.mjs', root));
 const exporter = fileURLToPath(new URL('dist/server/exportCli.mjs', root));
 const importer = fileURLToPath(new URL('dist/server/importCli.mjs', root));
+const lsp = fileURLToPath(new URL('dist/server/lspCli.mjs', root));
 
 /** The pinned PDF engine, as installed by install.sh. */
 async function enginePath() {
@@ -115,10 +116,14 @@ else if (cmd === 'export') {
   needBuild(checker);
   process.argv.splice(2, 1);
   await load(checker);
+} else if (cmd === 'lsp') {
+  needBuild(lsp);          // its messages go to standard error: standard output belongs to the editor
+  process.argv.splice(2, 1);
+  await load(lsp);
 } else if (cmd === undefined || cmd === '-h' || cmd === '--help' || cmd.startsWith('-') || existsSync(cmd) || cmd === '.') {
   needBuild(app);
   await load(app);
 } else {
-  console.error(`unknown command or directory: ${cmd}\nusage: lore [dir] [--repo <dir>] [--port <n>] [--no-open] | lore check [dir] | lore doctor | lore export <file> | lore import-wavedrom <file> | lore import-bitfield <file> | lore update | lore --version`);
+  console.error(`unknown command or directory: ${cmd}\nusage: lore [dir] [--repo <dir>] [--port <n>] [--no-open] | lore check [dir] | lore lsp | lore doctor | lore export <file> | lore import-wavedrom <file> | lore import-bitfield <file> | lore update | lore --version`);
   process.exitCode = 2;
 }

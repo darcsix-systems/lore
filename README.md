@@ -30,11 +30,12 @@ lore export spec.md --timing 2    # save one diagram (timeline, timing, register
 lore import-wavedrom wave.json    # turn a WaveDrom diagram into a timing block
 lore import-bitfield regs.json    # turn a WaveDrom register diagram into a register block
 lore check                        # find broken links, includes, images and anchors
+lore lsp                          # language server for editors (started by the editor, e.g. lore.nvim)
 ```
 
 `lore` prints a link and opens it. The link works once, for the first browser that opens it. Run `lore` again for a new one.
 
-The [user guide](docs/user-guide.md) covers the app: reading, editing, search, themes, several repos, timelines, timing diagrams, register diagrams and maps, memory maps, block diagrams, state machines and PDFs. [Team setup](docs/team-setup.md) is for whoever looks after the shared configuration. [Contributing](CONTRIBUTING.md) is for people changing the tool itself.
+The [user guide](docs/user-guide.md) covers the app: reading, editing (in the browser or [your own editor](docs/user-guide.md#writing-in-your-own-editor)), search, themes, several repos, timelines, timing diagrams, register diagrams and maps, memory maps, block diagrams, state machines and PDFs. [Team setup](docs/team-setup.md) is for whoever looks after the shared configuration. [Contributing](CONTRIBUTING.md) is for people changing the tool itself.
 
 ## What it will not do
 

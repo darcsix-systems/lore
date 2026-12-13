@@ -224,3 +224,8 @@ a { color: var(--t-link); }
 .diagram-popover-body { padding: 8px 12px 10px; overflow: auto; }
 .diagram-popover-body .notice { margin: 6px 0 0; }
 .chip.button.on { color: var(--t-heading); border-color: var(--t-text-muted); }
+
+/* The follow page (`lore lsp`): one document, following the editor. */
+.follow { display: flex; flex-direction: column; height: 100%; }
+.follow-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--t-border); background: var(--t-surface); font-size: 13px; }
+.follow-title { color: var(--t-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

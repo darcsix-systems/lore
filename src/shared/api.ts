@@ -62,3 +62,11 @@ export interface ChangeEvent { doc: { hash: string } | null; git: string }
 
 export interface SearchResult { repo: string; repoName: string; path: string; kind: DocKind; title: string; /** Plain text around the first match. Never HTML. */ snippet: string; /** The heading of the section that holds the match, as plain text, if there is one. */ heading?: string }
 export interface SearchResponse { results: SearchResult[]; /** The words that matched, for highlighting. */ terms: string[] }
+
+/** What the follow page (`lore lsp`) is told on its event stream. `rev` moves on whenever the text to show changes; `line` counts from 1. */
+export interface FollowState {
+  doc: { repo: string; path: string; kind: 'markdown' | 'asciidoc'; rev: number; line: number; lines: number } | null;
+  /** The editor has gone: no more changes will come. */
+  ended: boolean;
+}
+export interface FollowDocResponse { rev: number; doc: RenderedDoc }

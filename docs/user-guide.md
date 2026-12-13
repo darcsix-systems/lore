@@ -46,6 +46,18 @@ The **+** beside the file filter makes a new document. Type its path, folders in
 
 Names cannot start with a dot, contain characters such as `: * ? " < > | \`, use names Windows reserves (`con`, `nul`, ...), or go in folders such as `node_modules`, `build` or `dist`, because those are not shown in the sidebar. Nothing can be created or moved outside the repo, or outside the `paths` its `.lore.yaml` lists. There is no delete: removing a file is for your file manager or git.
 
+## Writing in your own editor
+
+`lore lsp` lets an editor show its open document in Lore's preview, with unsaved changes, while you type. The editor starts it; you don't run it yourself. For Neovim, install the [lore.nvim](https://github.com/darcsix-systems/lore.nvim) plugin; any editor that speaks the Language Server Protocol can use it.
+
+- Ask the editor for a preview (`:Lore preview` in Neovim). A browser page opens with the document, drawn by the same code as the viewer and the PDF, diagrams included.
+- The page follows the editor: it changes as you type, moves to the document you switch to, and keeps the line the cursor is on in view.
+- Links in the page open the normal viewer.
+- Lore never saves anything from the editor. Saving, and the file on disk, are the editor's business.
+- The link the editor opens works once, like the link `lore` prints. Ask for a preview again for a new one. When the editor closes, the page says so and stops changing.
+
+Documents outside a git repo are shown from their own folder. A repo's `.lore.yaml` `paths` apply as usual: a document outside them is not shown.
+
 ## Timelines
 
 A `timeline` code block draws a bar chart of stages, milestones and margins of error, with a transparent background that suits dark themes. Hover one to save it as a standalone HTML, SVG or PNG file. [Timelines](timelines.md) has the format and the command line. For a whole document that uses them, with timing diagrams, block diagrams, tables, maths and code, see the [example specification](examples/ethernet-mac-spec.md).
