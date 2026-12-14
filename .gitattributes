@@ -1,1 +1,3 @@
 spikes/phase0/samples/* -text
+# Compared byte for byte with what scripts/third-party.mjs makes, so it keeps LF on every platform.
+THIRD_PARTY_NOTICES.md text eol=lf

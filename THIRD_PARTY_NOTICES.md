@@ -57,7 +57,7 @@ Not in the list, because they are not part of this repository:
 | @napi-rs/canvas-linux-arm64-gnu | 1.1.0 | MIT |  |
 | @napi-rs/canvas-linux-arm64-musl | 1.1.0 | MIT |  |
 | @napi-rs/canvas-linux-riscv64-gnu | 1.1.0 | MIT |  |
-| @napi-rs/canvas-linux-x64-gnu | 1.1.0 | MIT | <https://github.com/Brooooooklyn/canvas> |
+| @napi-rs/canvas-linux-x64-gnu | 1.1.0 | MIT |  |
 | @napi-rs/canvas-linux-x64-musl | 1.1.0 | MIT |  |
 | @napi-rs/canvas-win32-arm64-msvc | 1.1.0 | MIT |  |
 | @napi-rs/canvas-win32-x64-msvc | 1.1.0 | MIT |  |

@@ -27,10 +27,13 @@ export function packages() {
   for (const [key, v] of Object.entries(lock.packages)) {
     if (!key || v.dev) continue;
     const dir = path.join(root, key);
-    const meta = existsSync(path.join(dir, 'package.json')) ? JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')) : null;
+    // A package built for one platform (os or cpu in the lockfile) is installed only on that platform, so its own package.json is not
+    // read: the list must come out the same on every machine. Its licence comes from the lockfile.
+    const forOnePlatform = Boolean(v.os || v.cpu);
+    const meta = !forOnePlatform && existsSync(path.join(dir, 'package.json')) ? JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')) : null;
     let licence = licenceOf(v, meta);
     // A package that declares no licence but ships a licence file: the file says which.
-    if (licence === 'UNKNOWN' && existsSync(dir)) {
+    if (licence === 'UNKNOWN' && !forOnePlatform && existsSync(dir)) {
       const f = readdirSync(dir).find(n => /^licen[sc]e/i.test(n));
       const head = f ? readFileSync(path.join(dir, f), 'utf8').slice(0, 200) : '';
       if (/MIT License/i.test(head)) licence = 'MIT';
