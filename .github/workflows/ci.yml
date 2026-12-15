@@ -1,8 +1,10 @@
 name: CI
 
+# A pull request is tested once, by `pull_request`; a push is tested only on main (a branch with no pull request can
+# be run by hand). Testing both doubled every job on a pull request, and macOS runners are scarce.
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
