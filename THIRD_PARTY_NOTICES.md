@@ -177,7 +177,7 @@ Not in the list, because they are not part of this repository:
 | dequal | 2.0.3 | MIT | <lukeed/dequal> |
 | devlop | 1.1.0 | MIT | <wooorm/devlop> |
 | devtools-protocol | 0.0.1704951 | BSD-3-Clause | <https://github.com/ChromeDevTools/devtools-protocol> |
-| dompurify | 3.4.17 | (MPL-2.0 OR Apache-2.0) | <https://github.com/cure53/DOMPurify> |
+| dompurify | 3.5.1 | (MPL-2.0 OR Apache-2.0) | <https://github.com/cure53/DOMPurify> |
 | elkjs | 0.12.1 | EPL-2.0 OR GPL-3.0-or-later | <https://github.com/kieler/elkjs> |
 | emoji-regex | 10.6.0 | MIT | <https://github.com/mathiasbynens/emoji-regex> |
 | entities | 6.0.1 | BSD-2-Clause | <https://github.com/fb55/entities> |
@@ -334,7 +334,7 @@ Not in the list, because they are not part of this repository:
 | web-namespaces | 2.0.1 | MIT | <wooorm/web-namespaces> |
 | webdriver-bidi-protocol | 1.0.1 | Apache-2.0 | <https://github.com/GoogleChromeLabs/webdriver-bidi-protocol> |
 | wrap-ansi | 9.0.2 | MIT | <chalk/wrap-ansi> |
-| ws | 8.22.1 | MIT | <https://github.com/websockets/ws> |
+| ws | 8.23.2 | MIT | <https://github.com/websockets/ws> |
 | y18n | 5.0.8 | ISC | <yargs/y18n> |
 | yaml | 2.9.1 | ISC | <https://github.com/eemeli/yaml> |
 | yargs | 18.2.0 | MIT | <https://github.com/yargs/yargs> |
