@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.0.0
+
+The first stable release, and the first with a public repository and release archives. From 1.0.0 the syntax of the diagram blocks is kept compatible: a block that draws in 1.0 draws in every 1.x release.
 
 - **Preview from your own editor: `lore lsp`.** A language server on standard input and output. An editor sends it the text of its open Markdown and AsciiDoc documents, unsaved edits included, and `lore.openPreview` opens a page that shows the document the editor is on, as it is typed, at the cursor line (the `lore/cursor` notification). Nothing listens on the network until a preview is asked for, every preview link works once, and lore saves nothing the editor sends. The Neovim plugin is [lore.nvim](https://github.com/darcsix-systems/lore.nvim). Design in `PLAN.md` section 11; protocol version 1. See [Writing in your own editor](docs/user-guide.md#writing-in-your-own-editor).
 - **Release archives.** From 1.0.0, each version tag makes a GitHub release with `lore-X.Y.Z.tar.gz` and `.zip` (the source plus the full licence texts), `SHA256SUMS`, and the changelog section as notes, after the tests pass and an install from the archive works. The [installing guide](docs/installing.md) says how to install and update from one. CI's GitHub actions are now on versions that run on Node 24.
