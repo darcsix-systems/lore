@@ -50,7 +50,7 @@
     "@replit/codemirror-vim": "^6.4.0",
     "hast-util-to-html": "9.0.6",
     "hast-util-to-string": "3.0.1",
-    "hono": "4.13.16",
+    "hono": "4.13.28",
     "katex": "0.19.1",
     "mermaid": "12.3.0",
     "minisearch": "7.2.0",
